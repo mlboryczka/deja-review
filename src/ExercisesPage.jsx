@@ -468,8 +468,12 @@ export function testAnswer(store, key, since) {
   return at(a.answeredAt) >= at(since) ? a : null;
 }
 
-// The sampled items, under their exercises' headings and instructions, in
-// sheet order, answered as on a lesson's page but with no Hint.
+// The sampled items in sheet order, answered as on a lesson's page but with
+// no Hint. One list numbered 1 to 20, with each exercise's instruction above
+// its first item, and no box or Ejercicio heading per exercise (owner,
+// 2026-11-28: "Grammar should be one section (and stop keeping the numbers
+// from the original exercise, they should obviously be sequential for the
+// test)").
 export function TestExerciseItems({ user, keys, since, onNeedKey }) {
   const store = useAnswers(user?.id);
   const listRef = useRef(null);
@@ -484,27 +488,26 @@ export function TestExerciseItems({ user, keys, since, onNeedKey }) {
     }
   }, []);
   const groups = [];
+  let number = 0;
   for (const key of keys) {
     const found = findItem(P.EXERCISES_BY_ID, key);
     if (!found) continue;
     const id = `${found.lesson.id}/${found.exercise.n}`;
     let g = groups[groups.length - 1];
     if (!g || g.id !== id) { g = { id, exercise: found.exercise, entries: [] }; groups.push(g); }
-    g.entries.push({ key, item: found.item, number: found.index + 1 });
+    g.entries.push({ key, item: found.item, number: ++number });
   }
   if (store.loading) return <p style={S.intro}>Loading your answers…</p>;
   return (
     <div ref={listRef}>
-      {groups.map(({ id, exercise, entries }) => (
-        <section key={id} style={S.ex} data-test-exercise={id}>
-          <div style={S.exHead}>
-            <span style={S.exNum}>{P.exerciseWord} {exercise.number}</span>
-            <span style={S.exTitle}>{exercise.title}</span>
+      {groups.map(({ id, exercise, entries }, gi) => (
+        <div key={id} data-test-exercise={id}>
+          <div style={gi === 0 ? S.testInstr : { ...S.testInstr, ...S.testInstrNext }}>
+            <div style={S.exInstr}><Rich text={exercise.instruction} /></div>
+            <div style={S.exEnglish}>{exercise.english}</div>
+            {exercise.example && <div style={S.exExample}><Rich text={exercise.example} /></div>}
           </div>
-          <div style={S.exInstr}><Rich text={exercise.instruction} /></div>
-          <div style={S.exEnglish}>{exercise.english}</div>
-          {exercise.example && <div style={S.exExample}><Rich text={exercise.example} /></div>}
-          <ol style={S.items}>
+          <ol style={S.testItems}>
             {entries.map((e) => (
               <Item
                 key={e.key}
@@ -518,10 +521,11 @@ export function TestExerciseItems({ user, keys, since, onNeedKey }) {
                 onNeedKey={onNeedKey}
                 gapW={gapWidth(exercise.items)}
                 noHint
+                inTest
               />
             ))}
           </ol>
-        </section>
+        </div>
       ))}
     </div>
   );
@@ -599,8 +603,10 @@ const gapWidth = (items) => `${Math.max(9, Math.min(24, Math.max(0, ...items.fla
 
 let ticketSeq = 0;
 
-// `noHint`: no Hint button, in a lesson test (lib/lessonTest.js).
-function Item({ user, item, itemKeyValue: key, number, answer, store, focusNext, onNeedKey, gapW, noHint = false }) {
+// `noHint`: no Hint button, in a lesson test (lib/lessonTest.js). `inTest`:
+// the number sits on the line of the sentence's first words, as it should
+// (owner, 2026-11-28: "fix the janky element alignments"), not above them.
+function Item({ user, item, itemKeyValue: key, number, answer, store, focusNext, onNeedKey, gapW, noHint = false, inTest = false }) {
   const kind = kindOf(item);
   const draftKey = `${user?.id}|${key}`;
   const [typed, setTypedState] = useState(() => drafts.get(draftKey) ?? emptyTyped(item));
@@ -686,8 +692,8 @@ function Item({ user, item, itemKeyValue: key, number, answer, store, focusNext,
 
   const state = !open ? (answer.pending ? "checking" : "done") : "open";
   return (
-    <li ref={itemRef} style={S.item} data-ex-item={key} data-ex-state={state} data-ex-kind={kind}>
-      <span style={S.itemNum}>{number}</span>
+    <li ref={itemRef} style={inTest ? S.testItem : S.item} data-ex-item={key} data-ex-state={state} data-ex-kind={kind}>
+      <span style={inTest ? S.testItemNum : S.itemNum} data-ex-number>{number}</span>
       <div style={S.itemBody}>
         {open ? (
           <>
@@ -942,6 +948,13 @@ const S = {
   heading: { margin: "14px 0 2px", fontSize: 12, fontWeight: 800, letterSpacing: "0.06em", color: T.color.primary },
   item: { display: "flex", gap: 12, padding: "12px 0", borderTop: `1px solid ${LINE}` },
   itemNum: { width: 22, flexShrink: 0, paddingTop: 2, fontSize: 12, fontWeight: 700, color: "rgba(3,22,50,0.4)", fontVariantNumeric: "tabular-nums" },
+  // A lesson test's Grammar: one list inside the part's own box. The number
+  // shares the baseline of the item's first line.
+  testItems: { listStyle: "none", margin: "10px 0 0", padding: 0 },
+  testItem: { display: "flex", alignItems: "baseline", gap: 12, padding: "12px 0", borderTop: `1px solid ${LINE}` },
+  testItemNum: { width: 22, flexShrink: 0, fontSize: 12, fontWeight: 700, color: "rgba(3,22,50,0.4)", fontVariantNumeric: "tabular-nums" },
+  testInstr: { paddingTop: 4 },
+  testInstrNext: { paddingTop: 22, borderTop: `1px solid ${LINE}` },
   itemBody: { flex: 1, minWidth: 0 },
   prompt: { fontFamily: T.font.serif, fontSize: 15.5, lineHeight: 1.9, color: T.color.primary },
   gap: { display: "inline-block", margin: "0 4px", padding: "1px 6px", borderWidth: 0, borderBottomWidth: 2, borderStyle: "solid", borderColor: "rgba(3,22,50,0.25)", borderRadius: 0, background: "rgba(3,22,50,0.035)", fontFamily: T.font.serif, fontSize: 15.5, color: T.color.primary, outline: "none", boxSizing: "content-box" },

@@ -10,14 +10,17 @@
 //   - a card's first test answer counts, a correction replaces it;
 //   - a passed lesson's cards got right are scheduled about 3.5 times later,
 //     one got wrong exactly as before;
-//   - the test's flashcards are dealt as practice and change no schedule.
+//   - the test's flashcards are dealt as practice and change no schedule;
+//   - no question repeats another in the same test, and Grammar takes only
+//     the phrases of a word list, never its single words (2026-11-28).
 //
 // No browser and no network.
 
 import { checker } from "../check.mjs";
-import { allAsked, needsTheText, withoutTextItems, newTest, scoreTest, needed, spreadPick, spreadIndexes, withCardAnswer, toAsk, masteredOf, resultOf, PER_PART } from "../../src/lib/lessonTest.js";
+import { allAsked, needsTheText, withoutTextItems, newTest, scoreTest, needed, spreadPick, spreadIndexes, withCardAnswer, toAsk, masteredOf, resultOf, PER_PART, repeats, cardTexts, itemTexts, isWordList, isPhrase } from "../../src/lib/lessonTest.js";
 import { EXERCISES_BY_ID } from "../../src/data/exercises/es/index.js";
-import { DIALOGUE_OF } from "../../src/data/exercises/es/dialogues.js";
+import { DIALOGUE_OF, DIALOGUES_BY_ID } from "../../src/data/exercises/es/dialogues.js";
+import { findItem } from "../../src/lib/exerciseMarking.js";
 import { makeScheduler, withTarget, toFsrsTime } from "../../src/lib/spacedRepetition.js";
 import { scheduleAnswer } from "../../src/lib/spacedRepetition.js";
 import { testSession } from "../../src/lib/sessionQueue.js";
@@ -65,6 +68,36 @@ console.log("\nNothing that needs the lesson's text");
   const textEx = EXERCISES_BY_ID.leccion1.exercises.find((e) => needsTheText(e));
   const old = { items: [{ k: `leccion1/${textEx.n}/1` }, { k: "leccion1/1/1" }] };
   ck("a test begun before drops those items", withoutTextItems(old, EXERCISES_BY_ID).items.map((e) => e.k).join() === "leccion1/1/1");
+}
+
+console.log("\nNo repeats, and Grammar's translations are phrases (owner, 2026-11-28)");
+{
+  const L1 = (await import("../../src/data/lessons/es/leccion1.js")).default;
+  const real = L1.cards.map(([f, b, cat, section], i) => ({ ...card(i + 1), f, b, cat: cat === "V" ? "vocab" : "expression", section }));
+  const byRow = new Map(real.map((c) => [String(c.row_id), c]));
+  let single = 0, rep = 0, sizes = new Set(), example = "";
+  for (let i = 0; i < 40; i++) {
+    const t = newTest({ lessonId: "leccion1", cards: real, sectionOf: (c) => c.section, sheets: [EXERCISES_BY_ID.leccion1], dialogue: DIALOGUE_OF.leccion1, now, rng });
+    sizes.add(`${t.cards.length}/${t.items.length}/${t.sentences.length}`);
+    const qs = [
+      ...t.sentences.map((e) => itemTexts(findItem(DIALOGUES_BY_ID, e.k).item)),
+      ...t.cards.map((e) => cardTexts(byRow.get(e.k.split(":")[0]))),
+      ...t.items.map((e) => itemTexts(findItem(EXERCISES_BY_ID, e.k).item)),
+    ];
+    for (let a = 0; a < qs.length; a++) for (let b = a + 1; b < qs.length; b++) if (repeats(qs[a], qs[b])) { rep++; example ||= `${qs[a][0]} ~ ${qs[b][0]}`; }
+    for (const e of t.items) { const f = findItem(EXERCISES_BY_ID, e.k); if (isWordList(f.exercise) && !isPhrase(f.item)) single++; }
+  }
+  ck("40 Lesson 1 tests ask 20 cards, 20 items and all 14 sentences", sizes.size === 1 && sizes.has("20/20/14"), [...sizes].join());
+  ck("none asks a single word from the word list (\"but\", pero) in Grammar", single === 0, String(single));
+  ck("none asks the same thing twice", rep === 0, example);
+  ck("\"and you?\" and the card \"¿Y tú?\" repeat", repeats(itemTexts({ prompt: "and you?", answer: "¿Y tú?" }), cardTexts({ f: "¿Y tú?", b: "And you? / What about you? (tú)" })));
+  ck("so do \"Mi esposa se llama Linda\" and \"… Jessica\"", repeats(cardTexts({ f: "Mi esposa se llama Linda", b: "x" }), itemTexts({ prompt: "y", answer: "Mi esposa se llama Jessica." })));
+  ck("a gap sentence is read filled in", itemTexts({ prompt: "Ella ___ profesora.", gaps: [["es"]] })[0] === "ella es profesora");
+  ck("\"me llamo\" in \"Me llamo James\" is a phrase put to use, not a repeat", !repeats(cardTexts({ f: "me llamo", b: "my name is" }), itemTexts({ prompt: "Hi", answer: "Hola, me llamo James." })));
+  ck("\"I am (ser)\", soy, is a word; \"two months\", dos meses, a phrase", !isPhrase({ prompt: "I am (ser)", answer: "soy" }) && isPhrase({ prompt: "two months", answer: "dos meses" }));
+  const l3 = newTest({ lessonId: "leccion3", cards: [], dialogue: DIALOGUE_OF.leccion3, now, rng });
+  const lines = l3.sentences.map((e) => findItem(DIALOGUES_BY_ID, e.k).item.answer);
+  ck("a line the dialogue says twice is asked once", new Set(lines).size === lines.length && lines.length === DIALOGUE_OF.leccion3.items.length - 1, `${lines.length} of ${DIALOGUE_OF.leccion3.items.length}`);
 }
 
 console.log("\nThe cards are asked both ways round");

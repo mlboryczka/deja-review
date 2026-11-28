@@ -336,7 +336,10 @@ const S = {
   li: { margin: 0 },
   primary: { padding: "9px 16px", border: "none", borderRadius: T.radius.md, background: T.gradient.ink, color: T.color.onPrimary, fontFamily: T.font.sans, fontWeight: 700, fontSize: 12.5, cursor: "pointer", whiteSpace: "nowrap" },
   off: { opacity: 0.5, cursor: "default" },
-  cardBox: { padding: "18px 20px", border: `1px solid ${LINE}`, borderRadius: T.radius.lg, background: T.color.surface },
+  // No box of its own inside the part's (owner, 2026-11-28: "fix the janky
+  // element alignments"): ruled above, as the Grammar and Text rows are, and
+  // flush with the part's heading.
+  cardBox: { marginTop: 10, paddingTop: 14, borderTop: `1px solid ${LINE}` },
   cardCount: { fontSize: 12, color: T.color.onSurfaceVariant, marginBottom: 10, fontVariantNumeric: "tabular-nums" },
   cardInstr: { fontSize: 13, fontStyle: "italic", color: T.color.onSurfaceVariant, marginBottom: 6 },
   cardFront: { fontFamily: T.font.serif, fontSize: 22, color: T.color.primary, lineHeight: 1.3, marginBottom: 14 },

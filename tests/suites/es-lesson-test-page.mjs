@@ -59,6 +59,36 @@ try {
   const hints = await page.$$("[data-ex-hint-btn], [data-dialogue-hint-btn]");
   ck("no Hint button anywhere", hints.length === 0, String(hints.length));
 
+  // Owner, 2026-11-28: "Words" is Vocab, Grammar is one section numbered
+  // 1, 2, 3… for the test, and the numbers sit on their sentence's line.
+  const layout = await page.evaluate(() => {
+    const part = (id) => document.querySelector(`[data-lesson-test-part='${id}']`);
+    const nums = (sel) => [...part("grammar").querySelectorAll(sel)].map((el) => el.textContent.trim());
+    // How far the number's text ends from the end of the item's first words,
+    // in pixels: 0 or 1 when they share a line, about 7 when the number
+    // floats above it, as it did.
+    const textRect = (el) => {
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) });
+      const node = walk.nextNode();
+      const r = document.createRange(); r.selectNodeContents(node);
+      return r.getClientRects()[0];
+    };
+    return {
+      vocab: part("words")?.querySelector("span")?.textContent,
+      numbers: nums("[data-ex-number]"),
+      boxes: [...part("grammar").querySelectorAll("[data-test-exercise]")].filter((el) => getComputedStyle(el).borderTopWidth !== "0px" && getComputedStyle(el).borderLeftWidth !== "0px").length,
+      ejercicio: /Ejercicio/i.test(part("grammar").textContent),
+      textNumbers: [...part("text").querySelectorAll("[data-dialogue-number]")].map((el) => el.textContent.trim()),
+      numberGaps: [...document.querySelectorAll("[data-ex-item]")].map((li) =>
+        Math.round(Math.abs(textRect(li.querySelector("[data-ex-number]")).bottom - textRect(li.children[1]).bottom))),
+    };
+  });
+  ck("the first part is called Vocab", layout.vocab === "Vocab", layout.vocab);
+  ck("Grammar is numbered 1 to 20 in order", layout.numbers.join() === Array.from({ length: 20 }, (_, i) => i + 1).join(), layout.numbers.join());
+  ck("with no box and no Ejercicio heading per exercise", layout.boxes === 0 && !layout.ejercicio, `${layout.boxes} boxes`);
+  ck("Text is numbered from 1 too", layout.textNumbers[0] === "1", layout.textNumbers.join());
+  ck("every Grammar number sits on its first line, not above it", layout.numberGaps.every((d) => d <= 3), layout.numberGaps.join());
+
   const count = await page.textContent("[data-test-card] >> nth=0");
   ck("the first card says Card 1 of 20", /Card 1 of 20/.test(count), count.slice(0, 40));
   const key = await page.getAttribute("[data-test-card]", "data-test-card");
@@ -86,7 +116,7 @@ try {
   await page.click("[data-test-card-next]");
   await page.waitForSelector("[data-test-card-input]", { timeout: 5000 });
   const fig = await page.textContent("[data-lesson-test-figure='words']");
-  ck("Words counts both answers, one right", /^2 of 20 cards answered · 1 right/.test(fig), fig);
+  ck("Vocab counts both answers, one right", /^2 of 20 cards answered · 1 right/.test(fig), fig);
 } finally {
   await browser.close();
 }

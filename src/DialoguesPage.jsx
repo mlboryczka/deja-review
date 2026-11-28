@@ -255,15 +255,20 @@ export function latestSentenceAnswer(store, key) {
 // The page opening doesn't move the cursor to the first box (it scrolled the
 // test page down to it); once a sentence here is being answered, the next box
 // takes it, as on a lesson's page.
+// Numbered 1, 2, 3… in the test, not by the sentence's place in the dialogue,
+// and with no box of its own inside the part's (owner, 2026-11-28: the
+// numbers "should obviously be sequential for the test", and "fix the janky
+// element alignments").
 export function TestSentences({ user, keys, since, onNeedKey }) {
   const store = useRows(user?.id);
   const [going, setGoing] = useState(false);
   if (store.loading) return <p style={S.intro}>Loading your answers…</p>;
   const rows = [];
-  let open = false, waiting = 0;
+  let open = false, waiting = 0, number = 0;
   for (const key of keys) {
     const found = findItem(P.DIALOGUES_BY_ID, key);
     if (!found) continue;
+    number++;
     const answer = testSentenceAnswer(store, key, since);
     if (!answer && open) { waiting++; continue; }
     if (!answer) open = true;
@@ -271,7 +276,7 @@ export function TestSentences({ user, keys, since, onNeedKey }) {
       <SentenceRow
         key={key}
         item={found.item}
-        number={found.index + 1}
+        number={number}
         itemKeyValue={key}
         who={found.lesson.items?.[found.index]?.who}
         answer={answer}
@@ -279,15 +284,16 @@ export function TestSentences({ user, keys, since, onNeedKey }) {
         store={store}
         onNeedKey={onNeedKey}
         noHint
+        inTest
         focusOnMount={going}
       />
     );
   }
   return (
-    <section style={S.ex} data-test-dialogue onFocus={() => setGoing(true)}>
-      <ol style={S.items}>{rows}</ol>
-      {waiting > 0 && <p style={{ ...S.intro, margin: "8px 0 0" }}>{`${waiting} more ${waiting === 1 ? "sentence" : "sentences"} after this one.`}</p>}
-    </section>
+    <div data-test-dialogue onFocus={() => setGoing(true)}>
+      <ol style={S.testItems}>{rows}</ol>
+      {waiting > 0 && <p style={{ ...S.intro, margin: "10px 0 0" }}>{`${waiting} more ${waiting === 1 ? "sentence" : "sentences"} after this one.`}</p>}
+    </div>
   );
 }
 
@@ -528,12 +534,14 @@ function ReadIt({ dialogue }) {
 
 let ticketSeq = 0;
 
-function SentenceRow({ item, number, itemKeyValue: key, kind, who, answer, user, store, onNeedKey, noHint = false, focusOnMount = true }) {
+// `inTest`: in a lesson test, the number shares the baseline of the row's
+// first line, and rows are ruled above, as the test's Grammar rows are.
+function SentenceRow({ item, number, itemKeyValue: key, kind, who, answer, user, store, onNeedKey, noHint = false, inTest = false, focusOnMount = true }) {
   const state = !answer ? "open" : answer.pending ? "checking" : "done";
   const promptStyle = kind === "scene" ? { ...S.prompt, fontStyle: "italic" } : kind === "question" ? { ...S.prompt, fontWeight: 600 } : S.prompt;
   return (
-    <li style={S.item} data-dialogue-item={key} data-dialogue-state={state}>
-      <span style={S.itemNum}>{number}</span>
+    <li style={inTest ? S.testItem : S.item} data-dialogue-item={key} data-dialogue-state={state}>
+      <span style={inTest ? S.testItemNum : S.itemNum} data-dialogue-number>{number}</span>
       <div style={S.itemBody}>
         {who && <div style={S.whoInline}>{who}</div>}
         <div style={promptStyle}>{item.prompt}</div>
@@ -788,6 +796,9 @@ const S = {
   item: { display: "flex", gap: 12, padding: "10px 0", borderBottom: `1px solid ${LINE}` },
   itemNum: { width: 22, flexShrink: 0, paddingTop: 3, fontSize: 12, fontWeight: 700, color: "rgba(3,22,50,0.4)", fontVariantNumeric: "tabular-nums" },
   itemBody: { flex: 1, minWidth: 0 },
+  testItems: { listStyle: "none", margin: "10px 0 0", padding: 0 },
+  testItem: { display: "flex", alignItems: "baseline", gap: 12, padding: "12px 0", borderTop: `1px solid ${LINE}` },
+  testItemNum: { width: 22, flexShrink: 0, fontSize: 12, fontWeight: 700, color: "rgba(3,22,50,0.4)", fontVariantNumeric: "tabular-nums" },
   prompt: { fontFamily: T.font.serif, fontSize: 15.5, lineHeight: 1.6, color: T.color.primary },
   // Where a phone or a side panel leaves too little room, Check goes under the
   // box, so a sentence still has room to be typed.

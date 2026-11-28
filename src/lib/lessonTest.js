@@ -10,7 +10,7 @@
 // optimism for having completed goals".
 //
 // What was agreed with the owner, the same day:
-//   - PER_PART questions from each part: the lesson's flashcards (Words), its
+//   - PER_PART questions from each part: the lesson's flashcards (Vocab), its
 //     exercise items (Grammar) and its dialogue's sentences (Text). A part
 //     with fewer is asked in full. Exercise items come from every sheet, at
 //     least one each, the rest in proportion to each sheet's size; dialogue
@@ -32,6 +32,17 @@
 //     this"): every due date stays the result of its card's last answer,
 //     which the status check holds the app to.
 //   - The badge stays until a later test on that lesson fails.
+//
+// Owner, 2026-11-28, after taking Lesson 1's test: "there are some repeats
+// between words and grammar etc.", and "the questions for translation in
+// grammar should be phrases not words (single words go in vocab)". So:
+//   - A word list ("How do you say … in Spanish?") gives Grammar only its
+//     phrases: an item whose English or Spanish is one word ("but", pero;
+//     "to learn", aprender) is left to the flashcards.
+//   - No question repeats another in the same test (repeats()): the dialogue's
+//     sentences are picked first, then the cards, then the exercise items,
+//     each passing over what repeats something already picked. Only when a
+//     part hasn't enough questions left does a repeat make up its number.
 //
 // Two things follow from the app's own rules rather than the owner's choice:
 //   - A card is asked as practice (practiceSession in lib/sessionQueue.js): the
@@ -58,7 +69,9 @@ export const PASSED_TARGET = 0.8;
 const DAY_MS = 86400000;
 
 export const PARTS = Object.freeze([
-  { id: "words", label: "Words", list: "cards", one: "card", many: "cards" },
+  // Its id stays "words", as the results already kept have it; its name is
+  // Vocab (owner, 2026-11-28).
+  { id: "words", label: "Vocab", list: "cards", one: "card", many: "cards" },
   { id: "grammar", label: "Grammar", list: "items", one: "exercise item", many: "exercise items" },
   { id: "text", label: "Text", list: "sentences", one: "dialogue sentence", many: "dialogue sentences" },
 ]);
@@ -115,15 +128,26 @@ export function spreadPick(groups, n, rng = Math.random) {
   const live = groups.filter((g) => g.length > 0);
   const total = live.reduce((s, g) => s + g.length, 0);
   if (total <= n) return live.flat();
-  const take = live.map(() => 0);
+  const take = shares(live.map((g) => g.length), n);
+  return live.flatMap((g, gi) =>
+    shuffledIn(indexed(g), rng).slice(0, take[gi]).sort((a, b) => a.i - b.i).map((x) => x.value)
+  );
+}
+
+// How many of `n` to take from groups of these sizes: one from each while `n`
+// allows (the biggest first), the rest in proportion to what each has left.
+function shares(sizes, n) {
+  const take = sizes.map(() => 0);
+  const total = sizes.reduce((s, x) => s + x, 0);
+  if (total <= n) return [...sizes];
   let left = n;
-  for (const i of live.map((_, i) => i).sort((a, b) => live[b].length - live[a].length)) {
+  for (const i of sizes.map((_, i) => i).filter((i) => sizes[i] > 0).sort((a, b) => sizes[b] - sizes[a])) {
     if (left === 0) break;
     take[i] = 1;
     left--;
   }
   if (left > 0) {
-    const room = live.map((g, i) => g.length - take[i]);
+    const room = sizes.map((s, i) => s - take[i]);
     const roomTotal = room.reduce((a, b) => a + b, 0);
     const exact = room.map((r) => (r * left) / roomTotal);
     const whole = exact.map(Math.floor);
@@ -134,20 +158,100 @@ export function spreadPick(groups, n, rng = Math.random) {
     }
     whole.forEach((w, i) => { take[i] += w; });
   }
-  return live.flatMap((g, gi) =>
-    shuffledIn(indexed(g), rng).slice(0, take[gi]).sort((a, b) => a.i - b.i).map((x) => x.value)
-  );
+  return take;
+}
+
+// ── Repeats (owner, 2026-11-28) ──────────────────────────────────────────
+// A question's texts: its Spanish and its English, each way of saying it
+// ("profesor / profesora" is two), in small letters, with no accents, no
+// punctuation and no notes in brackets: "¿Y tú?" and "and you?" become
+// "y tu" and "and you".
+const plain = (s) => String(s ?? "")
+  .normalize("NFD").replace(/[̀-ͯ]/g, "")
+  .toLowerCase()
+  .replace(/\([^)]*\)/g, " ")
+  .replace(/\[\[|\]\]/g, "")
+  .replace(/_{3,}/g, " ")
+  .replace(/['’]/g, "")
+  .replace(/[¿?¡!.,;:…"“”«»]/g, " ")
+  .replace(/\s+/g, " ")
+  .trim();
+const ways = (s) => String(s ?? "").split(/\s+\/\s+/).map(plain).filter(Boolean);
+const uniq = (list) => [...new Set(list)];
+
+// A card's: its Spanish (f) and its English (b), as the app holds them.
+export const cardTexts = (c) => uniq([...ways(c?.f ?? c?.front), ...ways(c?.b ?? c?.back)]);
+
+// An exercise item's: a sentence with blanks is the sentence filled in with
+// the key's first answer ("Ella ___ profesora." is "ella es profesora"); any
+// other is its prompt and every answer the key takes.
+export function itemTexts(item) {
+  if (kindOf(item) === "gaps") {
+    const parts = String(item.prompt ?? "").split("___");
+    const filled = parts.map((p, i) => (i < parts.length - 1 ? `${p} ${item.gaps?.[i]?.[0] ?? ""} ` : p)).join("");
+    return uniq(ways(filled));
+  }
+  return uniq([...ways(item?.prompt), ...ways(item?.answer), ...(item?.also || []).flatMap(ways)]);
+}
+
+// Two questions repeat each other when either one's Spanish or English is the
+// other's, or is the other's with one word changed ("Mi esposa se llama
+// Linda" and "… Jessica"), or makes up most of the other ("Estoy aquí con mi
+// esposo" is 5 of the 8 words of "Estoy aquí con mi esposo para aprender
+// inglés"). The last two only for three words or more, and "most" is at
+// least 60%: "me llamo" in "Me llamo James", or "el fin de semana" in a
+// sentence of 14 words, is a phrase put to use, not the same question.
+function sameText(a, b) {
+  if (a === b) return true;
+  const x = a.split(" "), y = b.split(" ");
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  if (short.length < 3) return false;
+  if (short.length === long.length) return short.filter((w, i) => w !== long[i]).length === 1;
+  return short.length >= 0.6 * long.length && ` ${long.join(" ")} `.includes(` ${short.join(" ")} `);
+}
+export const repeats = (textsA, textsB) => textsA.some((a) => textsB.some((b) => sameText(a, b)));
+
+// A word list ("How do you say … in Spanish?"): its single words are the
+// flashcards' job, and only its phrases are Grammar's (owner, 2026-11-28).
+export const isWordList = (exercise) => /^(how do you say|give the spanish for)/i.test(String(exercise?.english ?? "").trim());
+const wordCount = (s) => (ways(s)[0] || "").split(" ").filter(Boolean).length;
+export const isPhrase = (item) => wordCount(item?.prompt) >= 2 && wordCount(item?.answer) >= 2;
+
+// `n` picks spread over groups as spreadPick does, passing over anything that
+// repeats what is already in the test (`chosen`, a list of texts) or what this
+// part has picked. A group left short gives its place to the others; when
+// every group is short, repeats make up the number. `textsOf` gives a
+// candidate's texts.
+export function pickFresh(groups, n, { textsOf, chosen = [], rng = Math.random } = {}) {
+  const cand = groups.map((g) => g.map((value, i) => ({ value, i, t: textsOf(value) })));
+  const fresh = cand.map((g) => g.filter((e) => !chosen.some((c) => repeats(e.t, c))));
+  const want = shares(fresh.map((g) => g.length), n);
+  const taken = [...chosen];
+  const picked = cand.map(() => new Set());
+  let count = 0;
+  const tryTake = (e, gi, force = false) => {
+    if (count >= n || picked[gi].has(e)) return;
+    if (!force && taken.some((c) => repeats(e.t, c))) return;
+    picked[gi].add(e); taken.push(e.t); count++;
+  };
+  const order = fresh.map((g) => shuffledIn(g, rng));
+  order.forEach((g, gi) => { for (const e of g) { if (picked[gi].size >= want[gi]) break; tryTake(e, gi); } });
+  if (count < n) for (const { e, gi } of shuffledIn(order.flatMap((g, gi) => g.map((e) => ({ e, gi }))), rng)) tryTake(e, gi);
+  if (count < n) for (const { e, gi } of shuffledIn(cand.flatMap((g, gi) => g.map((e) => ({ e, gi }))), rng)) tryTake(e, gi, true);
+  return cand.flatMap((g, gi) => [...picked[gi]].sort((a, b) => a.i - b.i).map((e) => e.value));
 }
 
 // `count` positions split into `n` runs, one from each, so the picks reach
-// from the first sentence to the last.
-export function spreadIndexes(count, n, rng = Math.random) {
+// from the first sentence to the last. With `textsOf` (position -> texts), a
+// position that repeats one already picked is passed over where another
+// can take its place (pickFresh).
+export function spreadIndexes(count, n, rng = Math.random, textsOf = null) {
   if (count <= n) return Array.from({ length: count }, (_, i) => i);
   const runs = Array.from({ length: n }, (_, r) => {
     const from = Math.floor((r * count) / n), to = Math.floor(((r + 1) * count) / n);
     return Array.from({ length: to - from }, (_, k) => from + k);
   });
-  return spreadPick(runs, n, rng);
+  return textsOf ? pickFresh(runs, n, { textsOf, rng }) : spreadPick(runs, n, rng);
 }
 
 // One card as the test holds it: `k`, its row and way round ("12:fr"), and
@@ -180,32 +284,46 @@ export function allAsked(test) {
 //   dialogue    the lesson's dialogue (DIALOGUE_OF), or null
 //   latest      key -> the latest answer kept for that item or sentence
 export function newTest({ lessonId, cards, sectionOf = () => "", sheets = [], dialogue = null, latest = () => null, direction = "mix", now = Date.now(), rng = Math.random }) {
+  // The dialogue first: its sentences are spread from start to end, and a
+  // short dialogue is asked in full, so the other parts make way for it.
+  // A line the dialogue says twice ("Muchas gracias") is asked once.
+  const ex = dialogue?.exercises?.[0];
+  const said = new Set();
+  const sentences = (ex?.items || [])
+    .map((item, i) => ({ k: `${dialogue.id}/${ex.n}/${i + 1}`, item }))
+    .filter((s) => { const line = plain(s.item.answer); if (said.has(line)) return false; said.add(line); return true; });
+  const pickedSentences = spreadIndexes(sentences.length, PER_PART, rng, (i) => itemTexts(sentences[i].item)).map((i) => sentences[i]);
+  const chosen = pickedSentences.map((s) => itemTexts(s.item));
+
   const bySection = new Map();
   for (const c of cards || []) {
     const s = sectionOf(c) || "";
     if (!bySection.has(s)) bySection.set(s, []);
     bySection.get(s).push(c);
   }
-  const pickedCards = spreadPick([...bySection.values()], PER_PART, rng);
+  const pickedCards = pickFresh([...bySection.values()], PER_PART, { textsOf: cardTexts, chosen, rng });
+  chosen.push(...pickedCards.map(cardTexts));
   const wayFor = mixedWays(pickedCards, rng);
+
   const sheetGroups = [];
   for (const sheet of sheets) {
-    for (const ex of sheet.exercises || []) {
-      if (needsTheText(ex)) continue;
-      sheetGroups.push(ex.items.map((_, i) => `${sheet.id}/${ex.n}/${i + 1}`));
+    for (const exercise of sheet.exercises || []) {
+      if (needsTheText(exercise)) continue;
+      const wordList = isWordList(exercise);
+      const group = exercise.items
+        .map((item, i) => ({ k: `${sheet.id}/${exercise.n}/${i + 1}`, item }))
+        .filter((e) => !wordList || isPhrase(e.item));
+      if (group.length) sheetGroups.push(group);
     }
   }
-  const pickedItems = spreadPick(sheetGroups, PER_PART, rng);
-  const ex = dialogue?.exercises?.[0];
-  const sentenceKeys = ex?.items?.length ? ex.items.map((_, i) => `${dialogue.id}/${ex.n}/${i + 1}`) : [];
-  const pickedSentences = spreadIndexes(sentenceKeys.length, PER_PART, rng).map((i) => sentenceKeys[i]);
+  const pickedItems = pickFresh(sheetGroups, PER_PART, { textsOf: (e) => itemTexts(e.item), chosen, rng }).map((e) => e.k);
   return {
     lesson: lessonId,
     started: new Date(now).toISOString(),
     direction,
     cards: pickedCards.map((c) => cardEntry(c, wayFor(c))),
     items: pickedItems.map((k) => ({ k })),
-    sentences: pickedSentences.map((k) => ({ k })),
+    sentences: pickedSentences.map((s) => ({ k: s.k })),
   };
 }
 
