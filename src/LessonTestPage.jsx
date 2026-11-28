@@ -77,6 +77,12 @@ export default function LessonTestPage({ user, lesson, tests, saveTests, cards, 
     });
     saveTests((all) => ({ ...all, [lesson.id]: { ...(all[lesson.id] || {}), test: t } }));
   };
+  // Restart: a new test at once, picked afresh (the answers given in this one
+  // are kept, but make no result).
+  const restart = () => {
+    if (!window.confirm("Restart this test with new questions? The answers you've given are kept, but they won't make a result. Your last result stays as it is.")) return;
+    start();
+  };
   const stop = () => {
     if (!window.confirm("Stop this test? The answers you've given are kept, but they won't make a result. Your last result stays as it is.")) return;
     saveTests((all) => ({ ...all, [lesson.id]: { ...(all[lesson.id] || {}), test: null } }));
@@ -131,6 +137,7 @@ export default function LessonTestPage({ user, lesson, tests, saveTests, cards, 
           <>
             <div style={S.byline}>
               <span>{`Started ${dayOf(test.started)}`}</span>
+              <button type="button" style={S.link} onClick={restart} data-lesson-test-restart>Restart this test</button>
               <button type="button" style={S.link} onClick={stop} data-lesson-test-stop>Stop this test</button>
             </div>
             {partsOf(test.design).map((p) => {
@@ -145,7 +152,7 @@ export default function LessonTestPage({ user, lesson, tests, saveTests, cards, 
                     </span>
                   </div>
                   {p.id === "words" && (
-                    <TestCards lessonId={lesson.id} test={test} cards={cards} testCards={testCards} entries={byKind ? inSection(test.cards, false) : test.cards} />
+                    <TestCards key={`${test.started}-vocab`} lessonId={lesson.id} test={test} cards={cards} testCards={testCards} entries={byKind ? inSection(test.cards, false) : test.cards} />
                   )}
                   {p.id === "grammar" && itemKeys.length > 0 && (
                     <TestExerciseItems user={user} keys={itemKeys} since={test.started} onNeedKey={onNeedKey} />
@@ -159,7 +166,7 @@ export default function LessonTestPage({ user, lesson, tests, saveTests, cards, 
                     <TestExerciseItems user={user} keys={sentenceItemKeys} since={test.started} onNeedKey={onNeedKey} start={(test.sentences || []).length + 1} />
                   )}
                   {p.id === "text" && byKind && inSection(test.cards, true).length > 0 && (
-                    <TestCards lessonId={lesson.id} test={test} cards={cards} testCards={testCards} entries={inSection(test.cards, true)} deals={false}
+                    <TestCards key={`${test.started}-vocab`} lessonId={lesson.id} test={test} cards={cards} testCards={testCards} entries={inSection(test.cards, true)} deals={false}
                       counter={(n) => `Sentence ${(test.sentences || []).length + inSection(test.items, true).length + n} of ${s.total}`} />
                   )}
                 </section>
@@ -246,7 +253,8 @@ function TestCards({ lessonId, test, cards, testCards, entries = test.cards, dea
   const number = asked.length - left.length + 1;
   return (
     <div style={S.cardBox} data-test-card={entry.k} data-test-card-state={shown ? "marked" : "open"}>
-      <div style={S.cardCount}>{counter ? counter(Math.min(number, asked.length)) : `Card ${Math.min(number, asked.length)} of ${asked.length}`}</div>
+      <span style={S.cardNum} data-test-card-number>{counter ? counter(Math.min(number, asked.length)) : Math.min(number, asked.length)}</span>
+      <div style={S.cardBody}>
       {p.instruction && <div style={S.cardInstr}>{p.instruction}</div>}
       <div style={S.cardFront}>{p.front}</div>
       {!shown ? (
@@ -310,6 +318,7 @@ function TestCards({ lessonId, test, cards, testCards, entries = test.cards, dea
           </button>
         </>
       )}
+      </div>
     </div>
   );
 }
@@ -363,13 +372,17 @@ const S = {
   // No box of its own inside the part's (owner, 2026-11-28: "fix the janky
   // element alignments"): ruled above, as the Grammar and Text rows are, and
   // flush with the part's heading.
-  cardBox: { marginTop: 10, paddingTop: 14, borderTop: `1px solid ${LINE}` },
-  cardCount: { fontSize: 12, color: T.color.onSurfaceVariant, marginBottom: 10, fontVariantNumeric: "tabular-nums" },
-  cardInstr: { fontSize: 13, fontStyle: "italic", color: T.color.onSurfaceVariant, marginBottom: 6 },
-  cardFront: { fontFamily: T.font.serif, fontSize: 22, color: T.color.primary, lineHeight: 1.3, marginBottom: 14 },
-  cardRow: { display: "flex", gap: 10, alignItems: "stretch" },
-  cardInput: { flex: 1, minWidth: 0, padding: "9px 12px", fontSize: 15, fontFamily: T.font.sans, border: `1px solid rgba(3,22,50,0.18)`, borderRadius: T.radius.md, background: T.color.surfaceLowest, color: T.color.onSurface, outline: "none" },
-  verdict: { fontSize: 14, fontWeight: 600, marginBottom: 6 },
-  cardBack: { fontSize: 15, color: T.color.onSurface },
+  // A Vocab card is laid out as a Grammar row is: the number at the left on the
+  // line of the prompt, the prompt in the same serif, then the box and Check
+  // (owner, 2026-11-28: "standardize and improve ui for vocab").
+  cardBox: { display: "flex", alignItems: "baseline", gap: 12, marginTop: 10, padding: "14px 0 2px", borderTop: `1px solid ${LINE}` },
+  cardNum: { width: 22, flexShrink: 0, fontSize: 12, fontWeight: 700, color: "rgba(3,22,50,0.4)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" },
+  cardBody: { flex: 1, minWidth: 0 },
+  cardInstr: { fontFamily: T.font.serif, fontSize: 14.5, fontStyle: "italic", color: T.color.primary, lineHeight: 1.5, marginBottom: 2 },
+  cardFront: { fontFamily: T.font.serif, fontSize: 15.5, lineHeight: 1.6, color: T.color.primary },
+  cardRow: { display: "flex", gap: 10, marginTop: 8, alignItems: "stretch" },
+  cardInput: { flex: 1, minWidth: 0, padding: "9px 12px", fontSize: 14, fontFamily: T.font.sans, borderWidth: 1, borderStyle: "solid", borderColor: "rgba(3,22,50,0.14)", borderRadius: T.radius.lg, background: T.color.surfaceLowest, color: T.color.onSurface, outline: "none", boxSizing: "border-box" },
+  verdict: { fontSize: 14, fontWeight: 600, margin: "8px 0 4px" },
+  cardBack: { fontFamily: T.font.serif, fontStyle: "italic", fontSize: 15, color: T.color.onSurface },
   link: { padding: 0, border: "none", background: "transparent", fontFamily: T.font.sans, fontSize: 12, fontWeight: 600, color: T.color.onSurfaceVariant, cursor: "pointer", textDecoration: "underline", textUnderlineOffset: 2 },
 };
