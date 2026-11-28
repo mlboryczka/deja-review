@@ -84,6 +84,31 @@ export default function LessonTestPage({ user, lesson, tests, saveTests, cards, 
     start();
   };
 
+  // A reload comes back to where you were on the page, not to its top
+  // (owner, 2026-11-28: "every time i hard reset the page it goes to the
+  // vocab section"). The scroll is kept for the tab (sessionStorage) and put
+  // back once the sections have drawn, which takes a moment as each loads.
+  const scrollRef = useRef(null);
+  const scrollKey = `testScroll:${lesson.id}`;
+  useEffect(() => {
+    let want = 0;
+    try { want = Number(sessionStorage.getItem(scrollKey)) || 0; } catch { /* none kept */ }
+    if (!want) return undefined;
+    const until = Date.now() + 4000;
+    let frame;
+    const put = () => {
+      const el = scrollRef.current;
+      if (el && el.scrollHeight - el.clientHeight >= want) { el.scrollTop = want; return; }
+      if (Date.now() < until) frame = requestAnimationFrame(put);
+      else if (el) el.scrollTop = want;
+    };
+    frame = requestAnimationFrame(put);
+    return () => cancelAnimationFrame(frame);
+  }, [scrollKey]);
+  const keepScroll = (e) => {
+    try { sessionStorage.setItem(scrollKey, String(Math.round(e.currentTarget.scrollTop))); } catch { /* private window */ }
+  };
+
   const mastered = result?.passed === true;
   // A test by kind (lib/lessonTest.js) keeps its Sentences' sheet sentences
   // and sentence cards with Grammar's items and Vocab's cards, marked `s`.
@@ -93,7 +118,7 @@ export default function LessonTestPage({ user, lesson, tests, saveTests, cards, 
   const sentenceKeys = useMemo(() => toAsk(test?.sentences).map((e) => e.k), [test?.sentences]);
 
   return (
-    <div style={S.scroll} data-lesson-test-page={lesson.id}>
+    <div style={S.scroll} data-lesson-test-page={lesson.id} ref={scrollRef} onScroll={keepScroll}>
       <div style={S.page}>
         <button type="button" style={S.back} onClick={onBack} data-lesson-test-back>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
