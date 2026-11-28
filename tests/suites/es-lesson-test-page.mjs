@@ -75,6 +75,9 @@ try {
     };
     return {
       vocab: part("words")?.querySelector("span")?.textContent,
+      titles: [...document.querySelectorAll("[data-lesson-test-part]")].map((el) => el.querySelector("span")?.textContent),
+      sentenceNumbers: [...part("text").querySelectorAll("[data-dialogue-number], [data-ex-number]")].map((el) => el.textContent.trim()),
+      lines: (part("text").textContent.match(/(\d+) more sentences? after this one/) || [])[1],
       numbers: nums("[data-ex-number]"),
       boxes: [...part("grammar").querySelectorAll("[data-test-exercise]")].filter((el) => getComputedStyle(el).borderTopWidth !== "0px" && getComputedStyle(el).borderLeftWidth !== "0px").length,
       ejercicio: /Ejercicio/i.test(part("grammar").textContent),
@@ -84,7 +87,13 @@ try {
     };
   });
   ck("the first part is called Vocab", layout.vocab === "Vocab", layout.vocab);
-  ck("Grammar is numbered 1 to 20 in order", layout.numbers.join() === Array.from({ length: 20 }, (_, i) => i + 1).join(), layout.numbers.join());
+  // Lesson 1's test is by kind (owner, 2026-11-28): Grammar is the sheet's
+  // one rule exercise, ser, all 16 sentences; Sentences the dialogue's lines,
+  // then the sheet's sentences to translate, numbered on.
+  ck("the sections are Vocab, Grammar and Sentences", layout.titles.join() === "Vocab,Grammar,Sentences", layout.titles.join());
+  ck("Grammar is numbered 1 to 16 in order", layout.numbers.join() === Array.from({ length: 16 }, (_, i) => i + 1).join(), layout.numbers.join());
+  const firstSheet = Number(layout.sentenceNumbers[1]);
+  ck("Sentences: the dialogue's first line is 1, the sheet's sentences numbered on after the dialogue's lines", layout.sentenceNumbers[0] === "1" && firstSheet === 2 + Number(layout.lines || 0), `${layout.sentenceNumbers.slice(0, 3).join()} with ${layout.lines} more lines`);
   ck("with no box and no Ejercicio heading per exercise", layout.boxes === 0 && !layout.ejercicio, `${layout.boxes} boxes`);
   ck("Text is numbered from 1 too", layout.textNumbers[0] === "1", layout.textNumbers.join());
   ck("every Grammar number sits on its first line, not above it", layout.numberGaps.every((d) => d <= 3), layout.numberGaps.join());

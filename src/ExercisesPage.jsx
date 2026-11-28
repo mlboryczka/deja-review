@@ -474,7 +474,7 @@ export function testAnswer(store, key, since) {
 // 2026-11-28: "Grammar should be one section (and stop keeping the numbers
 // from the original exercise, they should obviously be sequential for the
 // test)").
-export function TestExerciseItems({ user, keys, since, onNeedKey }) {
+export function TestExerciseItems({ user, keys, since, onNeedKey, start = 1 }) {
   const store = useAnswers(user?.id);
   const listRef = useRef(null);
   const focusNext = useCallback((fromKey) => {
@@ -488,7 +488,7 @@ export function TestExerciseItems({ user, keys, since, onNeedKey }) {
     }
   }, []);
   const groups = [];
-  let number = 0;
+  let number = start - 1;
   for (const key of keys) {
     const found = findItem(P.EXERCISES_BY_ID, key);
     if (!found) continue;

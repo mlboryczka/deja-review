@@ -17,7 +17,7 @@ import { T } from "./theme";
 import { EXERCISES_BY_ID } from "./data/exercises/es/index.js";
 import { DIALOGUE_OF } from "./data/exercises/es/dialogues.js";
 import { DIALOGUE_PREFIX } from "./lib/dialogueRounds.js";
-import { PARTS, PER_PART, newTest, scoreTest, resultOf, toAsk, needed, withoutTextItems, allAsked } from "./lib/lessonTest.js";
+import { PER_PART, newTest, scoreTest, resultOf, toAsk, needed, withoutTextItems, allAsked, partsOf, inSection, BY_KIND } from "./lib/lessonTest.js";
 import { useExerciseAnswers, testAnswer, TestExerciseItems, setExercisesPack } from "./ExercisesPage";
 import { useDialogueRows, testSentenceAnswer, latestSentenceAnswer, TestSentences, setDialoguesPack } from "./DialoguesPage";
 import { SPANISH_EXERCISES_PACK, SPANISH_DIALOGUES_PACK } from "./data/exercises/es/packs.js";
@@ -61,7 +61,7 @@ export default function LessonTestPage({ user, lesson, tests, saveTests, cards, 
     saveTests((all) => {
       const cur = all[lesson.id] || {};
       if (cur.test?.started !== test.started) return all;
-      return { ...all, [lesson.id]: { test: null, result: resultOf(score) } };
+      return { ...all, [lesson.id]: { test: null, result: resultOf(score, Date.now(), test.design) } };
     });
   });
 
@@ -83,7 +83,11 @@ export default function LessonTestPage({ user, lesson, tests, saveTests, cards, 
   };
 
   const mastered = result?.passed === true;
-  const itemKeys = useMemo(() => toAsk(test?.items).map((e) => e.k), [test?.items]);
+  // A test by kind (lib/lessonTest.js) keeps its Sentences' sheet sentences
+  // and sentence cards with Grammar's items and Vocab's cards, marked `s`.
+  const byKind = test?.design === "kind";
+  const itemKeys = useMemo(() => toAsk(byKind ? inSection(test?.items, false) : test?.items).map((e) => e.k), [test?.items, byKind]);
+  const sentenceItemKeys = useMemo(() => (byKind ? toAsk(inSection(test?.items, true)).map((e) => e.k) : []), [test?.items, byKind]);
   const sentenceKeys = useMemo(() => toAsk(test?.sentences).map((e) => e.k), [test?.sentences]);
 
   return (
@@ -102,9 +106,15 @@ export default function LessonTestPage({ user, lesson, tests, saveTests, cards, 
 
         {!test && (
           <section style={S.card} data-lesson-test-intro>
-            <p style={S.para}>
-              {`This test asks up to ${PER_PART} of the lesson's flashcards, ${PER_PART} of its exercise items and ${PER_PART} of its dialogue sentences, picked from across the lesson. You pass with ${needed(PER_PART)} of ${PER_PART} or more right in each part, and the lesson is then Mastered.`}
-            </p>
+            {BY_KIND.has(lesson.id) ? (
+              <p style={S.para} data-lesson-test-by-kind>
+                {`This test has three sections. Vocab asks ${PER_PART} of the lesson's words and short phrases, one card at a time. Grammar asks up to ${PER_PART} questions from the lesson's grammar exercises, each a blank to fill or one thing to change. Sentences asks ${PER_PART} whole sentences to translate into Spanish, from the dialogue, the exercise sheet and the lesson's sentence cards. Nothing is asked twice. You pass with 80% or more right in each section, and the lesson is then Mastered.`}
+              </p>
+            ) : (
+              <p style={S.para}>
+                {`This test asks up to ${PER_PART} of the lesson's flashcards, ${PER_PART} of its exercise items and ${PER_PART} of its dialogue sentences, picked from across the lesson. You pass with ${needed(PER_PART)} of ${PER_PART} or more right in each part, and the lesson is then Mastered.`}
+              </p>
+            )}
             <p style={S.para}>
               There is no Hint.
             </p>
@@ -123,7 +133,7 @@ export default function LessonTestPage({ user, lesson, tests, saveTests, cards, 
               <span>{`Started ${dayOf(test.started)}`}</span>
               <button type="button" style={S.link} onClick={stop} data-lesson-test-stop>Stop this test</button>
             </div>
-            {PARTS.map((p) => {
+            {partsOf(test.design).map((p) => {
               const s = score.parts[p.id];
               if (!s.total) return null;
               return (
@@ -135,13 +145,22 @@ export default function LessonTestPage({ user, lesson, tests, saveTests, cards, 
                     </span>
                   </div>
                   {p.id === "words" && (
-                    <TestCards lessonId={lesson.id} test={test} cards={cards} testCards={testCards} />
+                    <TestCards lessonId={lesson.id} test={test} cards={cards} testCards={testCards} entries={byKind ? inSection(test.cards, false) : test.cards} />
                   )}
                   {p.id === "grammar" && itemKeys.length > 0 && (
                     <TestExerciseItems user={user} keys={itemKeys} since={test.started} onNeedKey={onNeedKey} />
                   )}
                   {p.id === "text" && sentenceKeys.length > 0 && (
                     <TestSentences user={user} keys={sentenceKeys} since={test.started} onNeedKey={onNeedKey} />
+                  )}
+                  {/* By kind: after the dialogue's lines, the sheet's sentences
+                      and then the sentence cards, numbered on from them. */}
+                  {p.id === "text" && byKind && sentenceItemKeys.length > 0 && (
+                    <TestExerciseItems user={user} keys={sentenceItemKeys} since={test.started} onNeedKey={onNeedKey} start={(test.sentences || []).length + 1} />
+                  )}
+                  {p.id === "text" && byKind && inSection(test.cards, true).length > 0 && (
+                    <TestCards lessonId={lesson.id} test={test} cards={cards} testCards={testCards} entries={inSection(test.cards, true)} deals={false}
+                      counter={(n) => `Sentence ${(test.sentences || []).length + inSection(test.items, true).length + n} of ${s.total}`} />
                   )}
                 </section>
               );
@@ -159,14 +178,17 @@ export default function LessonTestPage({ user, lesson, tests, saveTests, cards, 
 // should be accepted" as on Cards (owner, 2026-11-26); so an answer is kept
 // when Next is pressed, with the verdict as it then stands, as Cards keeps it
 // on Continue.
-function TestCards({ lessonId, test, cards, testCards }) {
+// `entries`: the cards this one asks (a by-kind test asks its Vocab cards and
+// its sentence cards in two places); `deals` false: the other place records
+// the set dealt; `counter(n)`: the line above the card.
+function TestCards({ lessonId, test, cards, testCards, entries = test.cards, deals = true, counter = null }) {
   const byKey = useMemo(() => {
     const m = new Map();
     for (const c of cards || []) for (const d of ["fr", "en"]) m.set(`${c.row_id ?? c.id}:${d}`, c);
     return m;
   }, [cards]);
-  const asked = test.cards || [];
-  const left = toAsk(test.cards).filter((e) => byKey.has(e.k));
+  const asked = entries || [];
+  const left = toAsk(entries).filter((e) => byKey.has(e.k));
   const [shown, setShown] = useState(null); // { k, result, typed, got, accepted } of the card just marked
   const [dispute, setDispute] = useState(null); // null | { state: "asking" | "rejected" | "error", reasoning?, error? }
   const [typed, setTyped] = useState("");
@@ -177,9 +199,11 @@ function TestCards({ lessonId, test, cards, testCards }) {
   // The cards still to ask are recorded as a set dealt, once a page.
   const dealtRef = useRef(null);
   useEffect(() => {
-    if (dealtRef.current === test.started || !left.length) return;
+    if (!deals || dealtRef.current === test.started) return;
+    const all = toAsk(test.cards).filter((e) => byKey.has(e.k));
+    if (!all.length) return;
     dealtRef.current = test.started;
-    testCards.deal(lessonId, test.started, cards, left.map((e) => e.k));
+    testCards.deal(lessonId, test.started, cards, all.map((e) => e.k));
   });
 
   const entry = shown ? asked.find((e) => e.k === shown.k) : left[0];
@@ -222,7 +246,7 @@ function TestCards({ lessonId, test, cards, testCards }) {
   const number = asked.length - left.length + 1;
   return (
     <div style={S.cardBox} data-test-card={entry.k} data-test-card-state={shown ? "marked" : "open"}>
-      <div style={S.cardCount}>{`Card ${Math.min(number, asked.length)} of ${asked.length}`}</div>
+      <div style={S.cardCount}>{counter ? counter(Math.min(number, asked.length)) : `Card ${Math.min(number, asked.length)} of ${asked.length}`}</div>
       {p.instruction && <div style={S.cardInstr}>{p.instruction}</div>}
       <div style={S.cardFront}>{p.front}</div>
       {!shown ? (
@@ -292,7 +316,7 @@ function TestCards({ lessonId, test, cards, testCards }) {
 
 // The last finished test: passed or not, and each part's figure.
 function ResultCard({ result, lessonTitle }) {
-  const order = PARTS.filter((p) => result.parts?.[p.id]);
+  const order = partsOf(result.design).filter((p) => result.parts?.[p.id]);
   return (
     <section style={{ ...S.card, ...(result.passed ? S.passed : null) }} data-lesson-test-result={result.passed ? "passed" : "not-passed"}>
       <div style={S.partHead}>

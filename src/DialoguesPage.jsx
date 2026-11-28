@@ -259,12 +259,12 @@ export function latestSentenceAnswer(store, key) {
 // and with no box of its own inside the part's (owner, 2026-11-28: the
 // numbers "should obviously be sequential for the test", and "fix the janky
 // element alignments").
-export function TestSentences({ user, keys, since, onNeedKey }) {
+export function TestSentences({ user, keys, since, onNeedKey, start = 1 }) {
   const store = useRows(user?.id);
   const [going, setGoing] = useState(false);
   if (store.loading) return <p style={S.intro}>Loading your answers…</p>;
   const rows = [];
-  let open = false, waiting = 0, number = 0;
+  let open = false, waiting = 0, number = start - 1;
   for (const key of keys) {
     const found = findItem(P.DIALOGUES_BY_ID, key);
     if (!found) continue;

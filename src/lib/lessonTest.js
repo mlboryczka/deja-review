@@ -161,15 +161,31 @@ function shares(sizes, n) {
   return take;
 }
 
+// `n` dealt round the groups one at a time, the biggest first, skipping a
+// group with nothing left: 16 over groups of 16, 11 and 8 is 6, 5 and 5.
+function evenShares(sizes, n) {
+  const take = sizes.map(() => 0);
+  const order = sizes.map((_, i) => i).sort((a, b) => sizes[b] - sizes[a]);
+  let left = Math.min(n, sizes.reduce((s, x) => s + x, 0));
+  while (left > 0) {
+    for (const i of order) {
+      if (left === 0) break;
+      if (take[i] < sizes[i]) { take[i]++; left--; }
+    }
+  }
+  return take;
+}
+
 // ── Repeats (owner, 2026-11-28) ──────────────────────────────────────────
 // A question's texts: its Spanish and its English, each way of saying it
-// ("profesor / profesora" is two), in small letters, with no accents, no
-// punctuation and no notes in brackets: "¿Y tú?" and "and you?" become
-// "y tu" and "and you".
+// ("profesor / profesora" is two), in small letters, with no accents and no
+// punctuation: "¿Y tú?" and "and you?" become "y tu" and "and you". A note in
+// brackets stays, as words: it is what tells "we (women only)", nosotras,
+// from "we (men, or men and women)", nosotros.
 const plain = (s) => String(s ?? "")
   .normalize("NFD").replace(/[̀-ͯ]/g, "")
   .toLowerCase()
-  .replace(/\([^)]*\)/g, " ")
+  .replace(/[()]/g, " ")
   .replace(/\[\[|\]\]/g, "")
   .replace(/_{3,}/g, " ")
   .replace(/['’]/g, "")
@@ -214,24 +230,30 @@ export const repeats = (textsA, textsB) => textsA.some((a) => textsB.some((b) =>
 // A word list ("How do you say … in Spanish?"): its single words are the
 // flashcards' job, and only its phrases are Grammar's (owner, 2026-11-28).
 export const isWordList = (exercise) => /^(how do you say|give the spanish for)/i.test(String(exercise?.english ?? "").trim());
-const wordCount = (s) => (ways(s)[0] || "").split(" ").filter(Boolean).length;
+// Notes in brackets aren't words to say: "I am (ser)" is two.
+const wordCount = (s) => (ways(String(s ?? "").replace(/\([^)]*\)/g, " "))[0] || "").split(" ").filter(Boolean).length;
 export const isPhrase = (item) => wordCount(item?.prompt) >= 2 && wordCount(item?.answer) >= 2;
 
 // `n` picks spread over groups as spreadPick does, passing over anything that
 // repeats what is already in the test (`chosen`, a list of texts) or what this
 // part has picked. A group left short gives its place to the others; when
 // every group is short, repeats make up the number. `textsOf` gives a
-// candidate's texts.
-export function pickFresh(groups, n, { textsOf, chosen = [], rng = Math.random } = {}) {
+// candidate's texts. `amongThemselves` false: the candidates are never
+// repeats of each other, only of `chosen`. So for a lesson's cards, which are
+// separate things to learn by design: "we (women only)", nosotras, and "they
+// (women only)", ellas, differ by one English word but are two cards.
+// `even`: every group gets the same share, whatever its size (a big exercise
+// can't crowd out a small one), as far as each has questions.
+export function pickFresh(groups, n, { textsOf, chosen = [], rng = Math.random, amongThemselves = true, even = false } = {}) {
   const cand = groups.map((g) => g.map((value, i) => ({ value, i, t: textsOf(value) })));
   const fresh = cand.map((g) => g.filter((e) => !chosen.some((c) => repeats(e.t, c))));
-  const want = shares(fresh.map((g) => g.length), n);
+  const want = (even ? evenShares : shares)(fresh.map((g) => g.length), n);
   const taken = [...chosen];
   const picked = cand.map(() => new Set());
   let count = 0;
   const tryTake = (e, gi, force = false) => {
     if (count >= n || picked[gi].has(e)) return;
-    if (!force && taken.some((c) => repeats(e.t, c))) return;
+    if (!force && (amongThemselves ? taken : chosen).some((c) => repeats(e.t, c))) return;
     picked[gi].add(e); taken.push(e.t); count++;
   };
   const order = fresh.map((g) => shuffledIn(g, rng));
@@ -283,7 +305,8 @@ export function allAsked(test) {
 //               lesson's own and any annex, as EXERCISES_BY_ID has them)
 //   dialogue    the lesson's dialogue (DIALOGUE_OF), or null
 //   latest      key -> the latest answer kept for that item or sentence
-export function newTest({ lessonId, cards, sectionOf = () => "", sheets = [], dialogue = null, latest = () => null, direction = "mix", now = Date.now(), rng = Math.random }) {
+export function newTest({ lessonId, cards, sectionOf = () => "", sheets = [], dialogue = null, latest = () => null, direction = "mix", now = Date.now(), rng = Math.random, design = BY_KIND.has(lessonId) ? "kind" : "source" }) {
+  if (design === "kind") return newTestByKind({ lessonId, cards, sectionOf, sheets, dialogue, direction, now, rng });
   // The dialogue first: its sentences are spread from start to end, and a
   // short dialogue is asked in full, so the other parts make way for it.
   // A line the dialogue says twice ("Muchas gracias") is asked once.
@@ -301,7 +324,7 @@ export function newTest({ lessonId, cards, sectionOf = () => "", sheets = [], di
     if (!bySection.has(s)) bySection.set(s, []);
     bySection.get(s).push(c);
   }
-  const pickedCards = pickFresh([...bySection.values()], PER_PART, { textsOf: cardTexts, chosen, rng });
+  const pickedCards = pickFresh([...bySection.values()], PER_PART, { textsOf: cardTexts, chosen, rng, amongThemselves: false });
   chosen.push(...pickedCards.map(cardTexts));
   const wayFor = mixedWays(pickedCards, rng);
 
@@ -327,6 +350,98 @@ export function newTest({ lessonId, cards, sectionOf = () => "", sheets = [], di
   };
 }
 
+// ── A test by kind of question (owner, 2026-11-28, "build it for lesson 1") ──
+// Knowing a lesson is knowing its words, applying its rules, and putting
+// both together in sentences, as the dialogue does. So the test has one
+// section for each, and a question goes to a section by what it asks, not
+// by where it is written:
+//   Vocab      the word and short-phrase cards (not the sentence cards), one
+//              at a time, half each way round: 20, across the card sections.
+//   Grammar    the sheet's rule exercises only (Conjugación, Gramática): one
+//              blank or one change, nothing else to get wrong. Each exercise
+//              gets an equal share of the 20. Lesson 1 has one, ser in the
+//              present, with 16 sentences, so all 16 are asked.
+//   Sentences  whole sentences to translate into Spanish: the dialogue's lines,
+//              the sheet's sentences to translate, and the sentence cards,
+//              each sentence once wherever it is written (the dialogue's
+//              copy first, then the sheet's, then the card's). 20, in
+//              proportion to what each place has left.
+// The sheet's word list ("How do you say … in Spanish?") is left out: its
+// words are the cards'. Nothing is asked in two sections (repeats()).
+// The test keeps the three lists it always had, so answers are kept as
+// before: a sentence card is in `cards` and a sheet sentence in `items`, each
+// marked `s` for Sentences; scoreTest counts them there.
+export const BY_KIND = new Set(["leccion1"]);
+
+const isRuleExercise = (ex) => /^(conjugaci|gram)/i.test(String(ex?.title ?? ""));
+const isSentenceExercise = (ex) => /^traducci/i.test(String(ex?.title ?? "")) && !isWordList(ex);
+// A sentence card, as the lesson's sections have them (Lesson 1's "phrases").
+const isSentenceCard = (c, sectionOf) => sectionOf(c) === "phrases";
+
+function newTestByKind({ lessonId, cards, sectionOf, sheets, dialogue, direction, now, rng }) {
+  const all = cards || [];
+  const vocab = all.filter((c) => !isSentenceCard(c, sectionOf));
+  const bySection = new Map();
+  for (const c of vocab) {
+    const s = sectionOf(c) || "";
+    if (!bySection.has(s)) bySection.set(s, []);
+    bySection.get(s).push(c);
+  }
+  const pickedCards = pickFresh([...bySection.values()], PER_PART, { textsOf: cardTexts, rng, amongThemselves: false });
+  const wayFor = mixedWays(pickedCards, rng);
+  const chosen = pickedCards.map(cardTexts);
+
+  const exercises = sheets.flatMap((sheet) => (sheet.exercises || [])
+    .filter((ex) => !needsTheText(ex))
+    .map((ex) => ({ ex, items: ex.items.map((item, i) => ({ k: `${sheet.id}/${ex.n}/${i + 1}`, item })) })));
+  const pickedRules = pickFresh(exercises.filter((e) => isRuleExercise(e.ex)).map((e) => e.items), PER_PART,
+    { textsOf: (e) => itemTexts(e.item), chosen, rng, even: true });
+  chosen.push(...pickedRules.map((e) => itemTexts(e.item)));
+
+  // Every sentence once: a later copy of one already listed is dropped, and
+  // so is a line that is itself a vocab card ("¿Y tú?", "Muy bien").
+  const vocabTexts = vocab.map(cardTexts);
+  const listed = [];
+  const once = (list) => list.filter((q) => {
+    if (vocabTexts.some((v) => v.some((a) => q.t.includes(a)))) return false;
+    if (listed.some((t) => repeats(q.t, t))) return false;
+    listed.push(q.t);
+    return true;
+  });
+  const dx = dialogue?.exercises?.[0];
+  const lines = once((dx?.items || []).map((item, i) => ({ kind: "line", k: `${dialogue.id}/${dx.n}/${i + 1}`, t: itemTexts(item) })));
+  const sheetSentences = exercises.filter((e) => isSentenceExercise(e.ex))
+    .map((e) => once(e.items.map((x) => ({ kind: "item", k: x.k, t: itemTexts(x.item) }))));
+  const sentenceCards = once(all.filter((c) => isSentenceCard(c, sectionOf)).map((c) => ({ kind: "card", c, t: cardTexts(c) })));
+  const pickedSentences = pickFresh([lines, ...sheetSentences, sentenceCards], PER_PART, { textsOf: (q) => q.t, chosen, rng });
+  // A sentence card is asked into Spanish, as every sentence here is.
+  const intoSpanish = (c) => (directionsOf(c).includes("en") ? "en" : directionsOf(c)[0]);
+
+  return {
+    lesson: lessonId,
+    design: "kind",
+    started: new Date(now).toISOString(),
+    direction,
+    cards: [
+      ...pickedCards.map((c) => cardEntry(c, wayFor(c))),
+      ...pickedSentences.filter((q) => q.kind === "card").map((q) => ({ ...cardEntry(q.c, intoSpanish(q.c)), s: 1 })),
+    ],
+    items: [
+      ...pickedRules.map((e) => ({ k: e.k })),
+      ...pickedSentences.filter((q) => q.kind === "item").map((q) => ({ k: q.k, s: 1 })),
+    ],
+    sentences: pickedSentences.filter((q) => q.kind === "line").map((q) => ({ k: q.k })),
+  };
+}
+
+// The parts as a test of its design names them: by kind, Text is Sentences.
+export const partsOf = (design) => (design === "kind"
+  ? PARTS.map((p) => (p.id === "text" ? { ...p, label: "Sentences", one: "sentence", many: "sentences" } : p))
+  : PARTS);
+
+// A by-kind test's entries in one section: Vocab, Grammar, or Sentences.
+export const inSection = (entries, sentences) => (entries || []).filter((e) => !!e.s === !!sentences);
+
 // The entries still to ask in a part.
 export const toAsk = (entries) => (entries || []).filter((e) => typeof e.r !== "boolean");
 
@@ -339,7 +454,7 @@ export function withCardAnswer(test, k, got, { correction = false } = {}) {
     if (e.k !== k) return e;
     if (typeof e.r === "boolean" && !e.why && !correction) return e;
     changed = true;
-    return { k: e.k, r: !!got };
+    return { k: e.k, ...(e.s ? { s: 1 } : null), r: !!got };
   });
   return changed ? { ...test, cards } : test;
 }
@@ -365,11 +480,18 @@ export function scoreTest(test, answerOf = () => null) {
     }
     return { total: (entries || []).length, right, answered, pending, recent, unseen };
   };
-  const parts = {
-    words: part(test?.cards, true),
-    grammar: part(test?.items, false),
-    text: part(test?.sentences, false),
-  };
+  const sum = (...ps) => ps.reduce((a, p) => Object.fromEntries(Object.keys(p).map((k) => [k, (a[k] || 0) + p[k]])), {});
+  const parts = test?.design === "kind"
+    ? {
+      words: part(inSection(test.cards, false), true),
+      grammar: part(inSection(test.items, false), false),
+      text: sum(part(test.sentences, false), part(inSection(test.items, true), false), part(inSection(test.cards, true), true)),
+    }
+    : {
+      words: part(test?.cards, true),
+      grammar: part(test?.items, false),
+      text: part(test?.sentences, false),
+    };
   const used = Object.values(parts).filter((p) => p.total > 0);
   const complete = used.length > 0 && used.every((p) => p.answered === p.total);
   const passed = complete && used.every((p) => p.right / p.total >= PASS_AT);
@@ -380,8 +502,8 @@ export function scoreTest(test, answerOf = () => null) {
 export const needed = (total) => Math.ceil(PASS_AT * total - 1e-9);
 
 // The result kept when a test is finished.
-export function resultOf(score, at = Date.now()) {
+export function resultOf(score, at = Date.now(), design = "source") {
   const parts = {};
   for (const [id, p] of Object.entries(score.parts)) if (p.total > 0) parts[id] = { right: p.right, total: p.total };
-  return { passed: !!score.passed, at: new Date(at).toISOString(), parts };
+  return { passed: !!score.passed, at: new Date(at).toISOString(), parts, ...(design === "kind" ? { design } : null) };
 }
