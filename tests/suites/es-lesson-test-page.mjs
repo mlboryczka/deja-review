@@ -99,8 +99,8 @@ try {
   ck("Text is numbered from 1 too", layout.textNumbers[0] === "1", layout.textNumbers.join());
   ck("every Grammar number sits on its first line, not above it", layout.numberGaps.every((d) => d <= 3), layout.numberGaps.join());
 
-  const count = await page.textContent("[data-test-card] >> nth=0");
-  ck("the first card is number 1", count.startsWith("1"), count.slice(0, 40));
+  // Owner, 2026-11-28: "remove the numbers from vocab cards".
+  ck("the Vocab card shows no number", (await page.$("[data-lesson-test-part='words'] [data-test-card-number]")) === null);
   const key = await page.getAttribute("[data-test-card]", "data-test-card");
   const [id, dir] = key.split(":");
   const c = byId.get(Number(id));
@@ -112,15 +112,15 @@ try {
   ck("the right answer is marked Correct", v1 === "correct" || v1 === "close", `${v1} for "${right}"`);
   await page.click("[data-test-card-next]");
   await page.waitForSelector("[data-test-card-input]", { timeout: 5000 });
-  const count2 = await page.textContent("[data-test-card]");
-  ck("Next shows card 2", count2.startsWith("2"), count2.slice(0, 40));
+  const key2 = await page.getAttribute("[data-test-card]", "data-test-card");
+  ck("Next shows another card", key2 !== key, key2);
   await page.fill("[data-test-card-input]", "zzzz");
   await page.press("[data-test-card-input]", "Enter");
   await page.waitForSelector("[data-test-card-verdict]", { timeout: 5000 });
   const v2 = await page.getAttribute("[data-test-card-verdict]", "data-test-card-verdict");
   ck("a wrong answer is marked wrong", v2 === "wrong", v2);
   ck("and offers My answer should be accepted, as Cards does", (await page.$("[data-test-card-accept]")) !== null);
-  ck("the card still says 2 until Next", (await page.textContent("[data-test-card]")).startsWith("2"));
+  ck("the card stays on screen until Next", (await page.getAttribute("[data-test-card]", "data-test-card")) === key2);
   // SHOT=<file>: a picture of the page with the wrong answer marked.
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   await page.click("[data-test-card-next]");

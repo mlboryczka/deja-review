@@ -292,7 +292,7 @@ function TestCards({ lessonId, test, cards, testCards, entries = test.cards, dea
   const number = asked.length - left.length + 1;
   return (
     <div style={S.cardBox} data-test-card={entry.k} data-test-card-state={shown ? "marked" : "open"}>
-      <span style={S.cardNum} data-test-card-number>{counter ? counter(Math.min(number, asked.length)) : Math.min(number, asked.length)}</span>
+      {counter && <span style={S.cardNum} data-test-card-number>{counter(Math.min(number, asked.length))}</span>}
       <div style={S.cardBody}>
       {p.instruction && <div style={S.cardInstr}>{p.instruction}</div>}
       <div style={S.cardFront}>{p.front}</div>
