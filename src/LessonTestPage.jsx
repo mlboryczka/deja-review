@@ -121,7 +121,7 @@ export default function LessonTestPage({ user, lesson, tests, saveTests, cards, 
               There is no Hint.
             </p>
             <p style={S.para}>
-              Once the lesson is Mastered, each of its cards you get right comes back about 3.5 times later than before. A card you get wrong comes back as soon as it always did.
+              Once the lesson is Mastered, its cards are taken out of your daily cards. You can switch Daily back on for the lesson on the Lessons page.
             </p>
             <button type="button" style={{ ...S.primary, ...(loading ? S.off : null) }} disabled={loading} onClick={start} data-lesson-test-start>
               {loading ? "Loading your answers…" : result ? "Take the test again" : "Start the test"}
@@ -340,7 +340,7 @@ function ResultCard({ result, lessonTitle }) {
       </ul>
       <p style={{ ...S.para, marginBottom: 0 }}>
         {result.passed
-          ? `${lessonTitle} is Mastered. Its cards you get right now come back about 3.5 times later.`
+          ? `${lessonTitle} is Mastered. Its cards are no longer in your daily cards; switch Daily back on for the lesson on the Lessons page to bring them back.`
           : "Take the test again whenever you like. It picks new questions each time."}
       </p>
     </section>

@@ -1475,6 +1475,25 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     setChoiceFailed(id);
   }, []);
   const lessonIds = useMemo(() => LESSONS.map((l) => l.id), []);
+  // A Mastered lesson leaves the daily cards (owner, 2026-11-28: "once the
+  // test is mastered, the cards should automatically be removed from daily
+  // cards"): its Daily switch goes off once per pass, which the result
+  // records (dailyOff), so a lesson switched back on afterwards stays on.
+  // Lessons passed before this, such as the owner's Lesson 1, go off too.
+  useEffect(() => {
+    const due = Object.entries(lessonTests || {}).filter(([, t]) => t?.result?.passed === true && !t.result.dailyOff).map(([id]) => id);
+    if (!due.length) return;
+    for (const id of due) if (lessonChoicesRef.current[id] !== false) setLessonChoice(id, false);
+    saveLessonTests((all) => {
+      let changed = false;
+      const out = { ...all };
+      for (const id of due) {
+        const r = all[id]?.result;
+        if (r?.passed === true && !r.dailyOff) { out[id] = { ...all[id], result: { ...r, dailyOff: true } }; changed = true; }
+      }
+      return changed ? out : all;
+    });
+  }, [lessonTests, setLessonChoice, saveLessonTests]);
   const lessonsStarted = useMemo(() => startedLessons(userCards), [userCards]);
   // The lessons switched off, as a string, so that it changes only when one
   // is switched, not on every answer.
@@ -4507,7 +4526,10 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
               return (
                 <div key={lesson.id} style={i ? { ...S.lessonRow, ...S.lessonRowNext } : S.lessonRow} className="lesson-row" data-tour-lesson={lesson.id}>
                   <div style={S.lessonCardName}>
-                    <div style={S.lessonRowTitle}>
+                    {/* A Mastered lesson's name is grey: done, moving on (owner,
+                        2026-11-28: "grey the lesson 1 text in lessons to
+                        indicate it's mastered"). */}
+                    <div style={spanish && mastered.has(lesson.id) ? { ...S.lessonRowTitle, color: "rgba(3,22,50,0.42)" } : S.lessonRowTitle} data-lesson-title-mastered={spanish && mastered.has(lesson.id) ? "1" : undefined}>
                       {lesson.title}
                       {spanish && mastered.has(lesson.id) && <MasteredBadge small style={{ marginLeft: 8, position: "relative", top: -2 }} />}
                     </div>
