@@ -83,10 +83,6 @@ export default function LessonTestPage({ user, lesson, tests, saveTests, cards, 
     if (!window.confirm("Restart this test with new questions? The answers you've given are kept, but they won't make a result. Your last result stays as it is.")) return;
     start();
   };
-  const stop = () => {
-    if (!window.confirm("Stop this test? The answers you've given are kept, but they won't make a result. Your last result stays as it is.")) return;
-    saveTests((all) => ({ ...all, [lesson.id]: { ...(all[lesson.id] || {}), test: null } }));
-  };
 
   const mastered = result?.passed === true;
   // A test by kind (lib/lessonTest.js) keeps its Sentences' sheet sentences
@@ -138,7 +134,6 @@ export default function LessonTestPage({ user, lesson, tests, saveTests, cards, 
             <div style={S.byline}>
               <span>{`Started ${dayOf(test.started)}`}</span>
               <button type="button" style={S.link} onClick={restart} data-lesson-test-restart>Restart this test</button>
-              <button type="button" style={S.link} onClick={stop} data-lesson-test-stop>Stop this test</button>
             </div>
             {partsOf(test.design).map((p) => {
               const s = score.parts[p.id];
