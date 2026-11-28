@@ -93,7 +93,8 @@ try {
   ck("the sections are Vocab, Grammar and Sentences", layout.titles.join() === "Vocab,Grammar,Sentences", layout.titles.join());
   ck("Grammar is numbered 1 to 16 in order", layout.numbers.join() === Array.from({ length: 16 }, (_, i) => i + 1).join(), layout.numbers.join());
   const firstSheet = Number(layout.sentenceNumbers[1]);
-  ck("Sentences: the dialogue's first line is 1, the sheet's sentences numbered on after the dialogue's lines", layout.sentenceNumbers[0] === "1" && firstSheet === 2 + Number(layout.lines || 0), `${layout.sentenceNumbers.slice(0, 3).join()} with ${layout.lines} more lines`);
+  ck("Sentences: the dialogue's first line is 1, the sheet's sentences numbered on after the dialogue's lines", layout.sentenceNumbers[0] === "1" && firstSheet > 2 && Number(layout.sentenceNumbers[2]) === firstSheet + 1, layout.sentenceNumbers.slice(0, 3).join());
+  ck("no \"more sentences after this one\" line", !/more sentences? after this one/.test(await page.textContent("[data-lesson-test-part='text']")));
   ck("with no box and no Ejercicio heading per exercise", layout.boxes === 0 && !layout.ejercicio, `${layout.boxes} boxes`);
   ck("Text is numbered from 1 too", layout.textNumbers[0] === "1", layout.textNumbers.join());
   ck("every Grammar number sits on its first line, not above it", layout.numberGaps.every((d) => d <= 3), layout.numberGaps.join());

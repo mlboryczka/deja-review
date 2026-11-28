@@ -264,13 +264,13 @@ export function TestSentences({ user, keys, since, onNeedKey, start = 1 }) {
   const [going, setGoing] = useState(false);
   if (store.loading) return <p style={S.intro}>Loading your answers…</p>;
   const rows = [];
-  let open = false, waiting = 0, number = start - 1;
+  let open = false, number = start - 1;
   for (const key of keys) {
     const found = findItem(P.DIALOGUES_BY_ID, key);
     if (!found) continue;
     number++;
     const answer = testSentenceAnswer(store, key, since);
-    if (!answer && open) { waiting++; continue; }
+    if (!answer && open) continue;
     if (!answer) open = true;
     rows.push(
       <SentenceRow
@@ -292,7 +292,6 @@ export function TestSentences({ user, keys, since, onNeedKey, start = 1 }) {
   return (
     <div data-test-dialogue onFocus={() => setGoing(true)}>
       <ol style={S.testItems}>{rows}</ol>
-      {waiting > 0 && <p style={{ ...S.intro, margin: "10px 0 0" }}>{`${waiting} more ${waiting === 1 ? "sentence" : "sentences"} after this one.`}</p>}
     </div>
   );
 }

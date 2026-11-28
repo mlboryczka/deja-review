@@ -162,7 +162,7 @@ export default function LessonTestPage({ user, lesson, tests, saveTests, cards, 
                   )}
                   {p.id === "text" && byKind && inSection(test.cards, true).length > 0 && (
                     <TestCards key={`${test.started}-vocab`} lessonId={lesson.id} test={test} cards={cards} testCards={testCards} entries={inSection(test.cards, true)} deals={false}
-                      counter={(n) => `Sentence ${(test.sentences || []).length + inSection(test.items, true).length + n} of ${s.total}`} />
+                      counter={(n) => (test.sentences || []).length + inSection(test.items, true).length + n} />
                   )}
                 </section>
               );
