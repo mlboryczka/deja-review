@@ -13,16 +13,24 @@
 //            esta de mal humor", "estan", "manana" are right
 //   almost   it is one of them with only small slips, however many (owner,
 //            2026-11-07): a word that isn't a verb off by one letter
-//            ("quando" for "cuando"), an article or demonstrative of the
-//            wrong gender or number ("la despertador", "este días"), one
-//            word written as two or two as one ("por que" for "porque").
+//            ("quando" for "cuando"), one word written as two or two as one
+//            ("por que" for "porque").
 //            Almost counts as right in every figure: countsAsRight, below
 //   wrong    it is one of them but for another real form of a verb, even one
 //            letter off, or an accent that makes one (owner, 2026-11-16, of
 //            "pones" for "pone": "you have to be able to discern a
 //            misspelling from an inaccurate verb form"): "pones" for "pone",
 //            "trabajo" for "trabajé", "se vistan" for "se visten", "llego"
-//            for "llegó" (src/data/lessons/es/verbForms.js)
+//            for "llegó" (src/data/lessons/es/verbForms.js). Or for an
+//            article or demonstrative of another gender, number or distance
+//            (owner, 2026-11-28, of "la mapa, una mapa": "it's masculine and
+//            i said feminine. that's always wrong across the board for all
+//            answers"; of "estos" for "esos": "a single mispelling in these
+//            contexts means a completely wrong error"): "la mapa", "las
+//            problemas", "este días", "estos" for "esos" (cerca de ti). A
+//            word off only by a final s, one thing or several ("nuevo" for
+//            "nuevos"), goes to Claude, which can tell a slip from a word
+//            that doesn't agree
 //   null     the key doesn't have it: Claude decides (api/_lib/exercises.js),
 //            so a right answer the key doesn't list is still right. So does
 //            a verb off by one letter that makes no real form: a typo
@@ -108,8 +116,13 @@ const answersOf = (item) => [item?.answer, ...(Array.isArray(item?.also) ? item.
 //                             answer makes the answer wrong
 //   verbForms                 for each answer word that is a verb form, the
 //                             other forms of its verb one letter away
-//   wordFamily                words that are one word in another gender or
-//                             number (a Map of word to family number)
+//   determiners               the articles and demonstratives, each with its
+//                             kind (`set`: two of one set are one word in
+//                             another gender, number or distance) and what
+//                             it says: gender "m" or "f", number "s" or "p",
+//                             and for a demonstrative how near (a Map)
+//   determinerWhy(t, r, n)    why the article or demonstrative t is wrong
+//                             where the key has r, before the word n
 //   genderEnding(a, b)        whether two words differ only in an ending that
 //                             says who is meant, which only Claude can judge
 //   eitherGender              a noun either gender can be, so its article
@@ -118,6 +131,9 @@ const answersOf = (item) => [item?.answer, ...(Array.isArray(item?.also) ? item.
 //                             starts with
 //   nothing                   what a dash alone in a blank stands for, or null
 //   accentChanges             what an accent that counts changes, for "Why?"
+//   formWhy(t, r), accentWhy(t, r)   optional: why another form of the verb,
+//                             or an accent, is wrong, where the endings make
+//                             it certain; null for the plain sentence
 // The Spanish rules are below; src/lib/frenchMarking.js has the French ones.
 export function makeMarking(rules) {
   // The words of a typed text off only in an accent that counts, as [typed,
@@ -139,15 +155,19 @@ export function makeMarking(rules) {
   }
 
   // The language's own word lists (its rules, below the factory).
-  const { wordFamily: WORD_FAMILY, genderEnding, eitherGender: EITHER_GENDER, verbForms: VERB_FORMS, accentSlip } = rules;
+  const { determiners: DETERMINERS, genderEnding, eitherGender: EITHER_GENDER, verbForms: VERB_FORMS, accentSlip } = rules;
 
   // What a typed word is against the key's word (both plain()): "slip", a word
-  // that isn't a verb off by a letter or an article of the wrong gender
-  // (Almost); "form", another real form of the key's verb, even one letter off
-  // (Wrong: "pones" for "pone"); "verb", a verb off by a letter that makes no
-  // real form, a typo ("caminaro") or a made-up form ("fuemos"), which only
-  // Claude can tell apart; or null, another word. A word of one to three letters
-  // off by a letter isn't for the key to say: "se" for "te" is another word.
+  // that isn't a verb off by a letter (Almost); "agree", an article or
+  // demonstrative of another gender, number or distance (Wrong: "la mapa",
+  // "estos" for "esos"); "form", another real form of the key's verb, even one
+  // letter off (Wrong: "pones" for "pone"); "verb", a verb off by a letter that
+  // makes no real form, a typo ("caminaro") or a made-up form ("fuemos"), which
+  // only Claude can tell apart; or null, another word. A word of one to three
+  // letters off by a letter isn't for the key to say: "se" for "te" is another
+  // word. Nor is a word off only by a final s ("nuevo" for "nuevos"): it may
+  // be one thing where the sentence says several, which only Claude can tell
+  // from a slip. `after` is the key's next word, the noun an article goes with.
   //
   // `either`: the item says "you" to one person without saying which you
   // (owner, 2026-11-26: "accept tú where the English doesn't say"), so the tú
@@ -155,10 +175,16 @@ export function makeMarking(rules) {
   // for "quiere"), isn't for the key to call another form: Claude judges it.
   function slipKind(typed, want, after, either = false) {
     const [t, w] = [bare(typed), bare(want)];
-    const family = WORD_FAMILY.get(want);
-    if (family !== undefined && WORD_FAMILY.get(t) === family) return EITHER_GENDER.test(bare(after)) ? null : "slip";
+    const [dt, dw] = [DETERMINERS.get(typed), DETERMINERS.get(want)];
+    if (dt && dw && dt.set === dw.set) {
+      // Only the gender differs, before a noun either gender can be ("una
+      // turista"): it may be just as right, so Claude judges it.
+      const onlyGender = dt.number === dw.number && dt.near === dw.near;
+      return onlyGender && EITHER_GENDER.test(bare(after)) ? null : "agree";
+    }
     const forms = Object.hasOwn(VERB_FORMS, w) ? VERB_FORMS[w] : null;
     if (forms?.includes(t)) return either && rules.youForms?.(t, w) ? "verb" : "form";
+    if (!forms && (t === `${w}s` || w === `${t}s`)) return null;
     if (Math.min(t.length, w.length) < 4 || !oneLetterOff(t, w) || genderEnding(t, w)) return null;
     return forms ? "verb" : "slip";
   }
@@ -167,11 +193,13 @@ export function makeMarking(rules) {
   // when anything else differs: a different word, or one left out or added.
   // What differs, each as the places of its words in the two ({ t: [..], a:
   // [..] }): `slips` (Almost), `forms` (another form of a verb, Wrong; `accent`
-  // when an accent that changes the tense makes it, "llego" for "llegó") and
-  // `verbs` (Claude's to judge).
-  function slipsAgainst(typed, answer, either = false) {
+  // when an accent that changes the tense makes it, "llego" for "llegó"),
+  // `agrees` (an article or demonstrative that doesn't agree, Wrong, with the
+  // word it goes with as `after`) and `verbs` (Claude's to judge). `after` is
+  // the word after the answer, for a blank: the sentence's next word.
+  function slipsAgainst(typed, answer, either = false, after = "") {
     const [t, a] = [typed.split(" "), answer.split(" ")];
-    const found = { slips: [], forms: [], verbs: [] };
+    const found = { slips: [], forms: [], agrees: [], verbs: [] };
     let i = 0, j = 0;
     while (i < t.length && j < a.length) {
       const [x, y] = [bare(t[i]), bare(a[j])];
@@ -180,9 +208,11 @@ export function makeMarking(rules) {
         i++; j++;
         continue;
       }
-      const kind = slipKind(t[i], a[j], a[j + 1], either);
+      const next = a[j + 1] ?? after;
+      const kind = slipKind(t[i], a[j], next, either);
       if (kind) {
-        found[kind === "form" ? "forms" : kind === "verb" ? "verbs" : "slips"].push({ t: [i], a: [j] });
+        if (kind === "agree") found.agrees.push({ t: [i], a: [j], after: next || "" });
+        else found[kind === "form" ? "forms" : kind === "verb" ? "verbs" : "slips"].push({ t: [i], a: [j] });
         i++; j++;
       } else if (i + 1 < t.length && x + bare(t[i + 1]) === y) {
         found.slips.push({ t: [i, i + 1], a: [j] });
@@ -200,12 +230,13 @@ export function makeMarking(rules) {
   // One typed text against a list of right answers: { mark: "right" }, { mark:
   // "accents", answer } (only an accent that changes the tense is off: Wrong),
   // { mark: "slips", answer, slips } (Almost), { mark: "forms", answer, forms,
-  // slips } (another form of a verb: Wrong), or null. The answer it comes
-  // closest to: one it matches with only slips, else one that only Claude can
-  // judge (null), else one it matches but for another form of a verb. Free
-  // writing has only an example to go by, so `slips` is off for it: "Mi hermano
-  // es alto" for an example "Mi hermana es alta" is as good a sentence.
-  function against(typed, answers, { slips = true, either = false } = {}) {
+  // agrees, slips } (another form of a verb, or an article or demonstrative
+  // that doesn't agree: Wrong), or null. The answer it comes closest to: one it
+  // matches with only slips, else one that only Claude can judge (null), else
+  // one it matches but for those. Free writing has only an example to go by, so
+  // `slips` is off for it: "Mi hermano es alto" for an example "Mi hermana es
+  // alta" is as good a sentence. `after`: the word after a blank.
+  function against(typed, answers, { slips = true, either = false, after = "" } = {}) {
     const t = plain(typed);
     if (!t) return null;
     if (answers.some((a) => plain(a) === t)) return { mark: "right" };
@@ -214,11 +245,12 @@ export function makeMarking(rules) {
     if (near.length) return near.some((a) => !countingSlips(t, plain(a)).length) ? { mark: "right" } : { mark: "accents", answer: near[0] };
     if (!slips) return null;
     let best = null, wrong = null, unsure = false;
+    const misses = (f) => f.forms.length + f.agrees.length + f.slips.length;
     for (const answer of answers) {
-      const found = slipsAgainst(t, plain(answer), either);
+      const found = slipsAgainst(t, plain(answer), either, plain(after));
       if (!found) continue;
-      if (found.forms.length) {
-        if (!wrong || found.forms.length + found.slips.length < wrong.forms.length + wrong.slips.length) wrong = { mark: "forms", answer, forms: found.forms, slips: found.slips };
+      if (found.forms.length || found.agrees.length) {
+        if (!wrong || misses(found) < misses(wrong)) wrong = { mark: "forms", answer, forms: found.forms, agrees: found.agrees, slips: found.slips };
       } else if (found.verbs.length) unsure = true;
       else if (!best || found.slips.length < best.slips.length) best = { mark: "slips", answer, slips: found.slips };
     }
@@ -253,9 +285,14 @@ export function makeMarking(rules) {
   const SAYS_WHICH_YOU = /\([^)]*\b(?:tú|tu|usted|ustedes|formal|informal|friend|friends|several people|polite)\b[^)]*\)/i;
   const eitherYou = (item) => !!rules.youForms && /\byou(?:r|rs|rself)?\b/i.test(String(item?.prompt || "")) && !SAYS_WHICH_YOU.test(String(item?.prompt || ""));
 
+  // The word after a blank in the item's sentence ("audífonos" after the blank
+  // of "¿___ audífonos son nuevos?"), the noun an article in it goes with.
+  const afterGap = (item, i) => plain(String(item?.prompt || "").split("___")[i + 1] || "").split(" ")[0] || "";
+
   // The key's verdict: { verdict: "right" }, { verdict: "almost", slips: true },
   // { verdict: "wrong", form: true } (another form of a verb, or an accent that
-  // makes one), { verdict: "wrong", truth: true } (pressed the wrong way), or
+  // makes one, or an article or demonstrative that doesn't agree), { verdict:
+  // "wrong", truth: true } (pressed the wrong way), or
   // null when Claude has to decide. A miss in one box says which of the key's
   // answers it comes closest to (`correct`).
   const isForm = (v) => v?.mark === "forms" || v?.mark === "accents";
@@ -268,7 +305,7 @@ export function makeMarking(rules) {
     if (!isAnswered(item, typed)) return null;
     const kind = kindOf(item);
     if (kind === "gaps") {
-      const each = item.gaps.map((list, i) => against(gapText(typed[i]), list, { either: eitherYou(item) }));
+      const each = item.gaps.map((list, i) => against(gapText(typed[i]), list, { either: eitherYou(item), after: afterGap(item, i) }));
       // Another form of a verb in one blank is Wrong, whatever the others are.
       if (each.some(isForm)) return verdictOf(each.filter(Boolean));
       if (each.some((v) => v === null)) return null;
@@ -316,54 +353,69 @@ export function makeMarking(rules) {
   // 2026-10-26: "there should also be a "why was my answer wrong" option").
   // A miss Claude marked carries Claude's own sentence (its note); the key's
   // misses are an answer right but for its slips, an accent that changes a
-  // verb's tense among them, and a true-or-false pressed the wrong way. `line`
-  // is the answer as kept (typedText). "" when the key has nothing to say.
+  // verb's tense, another form of a verb, an article or demonstrative that
+  // doesn't agree, and a true-or-false pressed the wrong way. Each says what is
+  // wrong, why, and what the right word is (owner, 2026-11-28: "the format for
+  // Why? answers should indicate why the answer is wrong and what the correct
+  // answer is"), not only the right word ("Right but for one word: "Esos",
+  // not "estos"" said no more). `line` is the answer as kept (typedText). ""
+  // when the key has nothing to say.
   function keyReason(item, line) {
     const kind = kindOf(item);
     const text = String(line ?? "");
     if (kind === "truth") {
       const chose = YES_START.test(text) ? true : NO_START.test(text) ? false : null;
       if (chose !== null && chose !== item.truth) {
-        return item.truth ? `The statement is true, so the answer is ${rules.truth.yes}.` : `The statement is false, so the answer is ${rules.truth.no}.`;
+        // The key's own sentence is what the text says, so it is the reason.
+        const says = truthSentence(answersOf(item)[0] || "").trim();
+        const word = item.truth ? rules.truth.yes : rules.truth.no;
+        const is = item.truth ? "true" : "false";
+        return says ? `The statement is ${is}: ${/[.!?]$/.test(says) ? says : `${says}.`} So the answer is ${word}.` : `The statement is ${is}, so the answer is ${word}.`;
       }
     }
     // Word by word against the key's answer it comes closest to: another form of
-    // a verb, an accent that changes the tense, and every slip. They are quoted
-    // as written ("Habló", not "habló").
-    const forms = [], accents = [], slipPairs = [];
+    // a verb, an accent that changes the tense, an article that doesn't agree,
+    // and every slip, in that order. Words are quoted as written ("Habló", not
+    // "habló").
+    const forms = [], accents = [], agrees = [], slipLines = [];
     const written = (s) => String(s ?? "").normalize("NFC")
       .replace(/(^|[^\p{L}])([ap])\.\s?[mM]\.?(?!\p{L})/gu, "$1$2m")
       .replace(/[¿¡?!.,;:"“”«»()\[\]…–—\-/|]+/g, " ").trim().split(/\s+/);
-    const name = (typed, answers) => {
-      const found = against(typed, answers, { slips: kind !== "open", either: eitherYou(item) });
+    const name = (typed, answers, after = "") => {
+      const found = against(typed, answers, { slips: kind !== "open", either: eitherYou(item), after });
       if (!found?.answer) return;
       const [want, got] = [plain(found.answer).split(" "), plain(typed).split(" ")];
       const [wantAs, typedAs] = [written(found.answer), written(typed)];
-      const pair = ({ t, a }) => `"${a.map((j) => wantAs[j] ?? want[j]).join(" ")}", not "${t.map((i) => typedAs[i] ?? got[i]).join(" ")}"`;
+      const R = (a) => a.map((j) => wantAs[j] ?? want[j]).join(" ");
+      const T = (t) => t.map((i) => typedAs[i] ?? got[i]).join(" ");
+      const accentLine = (i) => rules.accentWhy?.(got[i], want[i], T([i]), R([i]))
+        || `"${T([i])}" ${/[áéíóúàèìòùâêîôûë]/.test(got[i]) ? "with" : "without"} the accent is another ${rules.accentChanges}: here it's "${R([i])}".`;
       if (found.mark === "accents") {
-        got.forEach((w, i) => { if (w !== want[i] && accentSlip(w, want[i])) accents.push(pair({ t: [i], a: [i] })); });
+        got.forEach((w, i) => { if (w !== want[i] && accentSlip(w, want[i])) accents.push(accentLine(i)); });
         return;
       }
-      for (const f of found.forms || []) (f.accent ? accents : forms).push(pair(f));
-      for (const s of found.slips || []) slipPairs.push(pair(s));
+      for (const f of found.forms || []) {
+        if (f.accent) accents.push(accentLine(f.t[0]));
+        else forms.push(rules.formWhy?.(got[f.t[0]], want[f.a[0]], T(f.t), R(f.a)) || `"${T(f.t)}" is another form of the verb, not the one this sentence needs: here it's "${R(f.a)}".`);
+      }
+      for (const f of found.agrees || []) agrees.push(rules.determinerWhy(got[f.t[0]], want[f.a[0]], f.after, T(f.t), R(f.a)));
+      for (const s of found.slips || []) {
+        slipLines.push(s.t.length > 1 ? `"${T(s.t)}" is one word: "${R(s.a)}".`
+          : s.a.length > 1 ? `"${T(s.t)}" is two words: "${R(s.a)}".`
+          : `"${T(s.t)}" is misspelled: it's "${R(s.a)}".`);
+      }
     };
     if (kind === "gaps") {
       // The blanks as typed, out of "Yo [esta] aquí." ([[…]] is the sheet's
       // underlining).
       const typed = [...text.matchAll(/\[\[[^\]]*\]\]|\[([^\]]*)\]/g)].filter((m) => m[1] !== undefined).map((m) => m[1]);
-      item.gaps.forEach((list, i) => name(typed[i] ?? "", list));
+      item.gaps.forEach((list, i) => name(typed[i] ?? "", list, afterGap(item, i)));
     } else if (kind === "truth") {
       name(truthSentence(text), answersOf(item).map(truthSentence));
     } else {
       name(text, answersOf(item));
     }
-    const wrongs = [
-      forms.length && `${forms.length > 1 ? "Other forms of the verb" : "Another form of the verb"}: ${forms.join("; ")}.`,
-      accents.length && `${accents.length > 1 ? `The accents change the ${rules.accentChanges}` : `The accent changes the ${rules.accentChanges}`}: ${accents.join("; ")}.`,
-    ].filter(Boolean);
-    if (wrongs.length) return [...wrongs, slipPairs.length && `Also ${slipPairs.length > 1 ? `${slipPairs.length} slips` : "a slip"}: ${slipPairs.join("; ")}.`].filter(Boolean).join(" ");
-    if (slipPairs.length) return `Right but for ${slipPairs.length > 1 ? `${slipPairs.length} words` : "one word"}: ${slipPairs.join("; ")}.`;
-    return "";
+    return [...forms, ...accents, ...agrees, ...slipLines].join(" ");
   }
 
   // The typed answer back out of the line it was kept as (typedText's), or
@@ -385,10 +437,11 @@ export function makeMarking(rules) {
   // An answer kept under an earlier rule, shown with the verdict the key gives it
   // now. The key's Almost while every accent still counted (before 2026-10-26):
   // "Hoy don Rafael esta de mal humor" was Almost and is Right. A Wrong before
-  // slips were Almost (2026-11-07): "la despertador" was Wrong and is Almost; or
-  // before the key took the answer: "veo" for "I see." was Wrong and is Right. An
+  // the key took the answer: "veo" for "I see." was Wrong and is Right. An
   // Almost, whoever marked it, before another form of a verb was Wrong
-  // (2026-11-16): "pones" for "pone" and "se vistan" were Almost and are Wrong. An
+  // (2026-11-16): "pones" for "pone" and "se vistan" were Almost and are Wrong;
+  // or before an article that doesn't agree was Wrong (2026-11-28): "la mapa"
+  // and "estos" for "esos" were Almost and are Wrong. An
   // Almost the key can't settle now (a verb a letter off, only Claude's to
   // judge) keeps its verdict. The row kept stays as it was.
   function markedNow(item, answer) {
@@ -419,13 +472,77 @@ export function makeMarking(rules) {
   return { isAnswered, markByKey, typedText, typedFromLine, keyAnswer, keyReason, markedNow, acceptedNow, matchesAccepted, isAccepted, truthSentence };
 }
 
+// ── Why an article or demonstrative is wrong, in any language ────────────
+// `determiners` as the rules give them; `near`, what each demonstrative's
+// distance means; `notNouns`, words (bare) that follow an article or
+// demonstrative but aren't what it goes with ("Esta es mi casa"); `verbForms`,
+// the language's verbs, also not what it goes with. `special(t, r, after, T,
+// R)` may answer first (French "cet", "mon amie"). t and r are the words as
+// plain() has them, T and R as written; `after` is the key's next word.
+//   "la" is feminine, but "mapa" is masculine, so it's "el".
+//   "estos" is for something near you, the speaker, but here it is near the
+//   person you're talking to, so it's "esos".
+export function determinerReason({ determiners, near = {}, notNouns = new Set(), verbForms = {}, special = null }) {
+  const agreement = (d, other) => [
+    d.gender && other.gender && d.gender !== other.gender ? (d.gender === "f" ? "feminine" : "masculine") : "",
+    d.number !== other.number ? (d.number === "p" ? "plural" : "singular") : "",
+  ].filter(Boolean).join(" ");
+  return (t, r, after, T, R) => {
+    const first = special?.(t, r, after, T, R);
+    if (first) return first;
+    const [a, b] = [determiners.get(t), determiners.get(r)];
+    if (!a || !b) return `Here it's "${R}", not "${T}".`;
+    const word = bare(after || "");
+    const noun = word && !notNouns.has(word) && !Object.hasOwn(verbForms, word) ? after : "";
+    const parts = [];
+    const [is, needs] = [agreement(a, b), agreement(b, a)];
+    if (is) parts.push(noun ? `"${T}" is ${is}, but "${noun}" is ${needs}` : `"${T}" is ${is}, but this sentence needs a ${needs} word`);
+    if (a.near !== b.near && near[a.near] && near[b.near]) parts.push(`"${T}" is for something ${near[a.near]}, but here it is ${near[b.near]}`);
+    return parts.length ? `${parts.join("; ")}, so it's "${R}".` : `Here it's "${R}", not "${T}".`;
+  };
+}
+
 // ── Spanish ──────────────────────────────────────────────────────────────
-// Words that are one word in another gender or number: "la" where the key has
-// "el", "este" where it has "estos". (The key's "está" and "él" aren't here.)
-const WORD_FAMILY = new Map(
-  [["el", "la", "los", "las"], ["un", "una", "unos", "unas"], ["este", "esta", "estos", "estas"], ["ese", "esa", "esos", "esas"], ["aquel", "aquella", "aquellos", "aquellas"]]
-    .flatMap((family, n) => family.map((word) => [word, n]))
-);
+// The articles and demonstratives. Two of one set are one word in another
+// gender, number or distance: "la" where the key has "el", "este" where it has
+// "estos", "estos" where it has "esos". (The key's "está" and "él" aren't
+// here.)
+const ES_DETERMINERS = new Map([
+  ...[["el", "m", "s"], ["la", "f", "s"], ["los", "m", "p"], ["las", "f", "p"]].map(([w, gender, number]) => [w, { set: "the", gender, number }]),
+  ...[["un", "m", "s"], ["una", "f", "s"], ["unos", "m", "p"], ["unas", "f", "p"]].map(([w, gender, number]) => [w, { set: "a", gender, number }]),
+  ...[["este", "me"], ["ese", "you"], ["aquel", "far"]].flatMap(([m, near]) => {
+    const f = m === "aquel" ? "aquella" : `${m.slice(0, -1)}a`;
+    const mp = m === "aquel" ? "aquellos" : `${m.slice(0, -1)}os`;
+    return [[m, "m", "s"], [f, "f", "s"], [mp, "m", "p"], [`${f}s`, "f", "p"]].map(([w, gender, number]) => [w, { set: "this", gender, number, near }]);
+  }),
+]);
+const ES_NEAR = { me: "near you, the speaker", you: "near the person you're talking to", far: "far from you both" };
+// Words after an article or demonstrative that aren't what it goes with.
+const ES_NOT_NOUNS = new Set(["es", "son", "esta", "estan", "era", "eran", "fue", "fueron", "sera", "y", "o", "e", "u", "de", "del", "que", "muy", "mas", "me", "te", "se", "lo", "le", "nos", "les", "no", "en", "con", "por", "para", "a", "al", "mi", "mis", "tu", "tus", "su", "sus"]);
+const esDeterminerWhy = determinerReason({ determiners: ES_DETERMINERS, near: ES_NEAR, notNouns: ES_NOT_NOUNS, verbForms: VERB_FORMS });
+
+// Another form of the verb: which person it is, where the ending makes that
+// certain (a final s is the tú form, a final n the ellos form, -mos the
+// nosotros form); null for the plain sentence.
+const esFormWhy = (t, r, T, R) => {
+  const [a, b] = [bare(t), bare(r)];
+  if (a === `${b}s`) return `"${T}" is the tú form; this sentence needs "${R}".`;
+  if (b === `${a}s`) return `This sentence needs the tú form, "${R}", not "${T}".`;
+  if (a === `${b}n`) return `"${T}" is the ellos, ellas or ustedes form; this sentence needs "${R}".`;
+  if (b === `${a}n`) return `This sentence needs the ellos, ellas or ustedes form, "${R}", not "${T}".`;
+  if (a.endsWith("mos") && !b.endsWith("mos")) return `"${T}" is the nosotros form; this sentence needs "${R}".`;
+  if (b.endsWith("mos") && !a.endsWith("mos")) return `This sentence needs the nosotros form, "${R}", not "${T}".`;
+  return null;
+};
+
+// An accent that changes the tense: a final ó is the past for él, ella or
+// usted ("habló"), a final o the present for yo ("hablo"); null for the plain
+// sentence ("hablé" and "hable" are told apart by more than one tense).
+const esAccentWhy = (t, r, T, R) => {
+  if (/ó$/.test(r) && /o$/.test(t)) return `"${T}" without the accent is the present, for yo; this sentence needs the past, "${R}", for él, ella or usted.`;
+  if (/o$/.test(r) && /ó$/.test(t)) return `"${T}" with the accent is the past, for él, ella or usted; this sentence needs the present, "${R}", for yo.`;
+  return null;
+};
 // What only Claude can tell from a slip, because it may be just as right as
 // the key's word: an ending that says who is meant ("cansada" where the key
 // has "cansado", "doctora" for "doctor"), and an article on a noun either
@@ -436,7 +553,10 @@ const EITHER_GENDER = /(ista|nte)s?$/;
 export const SPANISH_RULES = {
   accentSlip,
   verbForms: VERB_FORMS,
-  wordFamily: WORD_FAMILY,
+  determiners: ES_DETERMINERS,
+  determinerWhy: esDeterminerWhy,
+  formWhy: esFormWhy,
+  accentWhy: esAccentWhy,
   genderEnding,
   eitherGender: EITHER_GENDER,
   truth: { yes: "Verdadero", no: "Falso" },

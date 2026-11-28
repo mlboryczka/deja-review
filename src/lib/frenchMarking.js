@@ -12,23 +12,25 @@
 //            form of the same verb: "parle" for "parlé" (present for past
 //            participle) is Wrong, "ete" for "été" and "a" for "à" are right
 //   almost   one of them with only small slips: a word that isn't a verb off
-//            by one letter ("maisn"), an article or determiner of the wrong
-//            gender or number ("le maison", "ces livre"), one word written as
-//            two or two as one
+//            by one letter ("maisn"), one word written as two or two as one
 //   wrong    one of them but for another real form of a verb, even one letter
 //            off (owner, 2026-11-16, in Spanish: "you have to be able to
 //            discern a misspelling from an inaccurate verb form"): "parles"
-//            for "parle", "finissent" for "finissons"
+//            for "parle", "finissent" for "finissons"; or for an article or
+//            determiner of another gender or number (owner, 2026-11-28, in
+//            Spanish: "it's masculine and i said feminine. that's always wrong
+//            across the board for all answers"): "le maison", "ces livre"
 //   null     Claude decides (api/_lib/exercises.js): a right answer the key
 //            doesn't list, a verb a letter off that makes no real form (a
 //            typo is Almost, a made-up form Wrong), an ending that says who
 //            is meant ("allée" where the key has "allé", "contente" for
-//            "content"), which may be just as right
+//            "content"), which may be just as right, and a word off only by a
+//            final s ("petit" for "petits"), which may not agree
 //
 // The verb forms are src/data/exercises/fr/verbForms.js, made by
 // scripts/fr-verb-forms.mjs from the Lefff's French conjugations.
 
-import { makeMarking } from "./exerciseMarking.js";
+import { makeMarking, determinerReason } from "./exerciseMarking.js";
 import { VERB_FORMS, ACCENT_FORMS } from "../data/exercises/fr/verbForms.js";
 
 const low = (w) => String(w ?? "").normalize("NFC").toLowerCase();
@@ -45,21 +47,42 @@ export const accentSlip = (typed, right) => {
   return t !== r && Object.hasOwn(ACCENT_FORMS, r);
 };
 
-// Words that are one word in another gender or number: "la" where the key has
-// "le", "ces" where it has "cette". ("Le", "la" and "les" are pronouns too, as
-// "la" and "las" are in Spanish: the same slip either way.)
-const WORD_FAMILY = new Map(
+// The articles and determiners. Two of one set are one word in another gender
+// or number: "la" where the key has "le", "ces" where it has "cette". ("Le",
+// "la" and "les" are pronouns too, as "la" and "las" are in Spanish: the same
+// mistake either way.) "cet", "mon", "ton" and "son" are also the words before
+// a vowel or a silent h ("cet ami", "mon amie").
+const FR_DETERMINERS = new Map(
   [
-    ["le", "la", "les"], ["un", "une", "des"], ["ce", "cet", "cette", "ces"], ["mon", "ma", "mes"],
-    ["ton", "ta", "tes"], ["son", "sa", "ses"], ["notre", "nos"], ["votre", "vos"], ["au", "aux"],
-    ["quel", "quelle", "quels", "quelles"], ["tout", "toute", "tous", "toutes"],
-  ].flatMap((family, n) => family.map((word) => [word, n]))
+    ["le", "m", "s", 0], ["la", "f", "s", 0], ["les", null, "p", 0],
+    ["un", "m", "s", 1], ["une", "f", "s", 1], ["des", null, "p", 1],
+    ["ce", "m", "s", 2], ["cet", "m", "s", 2], ["cette", "f", "s", 2], ["ces", null, "p", 2],
+    ["mon", "m", "s", 3], ["ma", "f", "s", 3], ["mes", null, "p", 3],
+    ["ton", "m", "s", 4], ["ta", "f", "s", 4], ["tes", null, "p", 4],
+    ["son", "m", "s", 5], ["sa", "f", "s", 5], ["ses", null, "p", 5],
+    ["notre", null, "s", 6], ["nos", null, "p", 6], ["votre", null, "s", 7], ["vos", null, "p", 7],
+    ["au", "m", "s", 8], ["aux", null, "p", 8],
+    ["quel", "m", "s", 9], ["quelle", "f", "s", 9], ["quels", "m", "p", 9], ["quelles", "f", "p", 9],
+    ["tout", "m", "s", 10], ["toute", "f", "s", 10], ["tous", "m", "p", 10], ["toutes", "f", "p", 10],
+  ].map(([w, gender, number, set]) => [w, { set, gender: gender || undefined, number }])
 );
+const FR_NOT_NOUNS = new Set(["est", "sont", "etait", "et", "ou", "de", "du", "des", "que", "qui", "tres", "plus", "ne", "pas", "en", "a", "au", "y", "me", "te", "se", "nous", "vous", "lui", "leur"]);
+const vowelStart = (w) => /^[aeiouyhàâäéèêëîïôöûüœæ]/i.test(String(w || ""));
+// Before a vowel or a silent h, "ce" is "cet", and "ma", "ta", "sa" are
+// "mon", "ton", "son".
+const frSpecial = (t, r, after, T, R) => {
+  const like = after ? `, like "${after}"` : "";
+  if (r === "cet" && t === "ce") return `"ce" becomes "cet" before a word that starts with a vowel or a silent h${like}, so it's "cet".`;
+  if (r === "ce" && t === "cet") return `"cet" is only for a word that starts with a vowel or a silent h, so here it's "ce".`;
+  if (["mon", "ton", "son"].includes(r) && ["ma", "ta", "sa"].includes(t) && vowelStart(after)) return `"${T}" becomes "${R}" before a word that starts with a vowel or a silent h${like}, so it's "${R}".`;
+  return null;
+};
 
 // An ending that says who is meant, which only Claude can judge: an e that
 // makes a word feminine, with or without the plural s ("allé" and "allée",
-// "contents" and "contentes", "pris" and "prise"). A plural s alone is a
-// slip: "petits" where the key has "petit".
+// "contents" and "contentes", "pris" and "prise"). A plural s alone is
+// Claude's to judge too (exerciseMarking.js): "petit" where the key has
+// "petits" may not agree.
 const plusE = (a, b) => a + "e" === b || b + "e" === a;
 export const genderEnding = (a, b) =>
   plusE(a, b) || (a.endsWith("s") && b.endsWith("s") && plusE(a.slice(0, -1), b.slice(0, -1)));
@@ -71,7 +94,8 @@ const EITHER_GENDER = /(iste|aire|eve|egue|ulte|ade|enfant|guide|juge|ministre)s
 export const FRENCH_RULES = {
   accentSlip,
   verbForms: VERB_FORMS,
-  wordFamily: WORD_FAMILY,
+  determiners: FR_DETERMINERS,
+  determinerWhy: determinerReason({ determiners: FR_DETERMINERS, notNouns: FR_NOT_NOUNS, verbForms: VERB_FORMS, special: frSpecial }),
   genderEnding,
   eitherGender: EITHER_GENDER,
   truth: { yes: "Vrai", no: "Faux" },

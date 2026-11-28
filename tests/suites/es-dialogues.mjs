@@ -131,7 +131,7 @@ ck("other words go to Claude, which can call them right", markByKey(asleep, "Est
     ck("veo is right for I see, with or without the text's own ya", seen.length > 0 && seen.every((it) => markByKey(it, "veo")?.verdict === "right" && markByKey(it, "ya veo")?.verdict === "right"));
   }
   ck("an accent that changes the tense is Wrong, and says why (owner, 2026-11-16)",
-     markByKey(said, "Hablo con Ana.")?.verdict === "wrong" && /"Habló", not "Hablo"/.test(keyReason(said, "Hablo con Ana.")));
+     markByKey(said, "Hablo con Ana.")?.verdict === "wrong" && keyReason(said, "Hablo con Ana.") === '"Hablo" without the accent is the present, for yo; this sentence needs the past, "Habló", for él, ella or usted.');
 }
 ck("an empty box isn't marked", !isAnswered(asleep, "   "));
 {

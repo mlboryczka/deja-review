@@ -179,8 +179,18 @@ ck("an accent that Real Academia still allows is right", markByKey({ prompt: "on
 {
   const almost = (answer, typed, also) => markByKey({ prompt: "x", answer, also }, typed)?.verdict === "almost";
   const toClaude = (answer, typed, also) => markByKey({ prompt: "x", answer, also }, typed) === null;
-  ck("Almost: a wrong article, as the owner said of la despertador", almost("Lo que pasa es que el despertador no sonó.", "lo que pasa es que la despertador no sonó"));
   const wrong = (answer, typed, also) => markByKey({ prompt: "x", answer, also }, typed)?.verdict === "wrong";
+  // Owner, 2026-11-28, of "la mapa, una mapa": "it's masculine and i said
+  // feminine. that's always wrong across the board for all answers"; of
+  // "estos" for "esos": "a single mispelling in these contexts means a
+  // completely wrong error".
+  ck("Wrong: an article of the wrong gender (la despertador, la mapa, las problemas)",
+     wrong("Lo que pasa es que el despertador no sonó.", "lo que pasa es que la despertador no sonó") &&
+     wrong("el mapa, un mapa", "la mapa, una mapa") && wrong("los problemas, unos problemas", "las problemas, unas problemas"));
+  ck("Wrong: a demonstrative of the wrong distance, estos for esos (cerca de ti)",
+     markByKey({ prompt: "¿___ audífonos son nuevos? (cerca de ti)", gaps: [["Esos"]] }, ["estos"])?.verdict === "wrong" &&
+     markByKey({ prompt: "¿___ audífonos son nuevos? (cerca de ti)", gaps: [["Esos"]] }, ["esos"])?.verdict === "right");
+  ck("Claude's: a word off only by a final s, which may not agree (son nuevo)", toClaude("Son nuevos.", "son nuevo"));
   // Owner, 2026-11-16, of "pones" for "pone": "you have to be able to discern a
   // misspelling from an inaccurate verb form".
   ck("Wrong: another real form of the verb, even one letter off: pones, se vistan, despiertes, trabajo",
@@ -192,7 +202,7 @@ ck("an accent that Real Academia still allows is right", markByKey({ prompt: "on
   ck("Almost: however many slips", almost("Tengo problemas con mis amigas.", "tengo problmas con mis aimgas"));
   ck("Almost: a missing, an extra and a swapped letter", almost("Tengo problemas.", "tengo problmas") && almost("Tengo problemas.", "tengo probblemas") && almost("Tengo problemas.", "tengo porblemas"));
   ck("Almost: one word written as two, or two as one", almost("Me levanto porque me aburro.", "me levanto por que me aburro") && almost("A veces duermo.", "aveces duermo"));
-  ck("Almost: a demonstrative of the wrong gender or number", almost("Me aburro estos días.", "me aburro este dias"));
+  ck("Wrong: a demonstrative of the wrong number", wrong("Me aburro estos días.", "me aburro este dias"));
   ck("Almost: the closest of the key's answers is the correction",
      markByKey({ prompt: "x", answer: "A veces me levanto porque me aburro.", also: ["A veces me levanto porque estoy aburrido."] }, "a veces me levanto por que estoy aburrido")?.correct === "A veces me levanto porque estoy aburrido.");
   ck("Claude's: a short word off by a letter is another word", toClaude("Se levanta.", "te levanta"));
@@ -206,17 +216,25 @@ ck("an accent that Real Academia still allows is right", markByKey({ prompt: "on
   ck("a blank can be Almost too", markByKey(blank, ["amgios"])?.verdict === "almost" && markByKey(blank, ["amgios"])?.slips === true);
   const put = { prompt: "¿Dónde ___ usted los muebles nuevos? (poner)", gaps: [["pone"]] };
   ck("a blank with another form of the verb is Wrong: pones for pone with usted", markByKey(put, ["pones"])?.verdict === "wrong");
-  ck("Why? names the words, as they are written",
-     keyReason({ prompt: "x", answer: "Lo que pasa es que el despertador no sonó." }, "lo que pasa es que la despertador no sonó") === 'Right but for one word: "el", not "la".' &&
-     keyReason({ prompt: "x", answer: "Tengo problemas con mis amigas." }, "Tengo problmas con mis aimgas") === 'Right but for 2 words: "problemas", not "problmas"; "amigas", not "aimgas".' &&
-     keyReason({ prompt: "x", answer: "Me levanto porque me aburro." }, "me levanto por que me aburro") === 'Right but for one word: "porque", not "por que".');
-  ck("Why? says another form of the verb, and any slip besides",
-     keyReason(put, typedText(put, ["pones"])) === 'Another form of the verb: "pone", not "pones".' &&
-     keyReason({ prompt: "x", answer: "Ellas se visten con sus amigas." }, "ellas se vistan con sus aimgas") === 'Another form of the verb: "visten", not "vistan". Also a slip: "amigas", not "aimgas".');
+  // Owner, 2026-11-28: "the format for Why? answers should indicate why the
+  // answer is wrong and what the correct answer is".
+  ck("Why? says what is wrong, why, and the right word, as written",
+     keyReason({ prompt: "x", answer: "Tengo problemas con mis amigas." }, "Tengo problmas con mis aimgas") === '"problmas" is misspelled: it\'s "problemas". "aimgas" is misspelled: it\'s "amigas".' &&
+     keyReason({ prompt: "x", answer: "Me levanto porque me aburro." }, "me levanto por que me aburro") === '"por que" is one word: "porque".' &&
+     keyReason({ prompt: "x", answer: "A veces duermo." }, "aveces duermo") === '"aveces" is two words: "A veces".');
+  ck("Why? for an article or demonstrative says the gender, number or distance, and what it goes with",
+     keyReason({ prompt: "x", answer: "el mapa, un mapa" }, "la mapa, una mapa") === '"la" is feminine, but "mapa" is masculine, so it\'s "el". "una" is feminine, but "mapa" is masculine, so it\'s "un".' &&
+     keyReason({ prompt: "x", answer: "Me aburro estos días." }, "me aburro este dias") === '"este" is singular, but "días" is plural, so it\'s "estos".' &&
+     keyReason({ prompt: "¿___ audífonos son nuevos? (cerca de ti)", gaps: [["Esos"]] }, "¿[estos] audífonos son nuevos? (cerca de ti)") === '"estos" is for something near you, the speaker, but here it is near the person you\'re talking to, so it\'s "Esos".' &&
+     keyReason({ prompt: "___ es mi hermana. (cerca de mí)", gaps: [["Esta"]] }, "[este] es mi hermana. (cerca de mí)") === '"este" is masculine, but this sentence needs a feminine word, so it\'s "Esta".');
+  ck("Why? says which person another form of the verb is, where its ending makes that certain, and any slip besides",
+     keyReason(put, typedText(put, ["pones"])) === '"pones" is the tú form; this sentence needs "pone".' &&
+     keyReason({ prompt: "x", answer: "Ellas se visten con sus amigas." }, "ellas se vistan con sus aimgas") === '"vistan" is another form of the verb, not the one this sentence needs: here it\'s "visten". "aimgas" is misspelled: it\'s "amigas".');
   const clock = { prompt: "x", answer: "Lo que pasa es que el despertador no sonó." };
-  ck("a Wrong kept from before shows as Almost when the key says so, and nothing else is changed",
-     markedNow(clock, { markedBy: "claude", verdict: "wrong", typed: "lo que pasa es que la despertador no sonó", note: "n" }).verdict === "almost" &&
+  ck("an Almost kept from before for an article of the wrong gender shows as Wrong, and nothing else is changed",
+     markedNow(clock, { markedBy: "key", verdict: "almost", typed: "lo que pasa es que la despertador no sonó" }).verdict === "wrong" &&
      markedNow(clock, { markedBy: "claude", verdict: "wrong", typed: "lo que pasa", note: "n" }).verdict === "wrong");
+  ck("a Wrong kept from before shows as Almost when the key says so", markedNow(clock, { markedBy: "claude", verdict: "wrong", typed: "lo que pasa es que el despertdor no sonó", note: "n" }).verdict === "almost");
   ck("a Wrong the key now takes shows as Right", markedNow({ prompt: "I see.", answer: "Ya veo.", also: ["Veo."] }, { markedBy: "claude", verdict: "wrong", typed: "veo" }).verdict === "right");
   const tfWrong = { prompt: "x", truth: false, answer: "Falso. Ana habla con Luis." };
   ck("a true-or-false pressed the wrong way stays Wrong", markedNow(tfWrong, { markedBy: "key", verdict: "wrong", typed: "Verdadero. Ana habla con Luis." }).verdict === "wrong");
@@ -265,14 +283,14 @@ ck("a true-or-false hint starts with Verdadero or Falso", hintText(tf, 1) === "F
 console.log("Why?");
 const past = { prompt: "Ayer ella ___ con Ana. (hablar)", gaps: [["habló"]] };
 ck("a blank right but for an accent that changes the tense says which word",
-   keyReason(past, typedText(past, ["hablo"])) === "The accent changes the tense: \"habló\", not \"hablo\".");
+   keyReason(past, typedText(past, ["hablo"])) === '"hablo" without the accent is the present, for yo; this sentence needs the past, "habló", for él, ella or usted.');
 const estar = { prompt: "Ella ___ muy bien. (estar)", gaps: [["está"]] };
 ck("a blank right but for an accent that changes no tense is right, with no reason",
    markByKey(estar, ["esta"])?.verdict === "right" && keyReason(estar, typedText(estar, ["esta"])) === "");
 const tfPast = { prompt: "Ana habló con Lucía.", truth: true, answer: "Verdadero. Ana habló con Lucía." };
 ck("a sentence names only the accents that change the tense, as the key writes them",
-   keyReason({ prompt: "x", answer: "Después llegué y Ana habló." }, "Despues llegue y Ana hablo.") === "The accents change the tense: \"llegué\", not \"llegue\"; \"habló\", not \"hablo\"." &&
-   keyReason(tfPast, typedText(tfPast, { truth: true, text: "Ana hablo con Lucia." })) === "The accent changes the tense: \"habló\", not \"hablo\".");
+   keyReason({ prompt: "x", answer: "Después llegué y Ana habló." }, "Despues llegue y Ana hablo.") === '"llegue" without the accent is another tense: here it\'s "llegué". "hablo" without the accent is the present, for yo; this sentence needs the past, "habló", for él, ella or usted.' &&
+   keyReason(tfPast, typedText(tfPast, { truth: true, text: "Ana hablo con Lucia." })) === '"hablo" without the accent is the present, for yo; this sentence needs the past, "habló", for él, ella or usted.');
 ck("an answer the key marked Almost before, for an accent that no longer counts, shows as Right; one that changes the tense is now Wrong; Claude's Almost the key finds right stays as Claude marked it",
    markedNow(rafael, { markedBy: "key", verdict: "almost", typed: "Hoy don Rafael esta de mal humor" }).verdict === "right" &&
    markedNow(estar, { markedBy: "key", verdict: "almost", typed: typedText(estar, ["esta"]) }).verdict === "right" &&
@@ -281,7 +299,7 @@ ck("an answer the key marked Almost before, for an accent that no longer counts,
 ck("an Almost kept from before for another form of a verb, whoever marked it, shows as Wrong; one only Claude can judge keeps its verdict",
    markedNow({ prompt: "x", answer: "Ellas se maquillan y se visten." }, { markedBy: "claude", verdict: "almost", typed: "ellas se maquillan y se vistan" }).verdict === "wrong" &&
    markedNow({ prompt: "Nosotros ___ a México. (ir)", gaps: [["fuimos"]] },{ markedBy: "claude", verdict: "almost", typed: "Nosotros [fuemos] a México. (ir)" }).verdict === "almost");
-ck("a true-or-false pressed the wrong way says which it is", keyReason(tf, typedText(tf, { truth: true, text: "Sí." })) === "The statement is false, so the answer is Falso.");
+ck("a true-or-false pressed the wrong way says which it is, and the key's sentence as the reason", keyReason(tf, typedText(tf, { truth: true, text: "Sí." })) === "The statement is false: Lucía vive en Estados Unidos. So the answer is Falso.");
 ck("an answer the key doesn't have gets no reason from the key: Claude's note is the reason", keyReason(gap, typedText(gap, ["eres"])) === "" && keyReason(acc, "¿Dónde vives?") === "");
 {
   const strip = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").normalize("NFC");
@@ -363,10 +381,10 @@ const right = first.item.gaps.map((g) => g[0]);
   const lesson = EXERCISES_BY_ID["leccion12-1"];
   const ex = lesson.exercises.find((e) => e.items.some((it) => /alarm clock didn't go off/.test(it.prompt)));
   const index = ex.items.findIndex((it) => /alarm clock didn't go off/.test(it.prompt));
-  const { status, json } = await handleExerciseRequest({ body: { action: "answer", key: itemKey("leccion12-1", ex.n, index), typed: "lo que pasa es que la despertador no sonó" }, user, store: s, apiKey: null, ask: ask(null) });
+  const { status, json } = await handleExerciseRequest({ body: { action: "answer", key: itemKey("leccion12-1", ex.n, index), typed: "lo que pasa es que el despertdor no sonó" }, user, store: s, apiKey: null, ask: ask(null) });
   ck("the key's Almost is kept as Almost, with the correction, and needs neither Claude nor a key",
      status === 200 && asked.length === 0 && json.answer.verdict === "almost" && json.answer.markedBy === "key" && json.answer.correct === ex.items[index].answer &&
-     json.saved === true && s.rows.length === 1 && s.rows[0].verdict === "almost" && s.rows[0].marked_by === "key" && s.rows[0].correct === ex.items[index].answer && s.rows[0].typed === "lo que pasa es que la despertador no sonó");
+     json.saved === true && s.rows.length === 1 && s.rows[0].verdict === "almost" && s.rows[0].marked_by === "key" && s.rows[0].correct === ex.items[index].answer && s.rows[0].typed === "lo que pasa es que el despertdor no sonó");
 }
 {
   const kept = async (hints) => {

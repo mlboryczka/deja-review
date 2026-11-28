@@ -64,7 +64,8 @@ ck("59 the tutor is told an accepted answer counts as right",
 // 60
 ck("60 the Spanish tutor is told Almost counts as right, with the current Almost rule and no double quote added",
   /Almost right counts as right: the app scores it as a correct answer/.test(chat) &&
-  /an article or adjective of the wrong gender or number, or one word written as two/.test(chat) &&
+  /right but for small slips: a typo in a word, or one word written as two\) or wrong/.test(chat) &&
+  /So is an article, demonstrative, adjective or noun of the wrong gender or number/.test(chat) &&
   /marked wrong\), which counts as right"/.test(chat));
 
 // 61
