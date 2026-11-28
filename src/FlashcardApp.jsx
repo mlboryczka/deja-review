@@ -845,7 +845,23 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // and enterLesson set the page, and that alone brings the sidebar back to
   // Flashcards. A separate module flag left behind on Podcasts would have the
   // tour pointing at a Lessons item that isn't drawn.
-  const [mode, setMode] = useState(() => (podPlaceRef.current?.open ? "podcasts" : exPlaceRef.current?.open ? "exercises" : dgPlaceRef.current?.open ? "dialogues" : "study"));
+  // A reload opens the page you were on (owner, 2026-11-28: "when i reload
+  // the app, make it reload on the same page i'm already on"; "it keeps
+  // shifting to the vocab cards when i reload"). Kept for this tab only
+  // (sessionStorage), so a reload comes back to it and a new visit opens as
+  // it always has. Until then only Exercises, Dialogues and Podcasts were
+  // remembered; Lessons, Stats and a lesson's test fell back to Cards.
+  const pageKey = `page:${user?.id}:${course.id}`;
+  const keptPageRef = useRef(undefined);
+  if (keptPageRef.current === undefined) {
+    try { keptPageRef.current = JSON.parse(sessionStorage.getItem(pageKey) || "null"); } catch { keptPageRef.current = null; }
+  }
+  const [mode, setMode] = useState(() => {
+    const kept = keptPageRef.current?.mode;
+    const pages = ["study", "lessons", "stats", "lessontest", "exercises", "dialogues", "podcasts"];
+    if (pages.includes(kept) && (kept !== "podcasts" || podPlaceRef.current)) return kept;
+    return podPlaceRef.current?.open ? "podcasts" : exPlaceRef.current?.open ? "exercises" : dgPlaceRef.current?.open ? "dialogues" : "study";
+  });
   // `answered` counts every graded card in either mode, so the
   // end-of-session summary has something true to say when nothing was typed.
   // firstAnswered/firstGot count each card's FIRST answer of the day, in
@@ -1025,7 +1041,10 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     setMode("study");
   }, []);
   // A Spanish lesson's test page (lib/lessonTest.js), for this lesson.
-  const [testLesson, setTestLesson] = useState(null);
+  const [testLesson, setTestLesson] = useState(() => keptPageRef.current?.testLesson ?? null);
+  useEffect(() => {
+    try { sessionStorage.setItem(pageKey, JSON.stringify({ mode, testLesson })); } catch { /* private window: a reload opens Cards */ }
+  }, [pageKey, mode, testLesson]);
   const openLessonTest = useCallback((id) => {
     setTestLesson(id);
     setMode("lessontest");
@@ -6780,7 +6799,8 @@ const S = {
   lessonList: { background:T.color.surfaceLowest, borderRadius:T.radius.xl, boxShadow:T.shadow.card, maxWidth:720, overflow:"hidden", marginBottom:12 },
   lessonRow: { display:"grid", gridTemplateColumns:"1fr auto auto auto", alignItems:"center", columnGap:18, padding:"12px 18px 12px 22px" },
   lessonRowNext: { borderTop:"1px solid rgba(3,22,50,0.07)" },
-  lessonRowTitle: { fontSize:16.5, fontFamily:T.font.serif, color:T.color.onSurface },
+  // 15px, as the Exercises and Dialogues lists' rows (owner, 2026-11-28: "reduce font size of lesson X: title inside each white row").
+  lessonRowTitle: { fontSize:15, fontFamily:T.font.serif, color:T.color.onSurface },
   lessonCardName: { minWidth:0, display:"flex", flexDirection:"column", gap:2 },
   lessonCount: { fontSize:12, color:T.color.onSurfaceVariant, fontFamily:T.font.sans, fontVariantNumeric:"tabular-nums", whiteSpace:"nowrap", textAlign:"right" },
   lessonLink: { padding:"4px 2px", border:"none", background:"transparent", cursor:"pointer", fontSize:12.5, fontWeight:600, fontFamily:T.font.sans, color:T.color.primary, textDecoration:"underline", textDecorationColor:"rgba(3,22,50,0.25)", textUnderlineOffset:3, whiteSpace:"nowrap" },
