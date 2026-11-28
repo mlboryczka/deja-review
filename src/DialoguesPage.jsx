@@ -656,7 +656,7 @@ function SentenceBox({ item, itemKeyValue: key, user, store, onNeedKey, noHint =
         />
         <button
           type="button"
-          style={{ ...S.btn, ...(ready ? null : S.btnOff) }}
+          style={{ ...S.btn, minHeight: 41, ...(ready ? null : S.btnOff) }}
           disabled={!ready}
           onClick={check}
           data-dialogue-check

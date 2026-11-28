@@ -367,7 +367,7 @@ const S = {
   cardCount: { fontSize: 12, color: T.color.onSurfaceVariant, marginBottom: 10, fontVariantNumeric: "tabular-nums" },
   cardInstr: { fontSize: 13, fontStyle: "italic", color: T.color.onSurfaceVariant, marginBottom: 6 },
   cardFront: { fontFamily: T.font.serif, fontSize: 22, color: T.color.primary, lineHeight: 1.3, marginBottom: 14 },
-  cardRow: { display: "flex", gap: 10, alignItems: "center" },
+  cardRow: { display: "flex", gap: 10, alignItems: "stretch" },
   cardInput: { flex: 1, minWidth: 0, padding: "9px 12px", fontSize: 15, fontFamily: T.font.sans, border: `1px solid rgba(3,22,50,0.18)`, borderRadius: T.radius.md, background: T.color.surfaceLowest, color: T.color.onSurface, outline: "none" },
   verdict: { fontSize: 14, fontWeight: 600, marginBottom: 6 },
   cardBack: { fontSize: 15, color: T.color.onSurface },

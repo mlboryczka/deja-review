@@ -776,7 +776,7 @@ function Item({ user, item, itemKeyValue: key, number, answer, store, focusNext,
                 )}
                 <button
                   type="button"
-                  style={{ ...S.btn, ...(isAnswered(item, typed) ? null : S.btnOff) }}
+                  style={{ ...S.btn, ...(item.long ? null : { alignSelf: "stretch" }), ...(isAnswered(item, typed) ? null : S.btnOff) }}
                   disabled={!isAnswered(item, typed)}
                   onClick={check}
                   data-ex-check
