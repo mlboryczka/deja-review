@@ -110,7 +110,7 @@ export default function LessonTestPage({ user, lesson, tests, saveTests, cards, 
           <section style={S.card} data-lesson-test-intro>
             {BY_KIND.has(lesson.id) ? (
               <p style={S.para} data-lesson-test-by-kind>
-                {`This test has three sections. Vocab asks ${PER_PART} of the lesson's words and short phrases, one card at a time. Grammar asks up to ${PER_PART} questions from the lesson's grammar exercises, each a blank to fill or one thing to change. Sentences asks ${PER_PART} whole sentences to translate into Spanish, from the dialogue, the exercise sheet and the lesson's sentence cards. Nothing is asked twice. You pass with 80% or more right in each section, and the lesson is then Mastered.`}
+                {`This test has three sections. Vocab asks ${PER_PART} of the lesson's words and short phrases, one card at a time. Grammar asks up to ${PER_PART} questions from the lesson's grammar exercises, each a blank to fill or one thing to change. Sentences asks ${PER_PART} whole sentences to translate, from the dialogue, the exercise sheet and the lesson's sentence cards. Nothing is asked twice. You pass with 80% or more right in each section, and the lesson is then Mastered.`}
               </p>
             ) : (
               <p style={S.para}>

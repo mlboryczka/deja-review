@@ -37,7 +37,7 @@ console.log("\nWhat is asked");
   const cards = Array.from({ length: 30 }, (_, i) => card(i + 1));
   const sheets = [EXERCISES_BY_ID.leccion11];
   const dialogue = DIALOGUE_OF.leccion11;
-  const t = newTest({ lessonId: "leccion11", cards, sectionOf: (c) => (c.id % 3 ? "a" : "b"), sheets, dialogue, now, rng });
+  const t = newTest({ lessonId: "leccion11", design: "source", cards, sectionOf: (c) => (c.id % 3 ? "a" : "b"), sheets, dialogue, now, rng });
   ck("20 cards of 30", t.cards.length === PER_PART);
   ck("20 exercise items", t.items.length === PER_PART);
   ck("20 dialogue sentences", t.sentences.length === PER_PART);
@@ -106,7 +106,7 @@ console.log("\nNo repeats, and Grammar's translations are phrases (owner, 2026-1
   }
   ck("cards are never repeats of each other: nosotros and ellos (\"we\" and \"they\", one word apart) can be asked together", both > 0, `${both} of 30 tests`);
   ck("\"I am (ser)\", soy, is a word; \"two months\", dos meses, a phrase", !isPhrase({ prompt: "I am (ser)", answer: "soy" }) && isPhrase({ prompt: "two months", answer: "dos meses" }));
-  const l3 = newTest({ lessonId: "leccion3", cards: [], dialogue: DIALOGUE_OF.leccion3, now, rng });
+  const l3 = newTest({ lessonId: "leccion3", design: "source", cards: [], dialogue: DIALOGUE_OF.leccion3, now, rng });
   const lines = l3.sentences.map((e) => findItem(DIALOGUES_BY_ID, e.k).item.answer);
   ck("a line the dialogue says twice is asked once", new Set(lines).size === lines.length && lines.length === DIALOGUE_OF.leccion3.items.length - 1, `${lines.length} of ${DIALOGUE_OF.leccion3.items.length}`);
 }

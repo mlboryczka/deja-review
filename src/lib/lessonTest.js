@@ -305,7 +305,7 @@ export function allAsked(test) {
 //               lesson's own and any annex, as EXERCISES_BY_ID has them)
 //   dialogue    the lesson's dialogue (DIALOGUE_OF), or null
 //   latest      key -> the latest answer kept for that item or sentence
-export function newTest({ lessonId, cards, sectionOf = () => "", sheets = [], dialogue = null, latest = () => null, direction = "mix", now = Date.now(), rng = Math.random, design = BY_KIND.has(lessonId) ? "kind" : "source" }) {
+export function newTest({ lessonId, cards, sectionOf = () => "", sheets = [], dialogue = null, latest = () => null, direction = "mix", now = Date.now(), rng = Math.random, design = "kind" }) {
   if (design === "kind") return newTestByKind({ lessonId, cards, sectionOf, sheets, dialogue, direction, now, rng });
   // The dialogue first: its sentences are spread from start to end, and a
   // short dialogue is asked in full, so the other parts make way for it.
@@ -371,12 +371,17 @@ export function newTest({ lessonId, cards, sectionOf = () => "", sheets = [], di
 // The test keeps the three lists it always had, so answers are kept as
 // before: a sentence card is in `cards` and a sheet sentence in `items`, each
 // marked `s` for Sentences; scoreTest counts them there.
-export const BY_KIND = new Set(["leccion1"]);
+// Every lesson's test is by kind (owner, 2026-11-28: "update all lesson tests
+// to match lesson 1 test format"). A test begun before keeps its own design.
+export const BY_KIND = { has: () => true };
 
 const isRuleExercise = (ex) => /^(conjugaci|gram)/i.test(String(ex?.title ?? ""));
-const isSentenceExercise = (ex) => /^traducci/i.test(String(ex?.title ?? "")) && !isWordList(ex);
-// A sentence card, as the lesson's sections have them (Lesson 1's "phrases").
-const isSentenceCard = (c, sectionOf) => sectionOf(c) === "phrases";
+// Whole sentences to translate, either way: Traducción (not a word list),
+// Lectura and Comprensión escrita (into English).
+const isSentenceExercise = (ex) => /^(traducci|lectura|comprensi)/i.test(String(ex?.title ?? "")) && !isWordList(ex);
+// A sentence card: a section of sentences ("phrases", "estarphrases",
+// "cortesiafrases"…), or a card whose Spanish is 5 words or more.
+const isSentenceCard = (c, sectionOf) => /phrases|frases/i.test(sectionOf(c) || "") || wordCount(c?.f ?? c?.front) >= 5;
 
 function newTestByKind({ lessonId, cards, sectionOf, sheets, dialogue, direction, now, rng }) {
   const all = cards || [];
