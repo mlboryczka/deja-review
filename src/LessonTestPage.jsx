@@ -88,25 +88,44 @@ export default function LessonTestPage({ user, lesson, tests, saveTests, cards, 
   // (owner, 2026-11-28: "every time i hard reset the page it goes to the
   // vocab section"). The scroll is kept for the tab (sessionStorage) and put
   // back once the sections have drawn, which takes a moment as each loads.
+  // What is kept is the question at the top of the screen and how far down
+  // it sat, not a pixel count: the answers above it load after the page
+  // draws and push it down, so a pixel count lands somewhere else. For the
+  // first seconds the place is put back on every frame, until the page stops
+  // growing or you scroll yourself.
   const scrollRef = useRef(null);
   const scrollKey = `testScroll:${lesson.id}`;
+  const restoringRef = useRef(false);
+  const ANCHORS = "[data-ex-item], [data-dialogue-item], [data-test-card], [data-lesson-test-part]";
   useEffect(() => {
-    let want = 0;
-    try { want = Number(sessionStorage.getItem(scrollKey)) || 0; } catch { /* none kept */ }
-    if (!want) return undefined;
-    const until = Date.now() + 4000;
+    let kept = null;
+    try { kept = JSON.parse(sessionStorage.getItem(scrollKey) || "null"); } catch { /* none kept */ }
+    if (!kept?.anchor) return undefined;
+    restoringRef.current = true;
+    const until = Date.now() + 5000;
     let frame;
+    const stop = () => { restoringRef.current = false; cancelAnimationFrame(frame); };
+    const el = scrollRef.current;
+    const mine = ["wheel", "touchstart", "keydown", "mousedown"];
+    mine.forEach((ev) => el?.addEventListener(ev, stop, { once: true, passive: true }));
     const put = () => {
-      const el = scrollRef.current;
-      if (el && el.scrollHeight - el.clientHeight >= want) { el.scrollTop = want; return; }
-      if (Date.now() < until) frame = requestAnimationFrame(put);
-      else if (el) el.scrollTop = want;
+      const box = scrollRef.current;
+      const target = box?.querySelector(`[${kept.attr}="${CSS.escape(kept.anchor)}"]`);
+      if (box && target) box.scrollTop += target.getBoundingClientRect().top - box.getBoundingClientRect().top - kept.offset;
+      if (Date.now() < until && restoringRef.current) frame = requestAnimationFrame(put);
+      else restoringRef.current = false;
     };
     frame = requestAnimationFrame(put);
-    return () => cancelAnimationFrame(frame);
+    return () => { stop(); mine.forEach((ev) => el?.removeEventListener(ev, stop)); };
   }, [scrollKey]);
   const keepScroll = (e) => {
-    try { sessionStorage.setItem(scrollKey, String(Math.round(e.currentTarget.scrollTop))); } catch { /* private window */ }
+    if (restoringRef.current) return;
+    const box = e.currentTarget;
+    const top = box.getBoundingClientRect().top;
+    const first = [...box.querySelectorAll(ANCHORS)].find((n) => n.getBoundingClientRect().bottom > top + 1);
+    if (!first) return;
+    const attr = ["data-ex-item", "data-dialogue-item", "data-test-card", "data-lesson-test-part"].find((x) => first.hasAttribute(x));
+    try { sessionStorage.setItem(scrollKey, JSON.stringify({ attr, anchor: first.getAttribute(attr), offset: Math.round(first.getBoundingClientRect().top - top) })); } catch { /* private window */ }
   };
 
   const mastered = result?.passed === true;
