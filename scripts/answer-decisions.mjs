@@ -14,7 +14,7 @@
 //       Morning review page's Decide cards: a student's answer Claude was
 //       unsure about, or one a student pressed Accept anyway on after Claude
 //       said no. Each has the `id` that --decide takes.
-//   node scripts/answer-decisions.mjs --apply
+//   node scripts/answer-decisions.mjs --apply [--skip <table>:<id> ...]
 //       Writes the owner's earlier calls as decisions for every student: their
 //       marks in the Status window, and their own presses as the marking test
 //       reads them (ownerCall). Run once, after the owner has seen the counts.
@@ -218,7 +218,11 @@ async function main(argv) {
   const ownerId = await ownerIdOf(db, adminEmail);
   const existing = new Map((decisions || []).map((d) => [identityOf(d), d]));
   const mine = ownerDecisions({ cards, exercises, adminEmail, ownerId });
-  const toWrite = [...mine.values()].filter((d) => existing.get(identityOf(d))?.says !== d.says);
+  // --skip <table>:<id> (any number): an earlier call the owner chose to keep
+  // for themselves only (2026-11-29: two Accept anyway answers left out).
+  const skip = new Set(argv.flatMap((a, i) => (a === "--skip" ? [argv[i + 1]] : [])));
+  const skipped = [...mine.values()].filter((d) => skip.has(`${d.from_table}:${d.from_id}`));
+  const toWrite = [...mine.values()].filter((d) => !skip.has(`${d.from_table}:${d.from_id}`) && existing.get(identityOf(d))?.says !== d.says);
   const decided = new Set([...existing.keys(), ...mine.keys()]);
   const waiting = unsettled({ cards, exercises, adminEmail, ownerId, decided });
 
@@ -231,13 +235,13 @@ async function main(argv) {
   if (argv.includes("--apply")) {
     if (decisions === null) { console.error("Waiting for the database update (migration_039)."); process.exit(1); }
     await saveDecisions(db, toWrite);
-    console.log(`Written: ${toWrite.length} decisions for every student.`);
+    console.log(`Written: ${toWrite.length} decisions for every student.${skipped.length ? ` Left out: ${skipped.map((d) => `"${d.answer}"`).join(", ")}.` : ""}`);
     console.log(JSON.stringify(tally(toWrite), null, 2));
     return;
   }
 
   console.log(decisions === null ? "The shared list isn't in the database yet (migration_039 not run)." : `Decisions already in the shared list: ${existing.size}.`);
-  console.log(`Your earlier calls to bring in: ${toWrite.length}.`);
+  console.log(`Your earlier calls to bring in: ${toWrite.length}.${skipped.length ? ` Left out with --skip: ${skipped.map((d) => `"${d.answer}"`).join(", ")}.` : ""}`);
   console.log(JSON.stringify(tally(toWrite), null, 2));
   const byKind = {};
   for (const w of waiting) byKind[`${w.course === "es" ? "Spanish" : "French"} ${w.kind === "card" ? "flashcards" : "Exercises and Dialogues"}`] = (byKind[`${w.course === "es" ? "Spanish" : "French"} ${w.kind === "card" ? "flashcards" : "Exercises and Dialogues"}`] || 0) + 1;
