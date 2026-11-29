@@ -886,9 +886,14 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // interleaved practice and tests better than drilling one kind in a block.
   // But when you know your conjugations are the weak spot, being able to sit
   // on them for a session is worth more than the interleaving penalty.
+  // Spanish has no Grammar button: its flashcards are words and phrases only
+  // (owner, 2026-10-25), so Grammar could only ever show "all caught up"
+  // (owner, 2026-11-29: "get rid of the grammar section"). A Spanish set kept
+  // under Grammar from before comes back as All.
+  const typeChoices = course.id === "es" ? CARD_TYPES.filter((t) => t !== "grammar") : CARD_TYPES;
   const [typeFilter, setTypeFilter] = useState(() => {
     const t = placeRef.current.current?.typeFilter;
-    return t === "all" || CARD_TYPES.includes(t) ? t : "all";
+    return t === "all" || typeChoices.includes(t) ? t : "all";
   });
   // Study one lesson's cards instead of the whole deck. "all" is everything.
   // Like typeFilter this narrows the candidate pool the session is built
@@ -4937,7 +4942,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
               in the settings menu. */}
           {lessonFilter === "all" && (
             <div style={S.typeGroup} data-type-filter>
-              {[["all", "All"], ...CARD_TYPES.map((t) => [t, TYPE_LABEL[t] === "Phrase" ? "Phrases" : TYPE_LABEL[t]])]
+              {[["all", "All"], ...typeChoices.map((t) => [t, TYPE_LABEL[t] === "Phrase" ? "Phrases" : TYPE_LABEL[t]])]
                 .map(([k, label]) => (
                   <button
                     key={k}
