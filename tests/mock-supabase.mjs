@@ -1,4 +1,6 @@
 import http from 'http';
+import fs from 'fs';
+import path from 'path';
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'*','Access-Control-Expose-Headers':'*'};
 const DAY=86400000, now=Date.now();
 // A deck as it would look right after migration_006: seeded from Leitner boxes.
@@ -70,6 +72,15 @@ http.createServer((req,res)=>{
         Object.assign(user.user_metadata, parsed.data||{});
       }
       return j(200,user);
+    }
+    // Laura's lesson PDFs (lib/lessonPdfs.js). They live in a private bucket,
+    // never in this public repo, so the mock serves them only when pointed at a
+    // local copy (LESSON_PDF_DIR); otherwise there is no such file.
+    const pdf=req.url.match(/\/storage\/v1\/object\/(?:authenticated\/)?lesson-pdfs\/([a-z]{2}\/[a-z0-9-]+\.pdf)/);
+    if(pdf){
+      const file=process.env.LESSON_PDF_DIR&&path.join(process.env.LESSON_PDF_DIR,pdf[1]);
+      if(!file||!fs.existsSync(file)) return j(400,{statusCode:"404",error:"not_found",message:"Object not found"});
+      res.writeHead(200,{...cors,"Content-Type":"application/pdf"});return res.end(fs.readFileSync(file));
     }
     if(req.url.includes('/rest/v1/')) return j(200,[]);
     j(200,{});

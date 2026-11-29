@@ -125,93 +125,15 @@ await page.waitForTimeout(700);
 
 ck("the lesson notes panel opens", (await page.$("[data-lesson-panel]")) !== null);
 
-// ── One tab per section, named by the lesson ──────────────────────────
-const tabs = await page.$$eval("[data-lesson-panel] [role=tab]", (els) =>
-  els.map((e) => e.textContent.trim())
-);
-const wantTabs = LESSON.notes.map((s) => s.tab);
-ck(
-  "one tab per section of the lesson, in the lesson's order",
-  tabs.join(" · ") === wantTabs.join(" · "),
-  tabs.join(" · ")
-);
-
-// ── Every tab renders, and none of them stacks two rules ──────────────
+// ── Laura's PDF, not the rewritten notes ──────────────────────────────
 //
-// Requirement: a divider separates two things. Two dividers 20px apart
-// separate nothing and read as a rendering fault — which is exactly what a
-// table's closing hairline plus a subheading's opening one produced.
-for (let i = 0; i < tabs.length; i++) {
-  await page.evaluate((n) => {
-    document.querySelectorAll("[data-lesson-panel] [role=tab]")[n].click();
-  }, i);
-  await page.waitForTimeout(250);
-
-  const probe = await page.evaluate(() => {
-    const body = document.querySelector("[data-lesson-panel] [role=tab]")
-      .closest("div").nextElementSibling;
-    const text = body.innerText.trim();
-
-    // Every horizontal rule the tab paints, deduped by y — cells in one
-    // header row share an edge and are one line, not several.
-    const seen = new Map();
-    body.querySelectorAll("*").forEach((el) => {
-      const cs = getComputedStyle(el);
-      const r = el.getBoundingClientRect();
-      if (!r.width) return;
-      const put = (y, w) => {
-        const k = Math.round(y);
-        if (!seen.has(k)) seen.set(k, `${el.tagName.toLowerCase()}:${w}`);
-      };
-      if (cs.borderTopWidth !== "0px" && cs.borderTopStyle !== "none") put(r.top, "top");
-      if (cs.borderBottomWidth !== "0px" && cs.borderBottomStyle !== "none") put(r.bottom, "bottom");
-    });
-    const ys = [...seen.entries()].sort((a, b) => a[0] - b[0]);
-    const stacked = [];
-    for (let j = 1; j < ys.length; j++) {
-      const gap = ys[j][0] - ys[j - 1][0];
-      if (gap > 2 && gap < 34) stacked.push(`${ys[j - 1][1]}+${ys[j][1]} @${gap}px`);
-    }
-    // The only line a section draws is the one under a table's column names
-    // (owner, 2026-10-04): no line above a subheading, none closing a table.
-    const stray = ys.filter(([, w]) => w !== "th:bottom").map(([y, w]) => `${w} @${y}`);
-    return { chars: text.length, stacked, stray };
-  });
-
-  ck(`${tabs[i]} renders its content`, probe.chars > 120, `${probe.chars} chars`);
-  ck(
-    `${tabs[i]} draws no two rules on top of each other`,
-    probe.stacked.length === 0,
-    probe.stacked.join(", ") || "none"
-  );
-  ck(
-    `${tabs[i]} draws no line except under column names`,
-    probe.stray.length === 0,
-    probe.stray.join(", ") || "none"
-  );
-}
-
-// ── French spacing survives to the screen ─────────────────────────────
-//
-// Requirement: French sets a space before "!" and it must not be able to wrap
-// the punctuation onto its own line. Measured as the actual codepoint, since a
-// plain space looks identical and behaves differently.
-// Back to the first tab that actually contains French punctuation — the loop
-// above left whichever tab it ended on, and not every section has an "!".
-const exTab = LESSON.notes.findIndex((s) =>
-  JSON.stringify(s.blocks).includes(" !")
-);
-await page.evaluate((n) => {
-  document.querySelectorAll("[data-lesson-panel] [role=tab]")[n].click();
-}, exTab);
-await page.waitForTimeout(250);
-
-const spacing = await page.evaluate(() => {
-  const body = document.querySelector("[data-lesson-panel]").innerText;
-  const m = body.match(/\S(\s)!/);
-  return m ? "U+" + m[1].codePointAt(0).toString(16).toUpperCase() : "no French exclamation found";
-});
-ck("the space before ! is a narrow no-break space", spacing === "U+202F", spacing);
+// Owner, 2026-11-29: the panel shows the lesson's own PDF from Laura, and the
+// notes rewritten for the app stay unshown. The PDF comes from the private
+// storage bucket, which this mock doesn't serve, so the panel can only be
+// checked for holding the PDF's place and for showing no notes.
+ck("the panel holds the lesson's PDF", (await page.$("[data-lesson-panel] [data-lesson-pdf]")) !== null);
+ck("and none of the rewritten notes' sections",
+  (await page.$$("[data-lesson-panel] [role=tab]")).length === 0);
 
 // ── The panel stays up while you work the card ────────────────────────
 //

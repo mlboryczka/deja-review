@@ -12,6 +12,7 @@ import { archivedSource, ARCHIVE_PREFIX } from "./lib/archive";
 import { readPlace, writePlace, dropSets, packSet, unpackEntries } from "./lib/studyPlace";
 import { CHOICE_KEY, choicesOf, startedLessons, lessonsInCards, onCards, setKeyOf, dealScopeOf } from "./lib/lessonChoice";
 import LessonPanel, { LESSON_PANEL_WIDTH } from "./LessonPanel";
+import { hasLessonNotes } from "./lib/lessonPdfs";
 import Tour from "./Tour";
 import { tourSteps, TOUR_LESSON } from "./lib/tourSteps";
 import { useProgress } from "./useProgress";
@@ -4262,7 +4263,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
           onNeedKey={openKeyModal}
           onTutorContext={onTutorExercise}
           openChat={openChat}
-          notes={exNotesLesson?.notes?.length
+          notes={hasLessonNotes(exNotesLesson)
             ? { open: showLessonPanel, onToggle: toggleLessonPanel, toggleRef: lessonToggleRef }
             : null}
         />
@@ -4282,7 +4283,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
           onNeedKey={openKeyModal}
           onTutorContext={onTutorExercise}
           openChat={openChat}
-          notes={dgNotesLesson?.notes?.length
+          notes={hasLessonNotes(dgNotesLesson)
             ? { open: showLessonPanel, onToggle: toggleLessonPanel, toggleRef: lessonToggleRef }
             : null}
         />

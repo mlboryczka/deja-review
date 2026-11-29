@@ -6,16 +6,23 @@
 // scrim in a narrower one. Those were worked out once for the tutor; this follows
 // them rather than inventing a third set of timings.
 //
-// What it holds is deliberately not the lesson document. You open this because
-// a card in front of you doesn't make sense, so it has to answer that in a
-// glance: paradigms as tables, contrasts as two columns, and the two rules
-// people actually get wrong called out on their own. The prose that a teaching
-// handout needs is exactly what gets in the way here.
+// What it holds, since 2026-11-29, is Laura's own lesson PDF, page by page
+// (owner: the notes rewritten for the app "aren't very good and need alot of
+// work ... just pull up the pdf in the app"). A lesson she split into parts
+// gets a tab per part. The rewritten notes stay in the lesson files, unshown,
+// and the panel falls back to them only for a lesson with no PDF of hers
+// ("Adjectif ou adverbe ?", written for the app). See lib/lessonPdfs.js.
+//
+// The pages are drawn with pdf.js (already used by the notes upload) rather
+// than the browser's own PDF viewer in a frame: on an iPhone a framed PDF
+// can show only its first page, and the browser viewer's toolbar crowds a
+// 460px panel.
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { T } from "./theme";
 import { PANEL_ANIM_MS, PANEL_EASING } from "./lib/motion";
+import { lessonPdfs, loadLessonPdf } from "./lib/lessonPdfs";
 
 export const LESSON_PANEL_WIDTH = 460;
 
@@ -78,7 +85,9 @@ export default function LessonPanel({ open, onClose, lesson, reflow = false, sid
   useEffect(() => { setTab(0); }, [lesson?.id]);
 
   if (!mounted || !lesson) return null;
-  const sections = lesson.notes || [];
+  const pdfs = lessonPdfs(lesson);
+  // With a PDF, its parts are the tabs and the rewritten notes aren't shown.
+  const sections = pdfs.length ? pdfs.map((p) => ({ tab: p.label, pdf: p.path })) : (lesson.notes || []);
   const active = sections[Math.min(tab, Math.max(0, sections.length - 1))];
 
   // Rendered into <body>, the way the tutor and the feedback sheet already
@@ -130,14 +139,86 @@ export default function LessonPanel({ open, onClose, lesson, reflow = false, sid
           </div>
         )}
 
-        <div style={S.body} key={tab}>
-          {active && (active.blocks || []).map((b, i) => (
-            <Block key={i} b={b} prev={(active.blocks || [])[i - 1]} first={i === 0} />
-          ))}
-        </div>
+        {active?.pdf ? (
+          <div style={S.pdfBody} key={active.pdf} data-lesson-pdf={active.pdf}>
+            <PdfPages path={active.pdf} />
+          </div>
+        ) : (
+          <div style={S.body} key={tab}>
+            {active && (active.blocks || []).map((b, i) => (
+              <Block key={i} b={b} prev={(active.blocks || [])[i - 1]} first={i === 0} />
+            ))}
+          </div>
+        )}
       </div>
     </div>,
     document.body
+  );
+}
+
+// ── Laura's PDF ─────────────────────────────────────────────────────────
+//
+// Every page, at the panel's width, drawn sharp for the screen's pixel
+// density. The pages go into a box React leaves alone; the status line is
+// React's. Pages appear one by one as they are drawn, so the first shows
+// without waiting for the rest.
+function PdfPages({ path }) {
+  const boxRef = useRef(null);
+  const [status, setStatus] = useState("loading");
+
+  useEffect(() => {
+    let cancelled = false;
+    let doc = null;
+    const box = boxRef.current;
+    setStatus("loading");
+    (async () => {
+      try {
+        const bytes = await loadLessonPdf(path);
+        const pdfjs = await import("pdfjs-dist");
+        if (!pdfjs.GlobalWorkerOptions.workerSrc) {
+          pdfjs.GlobalWorkerOptions.workerSrc = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
+        }
+        if (cancelled) return;
+        // pdf.js takes the bytes to its worker, which empties the array it is
+        // given: a copy keeps the saved one for the next time the panel opens.
+        doc = await pdfjs.getDocument({ data: bytes.slice() }).promise;
+        if (cancelled || !box) return;
+        box.replaceChildren();
+        const width = box.clientWidth || 440;
+        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        for (let n = 1; n <= doc.numPages; n++) {
+          const page = await doc.getPage(n);
+          if (cancelled) return;
+          const base = page.getViewport({ scale: 1 });
+          const viewport = page.getViewport({ scale: (width / base.width) * dpr });
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.floor(viewport.width);
+          canvas.height = Math.floor(viewport.height);
+          canvas.setAttribute("role", "img");
+          canvas.setAttribute("aria-label", `Page ${n} of ${doc.numPages}`);
+          Object.assign(canvas.style, S.pdfPage);
+          box.appendChild(canvas);
+          await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+          if (n === 1 && !cancelled) setStatus("ready");
+        }
+      } catch {
+        if (!cancelled) setStatus("error");
+      }
+    })();
+    return () => {
+      cancelled = true;
+      if (doc) doc.destroy();
+    };
+  }, [path]);
+
+  return (
+    <>
+      {status === "loading" && <p style={S.pdfStatus}>Opening the lesson…</p>}
+      {status === "error" && (
+        <p style={S.pdfStatus}>This lesson couldn’t be opened. Check your connection, then close the notes and open them again.</p>
+      )}
+      <div ref={boxRef} style={S.pdfPages} />
+    </>
   );
 }
 
@@ -301,6 +382,14 @@ const S = {
   tabOn: { color: T.color.secondary, borderBottom: `2px solid ${T.color.secondary}` },
 
   body: { flex: 1, minHeight: 0, overflowY: "auto", padding: "18px 20px 34px" },
+
+  // Laura's pages run edge to edge: the page has its own margins and frame,
+  // and every pixel of a 460px panel goes to her text. A thin grey gap sets
+  // one page off from the next.
+  pdfBody: { flex: 1, minHeight: 0, overflowY: "auto", background: "rgba(3,22,50,0.06)" },
+  pdfPages: { display: "flex", flexDirection: "column", gap: 6 },
+  pdfPage: { display: "block", width: "100%", height: "auto", background: "#fff" },
+  pdfStatus: { fontSize: 12.5, lineHeight: 1.5, color: T.color.onSurfaceVariant, margin: 0, padding: "18px 20px" },
 
   // The one sentence saying what this section is for. Louder than a note:
   // several sections were tables with nothing telling you what to do.

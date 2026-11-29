@@ -1831,13 +1831,26 @@ conditional (90) and Lesson 20 · Lire and écrire (91).
   of the student's own notes.
 - Students enter a lesson from the Lessons page or from the list that drops
   down under Lessons in the sidebar, and leave it with Cards. The lesson's name in the top bar is a label, not a control.
-- The notes (`LESSON.notes`, shown by `LessonPanel.jsx`) are for glancing at
-  mid-card: tables, two-column contrasts, and the common mistakes called out.
-  How to write them is in the lesson-building skill
-  (`.claude/skills/building-lessons/SKILL.md`).
+- Since 2026-11-29 the Lesson notes panel shows Laura's own lesson PDF,
+  every page drawn with pdf.js, with a tab per part where she split a lesson
+  (French Leçons 6 and 11). The owner: the rewritten notes "aren't very good
+  and need alot of work ... just pull up the pdf in the app". The PDFs are in
+  the private Supabase storage bucket `lesson-pdfs` (`fr/<id>.pdf`,
+  `es/<id>.pdf`, parts `<id>-1.pdf` ...), never in this repo, which is
+  public; migration_038 lets anyone signed in read them. Which lessons have
+  one is in `src/lib/lessonPdfs.js`: every lesson but "Adjectif ou adverbe ?",
+  written for the app, which keeps its notes. A local copy of the files is in
+  the main checkout's `.claude/lesson-pdfs` (not committed); the test mock
+  serves them when `LESSON_PDF_DIR` points there.
+- The rewritten notes (`LESSON.notes`) stay in the lesson files, unshown
+  where a PDF exists. They were for glancing at mid-card: tables, two-column
+  contrasts, and the common mistakes called out. How to write them is in the
+  lesson-building skill (`.claude/skills/building-lessons/SKILL.md`).
 - The only line inside the notes is the one under a table's column names; a
   subheading is set off by space alone (owner, 2026-10-04: there were too
-  many lines). The `lessons` suite checks this.
+  many lines). The `lessons` suite checked this on L'impératif's notes until
+  2026-11-29; now that lesson shows its PDF, the suite checks the PDF's place
+  instead.
 - Under the title the panel credits whose materials the lesson is from. A
   lesson written for the app sets `creditInNotes: false` and shows no line
   there (owner, 2026-10-04); the Lessons page still shows its `source`.
