@@ -927,7 +927,9 @@ console.log("\n  reconcileLessons — a corrected English side reaches existing 
 {
   const es3 = SPANISH.LESSONS.find((l) => l.id === "leccion3");
   const card = es3.cards.find(([f]) => f === "¿Qué tienen sobre México?");
-  ck("the card shows (ustedes), last, where the prompt keeps it", /\(ustedes\)$/.test(card[1]), card[1]);
+  // Owner, 2026-11-29: "what do you mean what do you have". The shown English
+  // (the first answer) says "(all)" and gives a setting.
+  ck("the card's first English says who you is and gives a setting", /^What do you \(all\) have about Mexico\? \(e\.g\. books, at a bookstore\) \//.test(card[1]), card[1]);
   const key = lessonCardKey(card[0]);
   const row = (b, extra = {}) => ({ f: card[0], b, row_id: 9, source: lessonSource("leccion3", key), fsrs_state: 2, en_fsrs_state: 2, ...extra });
   const LESSON = { id: "leccion3", cards: [card] };
