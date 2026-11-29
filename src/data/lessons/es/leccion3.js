@@ -163,7 +163,12 @@ export const CARDS = [
   ["¡Que tenga un buen día!", "Have a nice day! / Have a good day! (usted)", "E", "vocab"],
 
   // ── Sentences (ex. 7 and 8, and the dialogue), each for what no other card has
-  ["¿Tienen libros sobre la historia de México?", "Do you have books about the history of Mexico? / Do you have any books about the history of Mexico? (ustedes)", "E", "phrases"],
+  // Tienen is "you (all) have" or "they have", and the Spanish side doesn't
+  // say which, so "they" is right too (owner, 2026-11-29: "there is no way i
+  // could know it was ustedes"). The sixth element is the old English,
+  // rewritten on the students' copies (lessonSync.js).
+  ["¿Tienen libros sobre la historia de México?", "Do you have books about the history of Mexico? / Do you have any books about the history of Mexico? / Do you guys have books about the history of Mexico? / Do they have books about the history of Mexico? / Do they have any books about the history of Mexico? (ustedes)", "E", "phrases", null,
+    "Do you have books about the history of Mexico? / Do you have any books about the history of Mexico? (ustedes)"],
   // The shown English (the first answer) says who "you" is and gives a setting,
   // so the card reads as a question (owner, 2026-11-29, "what do you mean what
   // do you have"); before, only a "(ustedes)" at the end of the last answer
