@@ -16,6 +16,7 @@ import { lessonOfExercises } from "./lib/lessonMastery";
 import { lazyPage } from "./lib/lazyPage";
 import MasteredBadge from "./MasteredBadge";
 import LessonPanel, { LESSON_PANEL_WIDTH } from "./LessonPanel";
+import { hasLessonNotes } from "./lib/lessonPdfs";
 import Tour from "./Tour";
 import { tourSteps, TOUR_LESSON } from "./lib/tourSteps";
 import { useProgress } from "./useProgress";
@@ -4441,7 +4442,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
           onTutorContext={onTutorExercise}
           openChat={openChat}
           mastered={mastered}
-          notes={exNotesLesson?.notes?.length
+          notes={hasLessonNotes(exNotesLesson)
             ? { open: showLessonPanel, onToggle: toggleLessonPanel, toggleRef: lessonToggleRef }
             : null}
         />
@@ -4462,7 +4463,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
           onTutorContext={onTutorExercise}
           openChat={openChat}
           mastered={mastered}
-          notes={dgNotesLesson?.notes?.length
+          notes={hasLessonNotes(dgNotesLesson)
             ? { open: showLessonPanel, onToggle: toggleLessonPanel, toggleRef: lessonToggleRef }
             : null}
         />

@@ -258,23 +258,8 @@ console.log("\n  and the student can study it and read the notes");
   await settled(page);
   ck("the notes panel opens", (await page.$("[data-lesson-panel]")) !== null);
 
-  const tabCount = await page.locator("[data-lesson-panel] [role=tab]").count();
-  ck("every section of the notes has a tab",
-     tabCount === LESSON.notes.length, `${tabCount} tabs for ${LESSON.notes.length} sections`);
-
-  let emptyTabs = [];
-  for (let i = 0; i < tabCount; i++) {
-    await page.evaluate((n) => document.querySelectorAll("[data-lesson-panel] [role=tab]")[n].click(), i);
-    await page.waitForTimeout(120);
-    const chars = await page.evaluate(() => {
-      const p = document.querySelector("[data-lesson-panel] [role=tabpanel]")
-        || document.querySelector("[data-lesson-panel]");
-      return (p?.innerText || "").trim().length;
-    });
-    if (chars < 120) emptyTabs.push(`${i}:${chars}`);
-  }
-  ck("and each section actually renders its content", emptyTabs.length === 0,
-     emptyTabs.length ? `thin sections ${emptyTabs.join(", ")}` : `${tabCount} sections all populated`);
+  // Laura's PDF in place of the rewritten notes (owner, 2026-11-29).
+  ck("the panel holds the lesson's PDF", (await page.$("[data-lesson-panel] [data-lesson-pdf]")) !== null);
 
   await browser.close();
 }
