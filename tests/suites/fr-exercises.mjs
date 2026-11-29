@@ -40,7 +40,7 @@ import { stageIds } from "../../src/data/lessons/es/stages.js";
 import { handleExerciseRequest, supabaseExerciseStore, FR_MARK_SYSTEM, FR_REVIEW_SYSTEM, courseOf } from "../../api/_lib/exercises.js";
 
 const ck = checker();
-const { markByKey, typedText, isAnswered, keyAnswer } = FRENCH_MARKING;
+const { markByKey, typedText, isAnswered, keyAnswer, keyReason } = FRENCH_MARKING;
 const nonEmpty = (v) => typeof v === "string" && v.trim().length > 0;
 
 console.log("\nThe sheets");
@@ -122,7 +122,12 @@ console.log("\nThe key's marking, in French");
   ck("an accent that makes another form of the verb is Wrong", markByKey(accentItem, [accented.replace(/é$/, "e")])?.verdict === "wrong", `${accented}`);
   const typo = { prompt: "x", answer: "La maison est grande" };
   ck("a typo in a word that isn't a verb is Almost", markByKey(typo, "la maisn est grande")?.verdict === "almost");
-  ck("the wrong gender on an article is Almost", markByKey(typo, "le maison est grande")?.verdict === "almost");
+  ck("the wrong gender on an article is Wrong, and Why? says so (owner, 2026-11-28)",
+     markByKey(typo, "le maison est grande")?.verdict === "wrong" && keyReason(typo, "le maison est grande") === '"le" is masculine, but "maison" is feminine, so it\'s "La".');
+  ck("ce for cet and ma for mon before a vowel are Wrong, and Why? says why",
+     markByKey({ prompt: "x", answer: "Cet ami est gentil." }, "ce ami est gentil")?.verdict === "wrong" &&
+     /before a word that starts with a vowel or a silent h, like "ami", so it's "cet"/.test(keyReason({ prompt: "x", answer: "Cet ami est gentil." }, "ce ami est gentil")) &&
+     /"ma" becomes "Mon" before a word that starts with a vowel/.test(keyReason({ prompt: "x", answer: "Mon amie arrive." }, "ma amie arrive")));
   ck("a different word is for Claude", markByKey(typo, "la voiture est grande") === null);
   const tf = { prompt: "Élise habite à Paris.", truth: true, answer: "Vrai. Élise habite à Paris.", also: ["Vrai. Elle habite à Paris."] };
   ck("a true-or-false pressed the wrong way is Wrong", markByKey(tf, { truth: false, text: "Élise habite à Paris." })?.verdict === "wrong");
