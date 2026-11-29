@@ -103,8 +103,11 @@ export function statsOverTime({ cards, rows, now = Date.now() }) {
 
   // ~N remembered at time t, for the whole deck and each area (keyed as
   // areaOf() names them, by where the card belongs today).
+  // And each card's chance, by row id (a Spanish lesson's Vocab row counts
+  // its word cards only: lib/spanishMastery.js).
   function rememberedAt(t) {
     const byArea = {};
+    const byCard = new Map();
     let all = 0;
     for (const life of counting) {
       const at = (list) => {
@@ -116,8 +119,9 @@ export function statsOverTime({ cards, rows, now = Date.now() }) {
       const chance = life.twoWay ? fr * at(life.en) : fr;
       all += chance;
       byArea[life.area] = (byArea[life.area] || 0) + chance;
+      if (life.card.row_id != null) byCard.set(life.card.row_id, chance);
     }
-    return { all, byArea };
+    return { all, byArea, byCard };
   }
 
   // Cards met for the first time after `from` and up to `to`.

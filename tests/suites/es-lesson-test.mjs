@@ -10,7 +10,8 @@
 //   - a card's first test answer counts, a correction replaces it;
 //   - a passed lesson's cards got right are scheduled about 3.5 times later,
 //     one got wrong exactly as before;
-//   - the test's flashcards are dealt as practice and change no schedule;
+//   - the test's flashcards are dealt as a test's (until 2026-11-29 as
+//     practice), and their answers can count (FlashcardApp testCards.record);
 //   - no question repeats another in the same test, and Grammar takes only
 //     the phrases of a word list, never its single words (2026-11-28).
 //
@@ -211,7 +212,8 @@ console.log("\nThe test's cards are practice");
   const cards = [card(1), card(2)];
   const s = testSession(cards, ["1:fr", "2:fr", "9:fr"]);
   ck("the cards asked are the ones named", s.queue.length === 2);
-  ck("they are dealt as practice", s.queue.every((c) => c._bucket === "practice"));
+  // As a test's, not practice, since 2026-11-29: their answers can count.
+  ck("they are dealt as a test's", s.queue.every((c) => c._bucket === "test"));
 }
 
 console.log("\nRight first time today counts a test's answers");
@@ -230,6 +232,49 @@ console.log("\nRight first time today counts a test's answers");
   ck("an item's first answer of the day counts, Almost as right, a hinted one not", d.itemsFirst === 3 && d.itemsRight === 2, JSON.stringify(d));
   ck("a sentence's second try doesn't", d.sentencesFirst === 1 && d.sentencesRight === 0);
   ck("every answer still counts in Today's totals", d.items === 4 && d.sentences === 2);
+}
+
+// Owner, 2026-11-29: a failed later test puts the lesson back into the daily
+// cards, as a pass took it out.
+console.log("\nA failed retest puts the lesson back into the daily cards");
+{
+  const { withFinish, dailySwitches } = await import("../../src/lib/lessonTest.js");
+  const passScore = { complete: true, passed: true, parts: { words: { total: 20, right: 20 } } };
+  const failScore = { complete: true, passed: false, parts: { words: { total: 20, right: 10 } } };
+  const started = { test: { started: "2026-11-28T16:57:50Z" }, att: [[Date.parse("2026-11-28T16:57:50Z"), 0]] };
+  const passed = withFinish(started, passScore, "kind", Date.parse("2026-11-28T17:02:14Z"));
+  ck("a pass is kept, the test cleared, the attempt ended", passed.result.passed && passed.test === null && passed.att[0][1] === Date.parse("2026-11-28T17:02:14Z"));
+  ck("a pass not yet acted on takes the lesson out", dailySwitches({ leccion1: passed }).off[0] === "leccion1");
+  const off = { ...passed, result: { ...passed.result, dailyOff: true } };
+  ck("and only once", dailySwitches({ leccion1: off }).off.length === 0);
+  const failed = withFinish({ ...off, test: { started: "2026-12-01T10:00:00Z" } }, failScore, "kind", Date.parse("2026-12-01T10:10:00Z"));
+  ck("a failed retest after that pass asks for the daily cards back", failed.result.dailyBack === false && dailySwitches({ leccion1: failed }).on[0] === "leccion1");
+  ck("and only once", dailySwitches({ leccion1: { ...failed, result: { ...failed.result, dailyBack: true } } }).on.length === 0);
+  const failedAgain = withFinish({ ...failed, result: { ...failed.result, dailyBack: true }, test: { started: "2026-12-02T10:00:00Z" } }, failScore, "kind");
+  ck("a failed test after a failed test switches nothing", !("dailyBack" in failedAgain.result) && dailySwitches({ leccion1: failedAgain }).on.length === 0);
+}
+
+// Owner, 2026-11-29: test card answers count as normal reviews, scored from
+// the card's last answer of any kind, practice included, so practising just
+// before a test earns no extra credit. The replay of a card's answers (the
+// morning check, a refit) must come to the same.
+console.log("\nA test card's answer is scored from its last answer of any kind");
+{
+  const { buildHistories, replayHistory } = await import("../../src/lib/fsrsHistory.js");
+  const t0 = Date.parse("2026-11-08T15:00:00Z"), practice = Date.parse("2026-11-28T15:00:00Z"), test = Date.parse("2026-11-28T15:05:00Z");
+  const first = scheduleAnswer({ fsrs_state: 0 }, true, t0);
+  const fromPractice = scheduleAnswer({ ...first, last_review: new Date(practice).toISOString() }, true, test);
+  const fromCounted = scheduleAnswer(first, true, test);
+  ck("a right answer 5 minutes after practice gains less than one 20 days after the last counted answer",
+    fromPractice.stability < fromCounted.stability, `${fromPractice.stability.toFixed(1)} vs ${fromCounted.stability.toFixed(1)} days`);
+  const rows = [
+    { id: 1, card_id: 7, direction: "fr", answered_at: new Date(t0).toISOString(), correct: true, counted: true, state_before: 0, last_review_before: null },
+    { id: 2, card_id: 7, direction: "fr", answered_at: new Date(test).toISOString(), correct: true, counted: true, state_before: first.fsrs_state, last_review_before: new Date(practice).toISOString() },
+  ];
+  const replayed = replayHistory(buildHistories(rows)[0]);
+  ck("the replay of its answers gives the same estimate", Math.abs(replayed.stability - fromPractice.stability) < 1e-6, `${replayed.stability} vs ${fromPractice.stability}`);
+  const plain = replayHistory(buildHistories([rows[0], { ...rows[1], last_review_before: new Date(t0).toISOString() }])[0]);
+  ck("and an ordinary answer replays as before", Math.abs(plain.stability - fromCounted.stability) < 1e-6);
 }
 
 const n = ck.fails();

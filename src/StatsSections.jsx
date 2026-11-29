@@ -245,6 +245,20 @@ function partText(s, one, many) {
 
 const asBands = (s) => ({ total: s.total, seen: s.tried, remembered: s.right });
 
+// A Spanish lesson's Sentences row (lib/spanishMastery.js lessonRows): its
+// written sentences right, with its sentence cards' chances added, so the
+// figure is about N when there are cards in it.
+function sentencesText(s) {
+  if (!s.tried) return `${plural(s.total, "sentence", "sentences")} · not started`;
+  const right = s.cards ? `~${Math.round(s.right).toLocaleString()}` : s.right.toLocaleString();
+  return [
+    `${right} of ${plural(s.total, "sentence", "sentences")} right${s.almost ? ` (${s.almost} almost)` : ""}`,
+    `${s.tried.toLocaleString()} tried`,
+    ...(s.hinted ? [`${s.hinted} with a hint`] : []),
+    spanText(s),
+  ].filter(Boolean).join(" · ");
+}
+
 function Part({ label, summary, text, part, children }) {
   return (
     <div style={S.part} data-stats-part={part}>
@@ -279,7 +293,18 @@ function AreaRow({ row, name, onClick, open }) {
           : rating && <span style={{ ...S.rating, ...rating.style }} data-stats-rating={row.rating}>{rating.label}</span>}
         {row.sub && <span style={S.areaSub}>{row.sub}</span>}
       </div>
-      {row.parts ? (
+      {/* The lesson's last test, which the badge comes from (owner, 2026-11-29). */}
+      {row.test && <div style={S.testLine} data-stats-test={row.key}>{row.test}</div>}
+      {row.parts?.sentences ? (
+        // A Spanish lesson's rows are its test's sections, over the same
+        // questions (lib/spanishMastery.js lessonRows).
+        <div style={S.parts}>
+          {/* The 7-day change is the word cards' ~N remembered, so it goes on Vocab. */}
+          <Part part="words" label="Vocab" summary={s} text={wordsText}>{delta && <span style={{ marginLeft: "auto" }}>{delta}</span>}</Part>
+          {row.parts.grammar && <Part part="grammar" label="Grammar" summary={asBands(row.parts.grammar)} text={partText(row.parts.grammar, "item", "items")} />}
+          <Part part="text" label="Sentences" summary={asBands(row.parts.sentences)} text={sentencesText(row.parts.sentences)} />
+        </div>
+      ) : row.parts ? (
         <div style={S.parts}>
           {/* The 7-day change is the cards' ~N remembered, so it goes on Words. */}
           <Part part="words" label="Words" summary={s} text={wordsText}>{delta && <span style={{ marginLeft: "auto" }}>{delta}</span>}</Part>
@@ -383,6 +408,7 @@ const S = {
   areaHead: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, marginBottom: 10, flexWrap: "wrap" },
   areaName: { fontSize: 15, fontFamily: T.font.serif, fontWeight: 600, color: NAVY },
   areaSub: { fontSize: 12, fontFamily: T.font.sans, color: T.color.onSurfaceVariant },
+  testLine: { fontSize: 12.5, fontFamily: T.font.sans, color: T.color.onSurfaceVariant, margin: "-2px 0 8px", fontVariantNumeric: "tabular-nums" },
   areaFoot: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, marginTop: -2 },
   areaFig: { fontSize: 12.5, fontFamily: T.font.sans, color: T.color.onSurfaceVariant, fontVariantNumeric: "tabular-nums" },
   deltaUp: { fontSize: 12, fontFamily: T.font.sans, fontWeight: 700, color: NAVY, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" },

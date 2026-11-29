@@ -17,7 +17,7 @@ import { T } from "./theme";
 import { EXERCISES_BY_ID } from "./data/exercises/es/index.js";
 import { DIALOGUE_OF } from "./data/exercises/es/dialogues.js";
 import { DIALOGUE_PREFIX } from "./lib/dialogueRounds.js";
-import { PER_PART, newTest, scoreTest, resultOf, toAsk, needed, withoutTextItems, allAsked, partsOf, inSection, BY_KIND } from "./lib/lessonTest.js";
+import { PER_PART, newTest, scoreTest, toAsk, needed, withoutTextItems, allAsked, partsOf, inSection, BY_KIND, attemptsOf, withAttemptStarted, withFinish } from "./lib/lessonTest.js";
 import { useExerciseAnswers, testAnswer, TestExerciseItems, setExercisesPack } from "./ExercisesPage";
 import { useDialogueRows, testSentenceAnswer, latestSentenceAnswer, TestSentences, setDialoguesPack } from "./DialoguesPage";
 import { SPANISH_EXERCISES_PACK, SPANISH_DIALOGUES_PACK } from "./data/exercises/es/packs.js";
@@ -61,7 +61,9 @@ export default function LessonTestPage({ user, lesson, tests, saveTests, cards, 
     saveTests((all) => {
       const cur = all[lesson.id] || {};
       if (cur.test?.started !== test.started) return all;
-      return { ...all, [lesson.id]: { test: null, result: resultOf(score, Date.now(), test.design) } };
+      // The result kept, the attempt ended, and a failed retest after a pass
+      // asking for the daily cards back (lib/lessonTest.js withFinish).
+      return { ...all, [lesson.id]: withFinish(cur, score, test.design, Date.now()) };
     });
   });
 
@@ -75,7 +77,12 @@ export default function LessonTestPage({ user, lesson, tests, saveTests, cards, 
       latest: (k) => (String(k).startsWith(DIALOGUE_PREFIX) ? latestSentenceAnswer(dgStore, k) : exStore.latest[k] || null),
       direction,
     });
-    saveTests((all) => ({ ...all, [lesson.id]: { ...(all[lesson.id] || {}), test: t } }));
+    // Each attempt is kept, so Stats can count its answers (lib/lessonTest.js,
+    // Attempts); a restart ends the attempt under way.
+    saveTests((all) => {
+      const cur = all[lesson.id] || {};
+      return { ...all, [lesson.id]: { ...cur, test: t, att: withAttemptStarted(attemptsOf(cur), t.started) } };
+    });
   };
   // Restart: a new test at once, picked afresh (the answers given in this one
   // are kept, but make no result).

@@ -490,7 +490,9 @@ export function applyAnswer(card, got, nowMs = Date.now(), dir = card?.shownDir 
 }
 
 // A lesson test's cards (lib/lessonTest.js): the ones still to ask, each the
-// way round the test chose, dealt as practice, so their answers are kept and
+// way round the test chose. Until 2026-11-29 they were dealt as practice; now
+// as "test", whose answers can count (FlashcardApp testCards.record). Before,
+// as practice, so their answers are kept and
 // change no schedule (practiceSession). `keys` are "<row id>:<way>".
 export function testSession(cards, keys) {
   const byRow = new Map((cards || []).map((c) => [String(c.row_id ?? c.id), c]));
@@ -499,7 +501,10 @@ export function testSession(cards, keys) {
     const [row, dir] = String(k).split(":");
     const card = byRow.get(row);
     if (!card || !directionsOf(card).includes(dir)) continue;
-    queue.push({ ...card, shownDir: dir, flippable: isTwoWay(card), _bucket: "practice" });
+    // "test", not "practice", since 2026-11-29: a test's answers can count
+    // (FlashcardApp testCards.record), and the status check needs to know a
+    // set was a test's to allow a card asked before it was due.
+    queue.push({ ...card, shownDir: dir, flippable: isTwoWay(card), _bucket: "test" });
   }
   return { queue, counts: countBuckets(queue), dueRemaining: 0, newAvailable: 0 };
 }

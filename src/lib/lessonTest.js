@@ -45,9 +45,12 @@
 //     part hasn't enough questions left does a repeat make up its number.
 //
 // Two things follow from the app's own rules rather than the owner's choice:
-//   - A card is asked as practice (practiceSession in lib/sessionQueue.js): the
-//     answer is kept and changes no schedule, as for every card answered
-//     before it is due ("Nothing was asked before it was due").
+//   - Until 2026-11-29 a card was asked as practice: the answer was kept and
+//     changed no schedule. Now it counts as a review (owner: "Test card
+//     answers count as normal reviews"), scored from the card's last answer
+//     of any kind, and stays practice if the card was answered that day
+//     (FlashcardApp testCards.record); the status check allows a test's
+//     cards to come before they are due.
 //   - The cards are asked a mix of both ways round (owner, 2026-11-26:
 //     "should be a mix"): of the picked cards that go both ways, half show
 //     the English to type the Spanish and half the Spanish to type the
@@ -381,27 +384,28 @@ const isRuleExercise = (ex) => /^(conjugaci|gram)/i.test(String(ex?.title ?? "")
 const isSentenceExercise = (ex) => /^(traducci|lectura|comprensi)/i.test(String(ex?.title ?? "")) && !isWordList(ex);
 // A sentence card: a section of sentences ("phrases", "estarphrases",
 // "cortesiafrases"…), or a card whose Spanish is 5 words or more.
-const isSentenceCard = (c, sectionOf) => /phrases|frases/i.test(sectionOf(c) || "") || wordCount(c?.f ?? c?.front) >= 5;
+export const isSentenceCard = (c, sectionOf) => /phrases|frases/i.test(sectionOf(c) || "") || wordCount(c?.f ?? c?.front) >= 5;
 
-function newTestByKind({ lessonId, cards, sectionOf, sheets, dialogue, direction, now, rng }) {
+// The questions each section of a by-kind test is drawn from, worked out in
+// one place for the test, which picks its questions from them, and for Stats,
+// whose rows count every one of them (owner, 2026-11-29: Stats rows "become
+// the test's three sections, covering the same questions"), so the two can't
+// drift apart.
+//   vocab          the lesson's word cards: every card that isn't a sentence card
+//   rules          Grammar's items, one list per conjugation or grammar
+//                  exercise, each { k, item }; an exercise that needs the text
+//                  is left out
+//   lines          the dialogue's lines        } Sentences, each { kind, k or c,
+//   sheetSentences the sentence sheets' items, } t }: every sentence once,
+//                  one list per exercise      } none that is itself a word
+//   sentenceCards  the sentence cards          } card
+export function sectionPools({ cards, sectionOf = () => "", sheets = [], dialogue = null }) {
   const all = cards || [];
   const vocab = all.filter((c) => !isSentenceCard(c, sectionOf));
-  const bySection = new Map();
-  for (const c of vocab) {
-    const s = sectionOf(c) || "";
-    if (!bySection.has(s)) bySection.set(s, []);
-    bySection.get(s).push(c);
-  }
-  const pickedCards = pickFresh([...bySection.values()], PER_PART, { textsOf: cardTexts, rng, amongThemselves: false });
-  const wayFor = mixedWays(pickedCards, rng);
-  const chosen = pickedCards.map(cardTexts);
-
-  const exercises = sheets.flatMap((sheet) => (sheet.exercises || [])
+  const exercises = (sheets || []).flatMap((sheet) => (sheet.exercises || [])
     .filter((ex) => !needsTheText(ex))
     .map((ex) => ({ ex, items: ex.items.map((item, i) => ({ k: `${sheet.id}/${ex.n}/${i + 1}`, item })) })));
-  const pickedRules = pickFresh(exercises.filter((e) => isRuleExercise(e.ex)).map((e) => e.items), PER_PART,
-    { textsOf: (e) => itemTexts(e.item), chosen, rng, even: true });
-  chosen.push(...pickedRules.map((e) => itemTexts(e.item)));
+  const rules = exercises.filter((e) => isRuleExercise(e.ex)).map((e) => e.items);
 
   // Every sentence once: a later copy of one already listed is dropped, and
   // so is a line that is itself a vocab card ("¿Y tú?", "Muy bien").
@@ -418,6 +422,35 @@ function newTestByKind({ lessonId, cards, sectionOf, sheets, dialogue, direction
   const sheetSentences = exercises.filter((e) => isSentenceExercise(e.ex))
     .map((e) => once(e.items.map((x) => ({ kind: "item", k: x.k, t: itemTexts(x.item) }))));
   const sentenceCards = once(all.filter((c) => isSentenceCard(c, sectionOf)).map((c) => ({ kind: "card", c, t: cardTexts(c) })));
+  return { vocab, rules, lines, sheetSentences, sentenceCards };
+}
+
+// What Stats counts for a lesson, from its pools: Grammar's item keys,
+// Sentences' written keys (dialogue lines and sheet sentences) and its cards.
+export function statsQuestions(pools) {
+  return {
+    vocab: pools.vocab,
+    grammar: pools.rules.flat().map((e) => e.k),
+    sentenceKeys: [...pools.lines, ...pools.sheetSentences.flat()].map((q) => q.k),
+    sentenceCards: pools.sentenceCards.map((q) => q.c),
+  };
+}
+
+function newTestByKind({ lessonId, cards, sectionOf, sheets, dialogue, direction, now, rng }) {
+  const { vocab, rules, lines, sheetSentences, sentenceCards } = sectionPools({ cards, sectionOf, sheets, dialogue });
+  const bySection = new Map();
+  for (const c of vocab) {
+    const s = sectionOf(c) || "";
+    if (!bySection.has(s)) bySection.set(s, []);
+    bySection.get(s).push(c);
+  }
+  const pickedCards = pickFresh([...bySection.values()], PER_PART, { textsOf: cardTexts, rng, amongThemselves: false });
+  const wayFor = mixedWays(pickedCards, rng);
+  const chosen = pickedCards.map(cardTexts);
+
+  const pickedRules = pickFresh(rules, PER_PART, { textsOf: (e) => itemTexts(e.item), chosen, rng, even: true });
+  chosen.push(...pickedRules.map((e) => itemTexts(e.item)));
+
   const pickedSentences = pickFresh([lines, ...sheetSentences, sentenceCards], PER_PART, { textsOf: (q) => q.t, chosen, rng });
   // A sentence card is asked into Spanish, as every sentence here is.
   const intoSpanish = (c) => (directionsOf(c).includes("en") ? "en" : directionsOf(c)[0]);
@@ -511,4 +544,105 @@ export function resultOf(score, at = Date.now(), design = "source") {
   const parts = {};
   for (const [id, p] of Object.entries(score.parts)) if (p.total > 0) parts[id] = { right: p.right, total: p.total };
   return { passed: !!score.passed, at: new Date(at).toISOString(), parts, ...(design === "kind" ? { design } : null) };
+}
+
+// ── Attempts (owner, 2026-11-29) ─────────────────────────────────────────
+// "Doing the tests should count towards the stats", and "i should always be
+// able to take the test". So an answer given in a test always becomes the
+// answer Stats counts for that question (lib/lessonMastery.js), however soon
+// after the last one, while an answer anywhere else still waits a week. To
+// tell them apart, each attempt at a lesson's test is kept on the student's
+// account as [start, end] in ms (`att`, beside `test` and `result`), end 0
+// while it is under way. A finished or restarted attempt's span takes every
+// answer given in it to the lesson's questions: on the test page, an attempt
+// ends when its last question is answered. The attempt under way, which may
+// be left open for days, takes only answers to its own questions. Spans that
+// touch (a restart ends one as the next begins) are kept as one. Answers'
+// times are the server's, the start and end the browser's, so a span reaches
+// a little either side (ATTEMPT_SLACK_MS).
+export const MAX_ATTEMPTS = 30;
+export const ATTEMPT_SLACK_MS = 2 * 60 * 1000;
+const msOf = (iso) => (typeof iso === "number" ? iso : Date.parse(iso));
+
+// The attempt under way ended at `at`, joined to the span before it if they
+// touch.
+export function withAttemptEnded(att, at = Date.now()) {
+  const list = (att || []).map((a) => [...a]);
+  const last = list[list.length - 1];
+  if (!last || last[1]) return list;
+  last[1] = Math.max(last[0], msOf(at));
+  const before = list[list.length - 2];
+  if (before && before[1] && last[0] - before[1] <= ATTEMPT_SLACK_MS) {
+    before[1] = Math.max(before[1], last[1]);
+    list.pop();
+  }
+  return list;
+}
+
+// A lesson's entry once its test is finished: the result kept, the test
+// cleared, the attempt ended. A pass takes the lesson's cards out of the
+// daily cards (FlashcardApp, dailyOff); a later test failed puts them back
+// (owner, 2026-11-29), which the result asks for with dailyBack false until
+// it's done.
+export function withFinish(cur, score, design, now = Date.now()) {
+  const result = resultOf(score, now, design);
+  const back = !result.passed && cur?.result?.passed === true && cur?.result?.dailyOff === true;
+  return { ...(cur || {}), test: null, result: back ? { ...result, dailyBack: false } : result, att: withAttemptEnded(attemptsOf(cur), now) };
+}
+
+// The lessons whose daily cards their last result switches, once: a pass
+// not yet acted on goes off, a failed retest after a pass comes back on.
+export function dailySwitches(tests) {
+  const off = [], on = [];
+  for (const [id, t] of Object.entries(tests || {})) {
+    const r = t?.result;
+    if (r?.passed === true && !r.dailyOff) off.push(id);
+    if (r?.passed === false && r.dailyBack === false) on.push(id);
+  }
+  return { off, on };
+}
+
+// A lesson's attempts with the test under way among them: a test begun
+// before attempts were kept has none of its own until this.
+export function attemptsOf(entry) {
+  const att = entry?.att || [];
+  const last = att[att.length - 1];
+  const started = msOf(entry?.test?.started);
+  if (!Number.isFinite(started) || (last && !last[1])) return att;
+  return [...att.map((a) => [...a]), [started, 0]].slice(-MAX_ATTEMPTS);
+}
+
+// A new attempt begun at `startedIso`: one still under way ends as it begins.
+export function withAttemptStarted(att, startedIso) {
+  const s = msOf(startedIso);
+  if (!Number.isFinite(s)) return att || [];
+  const list = withAttemptEnded(att, s);
+  list.push([s, 0]);
+  return list.slice(-MAX_ATTEMPTS);
+}
+
+// Every lesson's test answers as Stats tells them apart: { [lessonId]:
+// { spans: [[start, end], …], open: { start, keys } | null } }, `spans` the
+// finished and restarted attempts, `open` the test under way with the keys of
+// its questions. A test begun before attempts were kept counts from its own
+// start, as the test under way.
+export function testSpans(tests) {
+  const out = {};
+  for (const [id, t] of Object.entries(tests || {})) {
+    const spans = (t?.att || []).filter(([, e]) => e).map(([s, e]) => [s, e]);
+    const started = t?.test?.started ? msOf(t.test.started) : NaN;
+    const open = Number.isFinite(started)
+      ? { start: started, keys: new Set([...(t.test.items || []), ...(t.test.sentences || [])].map((e) => e.k)) }
+      : null;
+    if (spans.length || open) out[id] = { spans, open };
+  }
+  return out;
+}
+
+// Whether an answer to `key` at `atMs` was given in a test of this lesson.
+export function inTest(lessonSpans, key, atMs) {
+  if (!lessonSpans || !Number.isFinite(atMs)) return false;
+  if (lessonSpans.spans.some(([s, e]) => atMs >= s - ATTEMPT_SLACK_MS && atMs <= e + ATTEMPT_SLACK_MS)) return true;
+  const o = lessonSpans.open;
+  return !!o && o.keys.has(key) && atMs >= o.start - ATTEMPT_SLACK_MS;
 }

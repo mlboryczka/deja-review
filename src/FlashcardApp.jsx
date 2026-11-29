@@ -11,7 +11,7 @@ import { reconcileLessons, ADOPTED_SOURCE } from "./lib/lessonSync";
 import { archivedSource, ARCHIVE_PREFIX } from "./lib/archive";
 import { readPlace, writePlace, dropSets, packSet, unpackEntries } from "./lib/studyPlace";
 import { CHOICE_KEY, choicesOf, startedLessons, lessonsInCards, onCards, setKeyOf, dealScopeOf } from "./lib/lessonChoice";
-import { TESTS_KEY, testsOf, masteredOf, withCardAnswer, PASSED_TARGET } from "./lib/lessonTest";
+import { TESTS_KEY, testsOf, masteredOf, withCardAnswer, PASSED_TARGET, partsOf, dailySwitches } from "./lib/lessonTest";
 import { lessonOfExercises } from "./lib/lessonMastery";
 import { lazyPage } from "./lib/lazyPage";
 import MasteredBadge from "./MasteredBadge";
@@ -1518,16 +1518,24 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // cards"): its Daily switch goes off once per pass, which the result
   // records (dailyOff), so a lesson switched back on afterwards stays on.
   // Lessons passed before this, such as the owner's Lesson 1, go off too.
+  // And a later test failed puts it back (owner, 2026-11-29): the result says
+  // so (dailyBack false, set by LessonTestPage) until it's done, once, so a
+  // lesson switched off again by hand afterwards stays off.
   useEffect(() => {
-    const due = Object.entries(lessonTests || {}).filter(([, t]) => t?.result?.passed === true && !t.result.dailyOff).map(([id]) => id);
-    if (!due.length) return;
+    const { off: due, on: back } = dailySwitches(lessonTests);
+    if (!due.length && !back.length) return;
     for (const id of due) if (lessonChoicesRef.current[id] !== false) setLessonChoice(id, false);
+    for (const id of back) if (lessonChoicesRef.current[id] !== true) setLessonChoice(id, true);
     saveLessonTests((all) => {
       let changed = false;
       const out = { ...all };
       for (const id of due) {
         const r = all[id]?.result;
         if (r?.passed === true && !r.dailyOff) { out[id] = { ...all[id], result: { ...r, dailyOff: true } }; changed = true; }
+      }
+      for (const id of back) {
+        const r = all[id]?.result;
+        if (r?.passed === false && r.dailyBack === false) { out[id] = { ...all[id], result: { ...r, dailyBack: true } }; changed = true; }
       }
       return changed ? out : all;
     });
@@ -1862,6 +1870,9 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // record is still being saved counts too: today's count once said 6 where
   // the end-of-set screen said 8 (2026-09-27).
   const answersHereRef = useRef(new Map()); // review id -> its record
+  // A lesson test's cards' last answers of any kind (testCards.deal):
+  // { started, map: "row id:way" -> ms }, map null until read.
+  const testSeenRef = useRef({ started: null, map: null });
   const [historyRows, setHistoryRows] = useState(null); // null until read, or if it can't be
   useEffect(() => {
     if (mode !== "stats" || !user?.id) return;
@@ -2530,14 +2541,71 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
       const dealt = testSession(cards, keys);
       if (!dealt.queue.length) return;
       recordDeal({ kind: "new", scope: dealScopeOf(`${setKeyOf("all", lessonId, "all")}|test:${started}`, switchSig), direction: dirRef.current, slots: dealt.queue.length, dealt });
+      // When each card was last answered in any way, practice included, both
+      // ways round: a test answer is scored from then (record, below).
+      const ids = [...new Set(keys.map((k) => Number(String(k).split(":")[0])))].filter(Number.isFinite);
+      testSeenRef.current = { started, map: null };
+      if (!ids.length || !user?.id) return;
+      supabase.from(tbl("card_reviews")).select("card_id, direction, answered_at").eq("user_id", user.id).in("card_id", ids)
+        .order("answered_at", { ascending: false }).limit(5000)
+        .then(({ data, error }) => {
+          if (error || testSeenRef.current.started !== started) return;
+          const map = new Map();
+          for (const r of data || []) {
+            const k = `${r.card_id}:${r.direction === "en" ? "en" : "fr"}`;
+            if (!map.has(k)) map.set(k, Date.parse(r.answered_at));
+          }
+          testSeenRef.current = { started, map };
+        }, () => {});
     },
+    // A card answered in the test counts as a review, as on Cards (owner,
+    // 2026-11-29: "Test card answers count as normal reviews"), with two
+    // rules so that a test can't be crammed for:
+    //   - FSRS measures the gap from the card's last answer of any kind,
+    //     practice included (a lesson gone through again just before the
+    //     test is a practice the schedule never saw);
+    //   - a card already answered today, either way round, stays practice, as
+    //     the app counts one answer a card a day (and a word one way a day).
+    // Until those last answers are read, or if they can't be, the answer is
+    // practice, as every test answer was before.
     record: (lessonId, c, dir, got) => {
       const prev = progress[c.id] || { score:0, seen:0, got:0 };
       updateCard(c.id, { score: Math.max(0, Math.min(5, prev.score + (got?1:-1))), seen: prev.seen + 1, got: prev.got + (got?1:0) });
       if (c.row_id != null && user?.id) {
+        const at = Date.now();
+        const card = { ...c, shownDir: dir };
+        const seen = testSeenRef.current;
+        const lastOf = (d) => {
+          let t = seen.map?.get(`${c.row_id}:${d}`) ?? NaN;
+          for (const r of answersHereRef.current.values()) {
+            if (r.card_id !== c.row_id || (r.direction === "en" ? "en" : "fr") !== d) continue;
+            const x = Date.parse(r.answered_at);
+            if (!(x <= t)) t = x;
+          }
+          return t;
+        };
+        const today = (t) => Number.isFinite(t) && reviewedToday(new Date(t).toISOString(), new Date(at));
+        const counts = !!seen.map && countsAnswer(sideOf(card, dir), {}, at) && !directionsOf(card).some((d) => today(lastOf(d)));
+        let sr = null, before = null, sched;
         const reviewId = newReviewId();
         knownReviewIdsRef.current.add(reviewId);
-        const row = reviewRow({ id: reviewId, userId: user.id, cardId: c.row_id, dir, got, before: null, after: null, at: Date.now(), settings: null, timeZone: null });
+        if (counts) {
+          const side = sideOf(card, dir);
+          const seenAt = lastOf(dir);
+          const lastReview = Date.parse(side.last_review ?? "");
+          const fromSeen = (side.fsrs_state ?? 0) !== 0 && Number.isFinite(seenAt) && (!Number.isFinite(lastReview) || seenAt > lastReview + 1000);
+          const asSeen = fromSeen ? { ...card, ...sideColumns({ ...side, last_review: new Date(seenAt).toISOString() }, dir) } : card;
+          sched = spanish && got && masteredRef.current.has(lessonIdOf(card)) ? withTarget(PASSED_TARGET) : undefined;
+          sr = applyAnswer(asSeen, got, at, dir, sched);
+          before = sideColumns(sideOf(asSeen, dir), dir);
+          setDeck((prevDeck) => prevDeck.map((x) => (x.row_id === card.row_id ? { ...x, ...sr } : x)));
+          patchDeckCard(card.row_id, sr);
+          save(`card:${itemKey(card)}`, reviewId, () => supabase.from(tbl("user_cards")).update(sr).eq("id", card.row_id));
+        }
+        const row = reviewRow({
+          id: reviewId, userId: user.id, cardId: c.row_id, dir, got, before, after: before ? sr : null, at,
+          settings: before ? settingsInUse(sched) : null, timeZone: before ? browserTimeZone() : null,
+        });
         save(`review:${reviewId}`, reviewId, () => saveReviewRow(row));
         answersHereRef.current.set(reviewId, row);
       }
@@ -4715,27 +4783,43 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     // Progress by Lesson: a group that folds (Basic Lessons) as one row, its
     // lessons added together, then every other lesson, then the two class
     // groups. Each with its change over the last 7 days.
-    // In Spanish each lesson also has Grammar and Text, and a rating from
-    // its lowest part (lib/lessonMastery.js).
+    // In Spanish each lesson's rows are its test's sections, Vocab, Grammar
+    // and Sentences, over the same questions, with every test answer counting
+    // (owner, 2026-11-29; lib/spanishMastery.js lessonRows), a rating from its
+    // lowest part (lib/lessonMastery.js), and a line with its last test.
+    const esRows = spanish && esMastery ? esMastery.rowsFor({ tests: lessonTests, lessons: LESSONS, cards: userCards, now }) : null;
+    const testLine = (r) => {
+      if (!r?.parts) return null;
+      const day = new Date(r.at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      const figures = partsOf(r.design).filter((p) => r.parts[p.id]).map((p) => `${p.label} ${r.parts[p.id].right}/${r.parts[p.id].total}`);
+      return `${r.passed ? "Test passed" : "Test not passed"} ${day}: ${figures.join(", ")}`;
+    };
     const lessonRow = (l) => {
-      const m = spanish && esMastery ? esMastery.byLesson[l.id] || {} : null;
+      const m = esRows?.[l.id];
+      if (!m) {
+        return {
+          key: `lesson:${l.id}`, label: l.title, summary: areas.lessons[l.id],
+          delta: weekAgo ? gain(areas.lessons[l.id].remembered, weekAgo.byArea[`lesson:${l.id}`]) : null,
+        };
+      }
+      // The Vocab row's week: its word cards' ~N remembered then and now.
+      const then = weekAgo ? m.vocabIds.reduce((n, id) => n + (weekAgo.byCard.get(id) || 0), 0) : null;
       return {
-        key: `lesson:${l.id}`, label: l.title, summary: areas.lessons[l.id],
-        delta: weekAgo ? gain(areas.lessons[l.id].remembered, weekAgo.byArea[`lesson:${l.id}`]) : null,
-        ...(m ? {
-          parts: { grammar: m.grammar || null, text: m.text || null },
-          rating: esMastery.rate({ words: areas.lessons[l.id], grammar: m.grammar, text: m.text }),
-          mastered: mastered.has(l.id),
-        } : null),
+        key: `lesson:${l.id}`, label: l.title, summary: m.vocab,
+        delta: weekAgo ? gain(m.vocab.remembered, then) : null,
+        parts: { grammar: m.grammar, sentences: m.sentences },
+        rating: esMastery.rate({ words: m.vocab, grammar: m.grammar, sentences: m.sentences }),
+        mastered: mastered.has(l.id),
+        test: testLine(lessonTests?.[l.id]?.result),
       };
     };
-    // A group's Grammar or Text: its lessons' added together.
+    // A group's Grammar or Sentences: its lessons' added together.
     const sumParts = (rows, k) => {
       const list = rows.map((r) => r.parts?.[k]).filter(Boolean);
       if (!list.length) return null;
       const firsts = list.map((x) => x.first).filter((x) => x != null), lasts = list.map((x) => x.last).filter((x) => x != null);
-      const add = (f) => list.reduce((n, x) => n + x[f], 0);
-      return { total: add("total"), right: add("right"), almost: add("almost"), tried: add("tried"), hinted: add("hinted"),
+      const add = (f) => list.reduce((n, x) => n + (x[f] || 0), 0);
+      return { total: add("total"), right: add("right"), almost: add("almost"), tried: add("tried"), hinted: add("hinted"), cards: add("cards"),
         first: firsts.length ? Math.min(...firsts) : null, last: lasts.length ? Math.max(...lasts) : null };
     };
     const lessonGroups = [];
@@ -4751,7 +4835,8 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
         key: `group:${g.title}`, label: g.title, sub: `${lessonCount} ${lessonCount === 1 ? "lesson" : "lessons"}`, lessons: rows,
         summary: { total: sum("total"), seen: sum("seen"), remembered: sum("remembered"), notSeen: sum("notSeen") },
         delta: weekAgo ? rows.reduce((n, r) => n + r.delta, 0) : null,
-        ...(rows.some((r) => r.parts) ? { parts: { grammar: sumParts(rows, "grammar"), text: sumParts(rows, "text") } } : null),
+        ...(rows.some((r) => r.parts?.sentences) ? { parts: { grammar: sumParts(rows, "grammar"), sentences: sumParts(rows, "sentences") } }
+          : rows.some((r) => r.parts) ? { parts: { grammar: sumParts(rows, "grammar"), text: sumParts(rows, "text") } } : null),
       });
     }
     const classRows = ["recent", "earlier"].map((k) => ({
