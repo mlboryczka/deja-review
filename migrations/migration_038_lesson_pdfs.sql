@@ -18,9 +18,16 @@
 -- bucket itself is made here too, in case it isn't there yet. Nothing else
 -- changes, and nothing is deleted. Safe to run more than once.
 
-insert into storage.buckets (id, name, public, allowed_mime_types)
-values ('lesson-pdfs', 'lesson-pdfs', false, array['application/pdf'])
-on conflict (id) do nothing;
+-- The bucket only where storage keeps its buckets: the tests' stand-in
+-- Postgres has storage.objects but no storage.buckets.
+do $$
+begin
+  if to_regclass('storage.buckets') is not null then
+    insert into storage.buckets (id, name, public, allowed_mime_types)
+    values ('lesson-pdfs', 'lesson-pdfs', false, array['application/pdf'])
+    on conflict (id) do nothing;
+  end if;
+end $$;
 
 drop policy if exists "Signed-in users read lesson PDFs" on storage.objects;
 create policy "Signed-in users read lesson PDFs"
