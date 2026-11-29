@@ -24,6 +24,7 @@
 import { keyHeaders } from "./anthropicKey.js";
 import { DIALOGUE_PREFIX } from "./dialogueRounds.js";
 import { missingTable } from "./dealLog.js";
+import { loadDecisions, itemAccepted } from "./answerDecisions.js";
 
 export const EXERCISE_ENDPOINT = "/api/review-answer";
 
@@ -85,10 +86,21 @@ export const disputeAnswer = ({ key, typed, verdict, force = false, course }, op
 
 // The answers the student has had accepted, as { [item key]: Set of lines as
 // kept } (es_exercise_disputes, migration_027). Before that is run, none.
+// The owner's decisions count for every student (migration_039,
+// src/lib/answerDecisions.js): a line the owner accepted is in, and one the
+// owner marked wrong is out, even if this student had it accepted.
 export async function loadAccepted({ supabase, userId, course = "es" }) {
+  const own = {};
+  const [{ data, error }, { items }] = await Promise.all([
+    supabase.from(disputesTable(course)).select("item_key, typed").eq("user_id", userId).eq("accepted", true),
+    loadDecisions({ supabase, course }).catch(() => ({ items: {} })),
+  ]);
+  for (const r of error ? [] : data || []) (own[r.item_key] ||= new Set()).add(r.typed);
   const accepted = {};
-  const { data, error } = await supabase.from(disputesTable(course)).select("item_key, typed").eq("user_id", userId).eq("accepted", true);
-  for (const r of error ? [] : data || []) (accepted[r.item_key] ||= new Set()).add(r.typed);
+  for (const key of new Set([...Object.keys(own), ...Object.keys(items)])) {
+    const lines = itemAccepted(own[key], items, key);
+    if (lines.size) accepted[key] = lines;
+  }
   return accepted;
 }
 

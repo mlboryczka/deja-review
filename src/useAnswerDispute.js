@@ -25,7 +25,9 @@ export function useAnswerDispute({ user, answer, onAccepted, course = "es" }) {
         onAccepted?.(answer.typed, missing ? "missing" : kept ? "kept" : "unkept");
         setState({ step: "accepted", kept, missing });
       } else {
-        setState({ step: "declined", reasoning: r.reasoning || "" });
+        // `decided`: the owner has marked this answer wrong for every student,
+        // so the page offers no Accept anyway.
+        setState({ step: "declined", reasoning: r.reasoning || "", decided: !!r.decided });
       }
     } catch (e) {
       setState({ step: "error", message: e?.message || "Couldn’t send that. Try again." });

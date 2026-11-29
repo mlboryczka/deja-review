@@ -735,7 +735,7 @@ function Marked({ item, answer, user, store }) {
       {dispute.state?.step === "declined" && (
         <div style={M.says} data-dialogue-dispute-reason>
           {dispute.state.reasoning}{" "}
-          <button type="button" style={S.link} onClick={() => dispute.send(true)} data-dialogue-accept-anyway>Accept anyway</button>
+          {!dispute.state.decided && <button type="button" style={S.link} onClick={() => dispute.send(true)} data-dialogue-accept-anyway>Accept anyway</button>}
         </div>
       )}
       {(dispute.state?.step === "accepted" || answer.accepted) && (

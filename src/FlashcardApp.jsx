@@ -131,6 +131,7 @@ const EXERCISE_SIDES = {
 // when one is opened: it brings Exercises' and Dialogues' pages with it.
 const LessonTestPage = lazyPage(() => import("./LessonTestPage"));
 import { stageOf } from "./data/lessons/es/stages.js";
+import { loadDecisions, cardAlternates } from "./lib/answerDecisions.js";
 
 const ADMIN_EMAIL = (import.meta.env.VITE_ADMIN_EMAIL || "").toLowerCase();
 // The owner's account. Client-side only, so it only ever HIDES things: every
@@ -1145,6 +1146,9 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
 
   // Feedback & alternates state
   const [alternates, setAlternates] = useState({}); // { "cardId:direction": ["alt1", "alt2"] }
+  // The owner's decided answers, which count for every student
+  // (src/lib/answerDecisions.js, migration_039): { cards, items }.
+  const [decided, setDecided] = useState({ cards: {}, items: {} });
   const [feedbackState, setFeedbackState] = useState(null); // null | 'submitting' | 'submitted' | 'error'
   const [feedbackErrMsg, setFeedbackErrMsg] = useState("");
   const [feedbackVerdict, setFeedbackVerdict] = useState(null); // {verdict, reasoning}
@@ -1353,6 +1357,15 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
       setAlternates(map);
     })();
   }, [user?.id]);
+
+  // The owner's decided answers for this course. Before migration_039 there
+  // are none, and cards are marked as before.
+  useEffect(() => {
+    if (!user) return;
+    let live = true;
+    loadDecisions({ supabase, course: course.id }).then((d) => { if (live) setDecided(d); }).catch(() => {});
+    return () => { live = false; };
+  }, [user?.id, course.id]);
 
   // ── AUDIO STATE ─────────────────────────────────────────────────────
   // Pronunciation states: 'idle' | 'recording' | 'processing' | 'result' | 'error'
@@ -2749,7 +2762,9 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     const drill = card.shownDir === "fr" && String(card.f || "").includes("→") &&
       (isConjugationDrill(card.f) || !!lessonIdOf(card) || card.source === "tutor-chat");
     const extraAlts = [
-      ...(alternates[altKey] || []),
+      // The student's own accepted answers, less any the owner marked wrong,
+      // plus every answer the owner accepted for this card.
+      ...cardAlternates(alternates[altKey], decided.cards, card),
       ...(drill ? drillAlternates(card.f, card.b) : []),
       // The lesson's current answer, which a deck synced before a lesson
       // widened it doesn't have on its row.
@@ -5347,9 +5362,12 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                               {feedbackState === "submitted" && (feedbackVerdict?.verdict === "reject" || feedbackVerdict?.verdict === "uncertain") && (
                                 <div style={S.feedbackMsg}>
                                   <div style={S.feedbackReasoning}>{feedbackVerdict.reasoning}</div>
-                                  <button style={S.feedbackOverrideBtn} onClick={forceAcceptAnswer}>
-                                    Accept anyway
-                                  </button>
+                                  {/* An answer already decided wrong for every student can't be accepted anyway. */}
+                                  {!feedbackVerdict.decided && (
+                                    <button style={S.feedbackOverrideBtn} onClick={forceAcceptAnswer}>
+                                      Accept anyway
+                                    </button>
+                                  )}
                                 </div>
                               )}
                               {feedbackState === "accepted" && (

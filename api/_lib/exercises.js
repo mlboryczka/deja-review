@@ -55,6 +55,7 @@ import { FRENCH_MARKING } from "../../src/lib/frenchMarking.js";
 import { UnreadableReply } from "./podcastQuestions.js";
 import { claudeError } from "./podcasts.js";
 import { missingTable } from "../../src/lib/dealLog.js"; // migration_022 missing
+import { DECISIONS_TABLE, answerKey, decisionRow, saveDecision, itemAccepted, itemRejected, DECIDED_WRONG, DECIDED_RIGHT_EXERCISE } from "../../src/lib/answerDecisions.js";
 
 export const MARK_MODEL = "claude-opus-5-5";
 // The student is waiting on the page for this one sentence.
@@ -250,11 +251,11 @@ export function hintsShown(item, n) {
 // { status, json }. `apiKey` is a function returning resolveAnthropicKey's
 // { key } or { error, code, status }, called only when Claude is needed.
 // `ask` stands in for askMark in the tests.
-export async function handleExerciseRequest({ body, user, store, apiKey, ask = askMark, review = askReview }) {
-  if (body?.action === "dispute") return handleDispute({ body, user, store, apiKey, review });
+export async function handleExerciseRequest({ body, user, store, apiKey, ask = askMark, review = askReview, isOwner = false }) {
+  if (body?.action === "dispute") return handleDispute({ body, user, store, apiKey, review, isOwner });
   if (body?.action !== "answer") return reply(400, { error: "Unknown request.", code: "bad_request" });
   const C = courseOf(body.course);
-  const { isAnswered, markByKey, typedText, matchesAccepted } = C.marking;
+  const { isAnswered, markByKey, typedText, matchesAccepted, keyAnswer } = C.marking;
   const found = findItem(C.exercises, body.key) || findItem(C.dialogues, body.key);
   if (!found) return reply(400, { error: "That exercise isn’t in the app any more. Reload the page.", code: "no_item" });
   const { lesson, exercise, item } = found;
@@ -264,8 +265,17 @@ export async function handleExerciseRequest({ body, user, store, apiKey, ask = a
   if (line.length > MAX_TYPED) return reply(400, { error: "That answer is too long to mark.", code: "too_long" });
 
   let answer;
-  // An answer the student had accepted before is right, as the key's own are.
-  const byKey = matchesAccepted(await acceptedLines(store, user, body.key), line) ? { verdict: "right" } : markByKey(item, typed);
+  // An answer the student had accepted before is right, as the key's own are,
+  // and so is one the owner accepted for every student. One the owner marked
+  // wrong for every student is wrong unless the key itself takes it
+  // (src/lib/answerDecisions.js).
+  const decided = await decidedLines(store, body.key);
+  const keyed = markByKey(item, typed);
+  const byKey = matchesAccepted([...itemAccepted(await acceptedLines(store, user, body.key), decided, body.key)], line)
+    ? { verdict: "right" }
+    : itemRejected(decided, body.key, line) && keyed?.verdict !== "right"
+      ? { verdict: "wrong", correct: keyed?.correct || keyAnswer(item) }
+      : keyed;
   if (byKey) {
     answer = { verdict: byKey.verdict, note: "", correct: byKey.correct || "", markedBy: "key" };
   } else {
@@ -411,7 +421,18 @@ async function acceptedLines(store, user, key) {
   }
 }
 
-async function handleDispute({ body, user, store, apiKey, review }) {
+// The owner's decisions on one item, as answerDecisions' `items` has them:
+// { [key]: [{ key, answer, says }] }. None before migration_039.
+async function decidedLines(store, key) {
+  try {
+    const got = await store?.decisions?.(key);
+    return got?.error ? {} : { [key]: got?.list || [] };
+  } catch {
+    return {};
+  }
+}
+
+async function handleDispute({ body, user, store, apiKey, review, isOwner = false }) {
   const C = courseOf(body.course);
   const found = findItem(C.exercises, body.key) || findItem(C.dialogues, body.key);
   if (!found) return reply(400, { error: "That exercise isn’t in the app any more. Reload the page.", code: "no_item" });
@@ -420,6 +441,18 @@ async function handleDispute({ body, user, store, apiKey, review }) {
   if (!plain(line)) return reply(400, { error: "There’s no answer to look at.", code: "empty" });
   if (line.length > MAX_TYPED) return reply(400, { error: "That answer is too long to look at.", code: "too_long" });
   const marked = VERDICTS.includes(body.verdict) ? body.verdict : null;
+
+  // An answer the owner has already decided for every student gets that
+  // decision, with nobody asked and nothing kept; one decided wrong can't be
+  // accepted anyway. The owner's own presses are their decisions.
+  if (!isOwner) {
+    const says = (await decidedLines(store, body.key))[body.key]?.find((d) => d.key === answerKey(line))?.says;
+    if (says === "reject") {
+      if (body.force === true) return reply(409, { error: DECIDED_WRONG, code: "decided" });
+      return reply(200, { verdict: "reject", reasoning: DECIDED_WRONG, decided: true, saved: false });
+    }
+    if (says === "accept") return reply(200, { verdict: "accept", reasoning: DECIDED_RIGHT_EXERCISE, decided: true, saved: true });
+  }
 
   let result;
   if (body.force === true) {
@@ -465,6 +498,15 @@ async function handleDispute({ body, user, store, apiKey, review }) {
     saved = { error: e };
   }
   if (saved?.error) console.error(`[exercises] ${C.disputes} write failed:`, saved.error?.message || saved.error);
+  // The owner's own press is their decision for every student: accepted means
+  // right, a refusal wrong until they press Accept anyway.
+  if (isOwner && store?.decide) {
+    const kept = await store.decide(decisionRow({
+      course: C.id, kind: "exercise", item: body.key, answer: line,
+      says: result.accepted ? "accept" : "reject", from_table: C.disputes,
+    })).catch((e) => ({ error: e?.message || String(e) }));
+    if (kept?.error) console.error("[exercises] answer_decisions write failed:", kept.error);
+  }
   return reply(200, {
     verdict: result.forced ? "accept" : result.review,
     reasoning: result.reasoning,
@@ -502,6 +544,13 @@ export function supabaseExerciseStore(db, course = "es") {
       const { error } = await db.from(disputesTable).insert(row);
       return { error };
     },
+    // The owner's decisions on one item (migration_039).
+    async decisions(key) {
+      const { data, error } = await db.from(DECISIONS_TABLE).select("answer, answer_key, says")
+        .eq("course", course === "fr" ? "fr" : "es").eq("kind", "exercise").eq("item", key);
+      return { list: (data || []).map((r) => ({ key: r.answer_key, answer: r.answer, says: r.says })), error };
+    },
+    decide: (row) => saveDecision(db, row),
   };
 }
 
