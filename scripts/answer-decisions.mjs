@@ -138,10 +138,11 @@ function database() {
     }
   };
   // Every row of a table, or null when the table isn't there.
-  const all = async (table) => {
+  // `order`: the table's date column (answer_decisions has decided_at).
+  const all = async (table, order = "created_at") => {
     const rows = [];
     for (let offset = 0; ; offset += 1000) {
-      const r = await call(`/rest/v1/${table}?select=*&order=created_at.desc&limit=1000&offset=${offset}`);
+      const r = await call(`/rest/v1/${table}?select=*&order=${order}.desc&limit=1000&offset=${offset}`);
       if (!r.ok) {
         if (r.status === 404 || /PGRST205|42P01/.test(JSON.stringify(r.body))) return null;
         throw new Error(`${table}: ${JSON.stringify(r.body)}`);
@@ -162,7 +163,7 @@ async function readAll(db) {
   const cards = {}, exercises = {};
   for (const t of Object.keys(CARD_TABLES)) cards[t] = (await db.all(t)) || [];
   for (const t of Object.keys(EXERCISE_TABLES)) exercises[t] = (await db.all(t)) || [];
-  const decisions = await db.all("answer_decisions");
+  const decisions = await db.all("answer_decisions", "decided_at");
   return { cards, exercises, decisions };
 }
 
