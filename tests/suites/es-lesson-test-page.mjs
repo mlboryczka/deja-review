@@ -28,13 +28,26 @@ const deck = leccion1.cards.slice(0, 25).map(([front, back, category], i) => ({
   en_stability: null, en_difficulty: null, en_fsrs_state: 0, en_reps: 0, en_lapses: 0, en_next_due_at: null, en_last_review: null, en_last_answer_correct: null,
 }));
 const byId = new Map(deck.map((c) => [c.id, c]));
+// What the app saves for a test's cards (2026-11-29: "Test card answers count
+// as normal reviews"): the record of each answer, and each card's schedule.
+const saved = [], patched = [];
+const bodyOf = (r) => { try { return JSON.parse(r.request().postData() || "null"); } catch { return null; } };
 
 const { browser, page } = await openApp({
   ready: "[data-module]",
   route: async (p) => {
     await p.evaluate((u) => localStorage.setItem(`course:${u}`, "es"), USER);
-    await p.route("**/rest/v1/es_user_cards*", (r) =>
-      r.request().method() === "GET" ? r.fulfill({ json: pageOf(r.request().url(), deck) }) : r.fulfill({ json: [] }));
+    await p.route("**/rest/v1/es_user_cards*", (r) => {
+      if (r.request().method() === "GET") return r.fulfill({ json: pageOf(r.request().url(), deck) });
+      patched.push(bodyOf(r));
+      return r.fulfill({ json: [] });
+    });
+    await p.route("**/rest/v1/es_card_reviews*", (r) => {
+      if (r.request().method() === "GET") return r.fulfill({ json: [] });
+      const b = bodyOf(r);
+      saved.push(...(Array.isArray(b) ? b : [b]));
+      return r.fulfill({ status: 201, json: [] });
+    });
   },
 });
 try {
@@ -127,6 +140,13 @@ try {
   await page.waitForSelector("[data-test-card-input]", { timeout: 5000 });
   const fig = await page.textContent("[data-lesson-test-figure='words']");
   ck("Vocab counts both answers, one right", /^2 of 20 cards answered · 1 right/.test(fig), fig);
+  // Neither card answered today, nor since its last counted answer 30 days
+  // ago: both answers count as reviews, and each card's schedule is saved.
+  await page.waitForTimeout(800);
+  const rows = saved.filter((r) => r && r.card_id != null);
+  ck("each test card's answer is saved as a counted review", rows.length === 2 && rows.every((r) => r.counted === true), JSON.stringify(rows.map((r) => [r.card_id, r.counted, r.correct])));
+  ck("the right answer right and the wrong one wrong", rows.some((r) => r.correct === true) && rows.some((r) => r.correct === false));
+  ck("and each card's new schedule is saved", patched.filter((b) => b && ("stability" in b || "en_stability" in b)).length === 2, String(patched.length));
 } finally {
   await browser.close();
 }
