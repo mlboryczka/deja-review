@@ -2,7 +2,7 @@
 // the cases that motivated them.
 import { classifyCard } from "../../src/lib/cardTypes.js";
 import { looksMultiSense } from "../../src/lib/multiSense.js";
-import { cleanFrenchPrompt, cleanEnglishPrompt, dropFinalPeriod, firstAnswer } from "../../src/lib/cardText.js";
+import { cleanFrenchPrompt, cleanEnglishPrompt, dropFinalPeriod, firstAnswer, spokenAnswer, withMeaning } from "../../src/lib/cardText.js";
 import { drillAlternates } from "../../src/lib/cardInstruction.js";
 import { findRelatedCards, relevantMisses, buildTutorContext, cardPrompt, exerciseAbout, exerciseLabel } from "../../src/lib/deckContext.js";
 import { buildRequestMessages, normalizeCards, normalizeEdits, tutorFor } from "../../api/chat.js";
@@ -635,6 +635,10 @@ console.log("\n  marking — Spanish articles and ¿ ¡, French unchanged");
   ck("a Spanish question typed without ¿ is right", ok("Como estas?", "¿Cómo estás?", { articles: "none" }));
   ck("a Spanish word card's article may be left off", ok("mano", "la mano", { articles: "es" }));
   ck("but not given the wrong gender", matchAnswer("el mano", "la mano", [], { articles: "es" }).wrongArticle === true);
+  ck("each meaning after // is right alone", ok("a quarter", "a room // a quarter", { articles: "en" }) && ok("a room", "a room // a quarter", { articles: "en" }));
+  ck("so is a sentence's second meaning",
+     ok("Do they have books about the history of Mexico?", "Do you have books about the history of Mexico? (ustedes) // Do they have books about the history of Mexico?", { articles: "en" }));
+  ck("and a wrong one is still wrong", !ok("a quilt", "a room // a quarter", { articles: "en" }));
   // A leading le or les in a Spanish phrase is a pronoun: a wrong one is a
   // wrong answer to mark as such, not "Wrong article" (French rules said that).
   ck("a Spanish pronoun is never called a wrong article",
@@ -978,10 +982,13 @@ console.log("\n  reconcileLessons — a corrected English side reaches existing 
   const key = lessonCardKey(card[0]);
   const row = (b, extra = {}) => ({ f: card[0], b, row_id: 9, source: lessonSource("leccion3", key), fsrs_state: 2, en_fsrs_state: 2, ...extra });
   const LESSON = { id: "leccion3", cards: [card] };
-  const r = reconcileLessons([LESSON], [row(card[5])]);
-  ck("a copy with the old English is rewritten on its own row",
-     r.retext.length === 1 && r.retext[0].row_id === 9 && r.retext[0].back === card[1] && r.retext[0].front === card[0] &&
-     !r.missing.length && !r.stale.length && !r.archive.length, JSON.stringify(r));
+  // The sixth element may list every English the card has had.
+  for (const old of [].concat(card[5])) {
+    const r = reconcileLessons([LESSON], [row(old)]);
+    ck(`a copy with the old English is rewritten on its own row (${old.slice(0, 30)}…)`,
+       r.retext.length === 1 && r.retext[0].row_id === 9 && r.retext[0].back === card[1] && r.retext[0].front === card[0] &&
+       !r.missing.length && !r.stale.length && !r.archive.length, JSON.stringify(r));
+  }
   ck("a copy the student edited is left alone", reconcileLessons([LESSON], [row("What have you got on Mexico?")]).retext.length === 0);
   ck("once rewritten, nothing more is written", reconcileLessons([LESSON], [row(card[1])]).retext.length === 0);
 }
@@ -1021,6 +1028,23 @@ console.log("\n  firstAnswer — a Spanish card shows one answer of its list");
   ck("a note the first answer already says goes",
      firstAnswer("It went well for me / I did well / It went well (for me)") === "It went well for me");
   ck("a slash with no spaces is not a list", firstAnswer("ser (presente) → él/ella") === "ser (presente) → él/ella");
+}
+
+// Owner, 2026-11-30: every meaning a card accepts is shown, each on its own
+// numbered line; wordings of one meaning stay one line.
+console.log("\n  meanings — a card shows every meaning, one per numbered line");
+{
+  ck("two meanings, two numbered lines", firstAnswer("a room // a quarter") === "(1) a room\n(2) a quarter", firstAnswer("a room // a quarter"));
+  ck("each meaning shows its first wording, and its own note",
+     firstAnswer("They are teachers / They're teachers // You are teachers (ustedes)") === "(1) They are teachers\n(2) You are teachers (ustedes)");
+  ck("a whole-meaning note stays on its line",
+     firstAnswer("Do you have books? / Do you guys have books? (ustedes) // Do they have books?") === "(1) Do you have books? (ustedes)\n(2) Do they have books?");
+  ck("read aloud without numbers", spokenAnswer("un cuarto // una habitación") === "un cuarto, una habitación");
+  ck("a meaning is added once", withMeaning("a room", "a quarter") === "a room // a quarter");
+  ck("one the card has is not added again", withMeaning("a room // a quarter", "a quarter") === "a room // a quarter");
+  ck("nor one it has as a wording", withMeaning("a room / a bedroom", "a bedroom") === "a room / a bedroom");
+  const they = SPANISH.LESSONS.flatMap((l) => l.cards).find((c) => c[0] === "Son profesores");
+  ck("Son profesores shows they and you all", firstAnswer(they[1]) === "(1) They are teachers\n(2) You are teachers (ustedes)", firstAnswer(they[1]));
 }
 
 console.log("\n  archive — out of circulation, recoverable");
@@ -1172,6 +1196,16 @@ console.log("\n  archive — out of circulation, recoverable");
   const apart = plannedWrites((await matchNewCards({ incoming: senses, deck: [], ask: async (pairs) => pairs.map(() => "different") })).decisions);
   ck("\"different\" makes two cards, and never two with one front", apart.inserts.map((c) => c.front).join(" | ") === "voler | voler (to fly)",
      apart.inserts.map((c) => c.front).join(" | "));
+
+  // Spanish, owner 2026-11-30: a class's other meaning joins the card.
+  const cuarto = { id: 7, front: "un cuarto", back: "a room", category: "V", dates: ["2026-11-01"], source: "cahier-upload" };
+  const esMatch = await matchNewCards({ incoming: [V("un cuarto", "a quarter", "2026-11-20")], deck: [cuarto], ask: async (pairs) => pairs.map(() => "different"), language: "es" });
+  const esWrites = plannedWrites(esMatch.decisions);
+  ck("Spanish: a different meaning joins the card, no labelled card",
+     esWrites.inserts.length === 0 && esWrites.meanings.length === 1 && esWrites.meanings[0].back === "a room // a quarter" && esWrites.updates[0]?.dates.includes("2026-11-20"),
+     JSON.stringify(esWrites));
+  const esNew = plannedWrites((await matchNewCards({ incoming: [V("un cuarto", "a room", "2026-01-05"), V("un cuarto", "a quarter", "2026-02-05")], deck: [], ask: async (pairs) => pairs.map(() => "different"), language: "es" })).decisions);
+  ck("Spanish: two meanings in one reading make one card", esNew.inserts.length === 1 && esNew.inserts[0].back === "a room // a quarter", JSON.stringify(esNew.inserts));
 
   const failed = await matchNewCards({ incoming: senses, deck: [], ask: async () => { throw new Error("down"); } });
   ck("no answer: the card waits rather than being added on a guess", failed.decisions.filter((d) => d.action === "wait").length === 1,

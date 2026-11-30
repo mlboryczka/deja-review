@@ -118,7 +118,7 @@ export const CARDS = [
   // ── Questions with a question word, both ways
   ["¿Cómo te gusta el café?", "How do you like your coffee? (tú)", "E", "preguntas"],
   ["¿Cuál prefieres?", "Which one do you prefer? (tú)", "E", "preguntas"],
-  ["¿Adónde fueron de vacaciones este año?", "Where did you guys go on vacation this year? / Where did they go on vacation this year?", "E", "preguntas"],
+  ["¿Adónde fueron de vacaciones este año?", "Where did you guys go on vacation this year? (ustedes) // Where did they go on vacation this year?", "E", "preguntas", null, "Where did you guys go on vacation this year? / Where did they go on vacation this year?"],
   ["¿Qué tiene en la mano, señor?", "What do you have in your hand, sir? / What have you got in your hand, sir?", "E", "preguntas"],
   ["¿Y eso?", "How come? / Why's that? / Why is that?", "E", "preguntas"],
   // How long: the present for what is still going on, the preterite for what is over

@@ -161,7 +161,7 @@ export const CARDS = [
 
   // ── Irregular verb forms, each in a short phrase with this lesson's words
   //    (2026-10-25). The verb must be typed exactly: irregularForms.js.
-  ["Afortunadamente me creyeron y abordé el vuelo", "Luckily they believed me and I boarded the flight / Fortunately they believed me and I boarded the flight / Luckily they believed me and I got on the flight / Luckily you believed me and I boarded the flight (ustedes) / Fortunately you believed me and I boarded the flight (ustedes)", "E", "verbforms"],
+  ["Afortunadamente me creyeron y abordé el vuelo", "Luckily they believed me and I boarded the flight / Fortunately they believed me and I boarded the flight / Luckily they believed me and I got on the flight // Luckily you believed me and I boarded the flight / Fortunately you believed me and I boarded the flight (ustedes)", "E", "verbforms", null, "Luckily they believed me and I boarded the flight / Fortunately they believed me and I boarded the flight / Luckily they believed me and I got on the flight / Luckily you believed me and I boarded the flight (ustedes) / Fortunately you believed me and I boarded the flight (ustedes)"],
 ];
 
 // The notes: the lesson's seven sections, in English, rebuilt to the notes

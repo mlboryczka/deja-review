@@ -163,7 +163,7 @@ export const CARDS = [
   ["Estoy muy bien", "I'm very good / I'm very well / I'm doing very well / I am very well", "E", "estarphrases"],
   ["¿Cómo está tu esposa?", "How's your wife? / How is your wife? / How is your wife doing?", "E", "estarphrases"],
   ["¿Cómo está usted?", "How are you? (saying usted)", "E", "estarphrases"],
-  ["Creo que están muy cansados", "I think that they are very tired / I think they are very tired / I think they're very tired / I think you are very tired (ustedes)", "E", "estarphrases"],
+  ["Creo que están muy cansados", "I think that they are very tired / I think they are very tired / I think they're very tired // I think you are very tired (ustedes)", "E", "estarphrases", null, "I think that they are very tired / I think they are very tired / I think they're very tired / I think you are very tired (ustedes)"],
 
   // ── 4. To go
   ["Voy a la playa", "I'm going to the beach / I am going to the beach / I go to the beach", "E", "irphrases"],
@@ -182,7 +182,7 @@ export const CARDS = [
 
   // ── Irregular verb forms, each in a short phrase with this lesson's words
   //    (2026-10-25). The verb must be typed exactly: irregularForms.js.
-  ["¿Van al restaurante después de la playa?", "Are you going to the restaurant after the beach? / Are you guys going to the restaurant after the beach? / Are you all going to the restaurant after the beach? / Are they going to the restaurant after the beach? (ustedes)", "E", "verbforms"],
+  ["¿Van al restaurante después de la playa?", "Are you going to the restaurant after the beach? / Are you guys going to the restaurant after the beach? / Are you all going to the restaurant after the beach? (ustedes) // Are they going to the restaurant after the beach?", "E", "verbforms", null, "Are you going to the restaurant after the beach? / Are you guys going to the restaurant after the beach? / Are you all going to the restaurant after the beach? / Are they going to the restaurant after the beach? (ustedes)"],
 ];
 
 // The notes: the sheet's grammar sections, in English, restructured to the

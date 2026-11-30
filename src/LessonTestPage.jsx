@@ -425,10 +425,10 @@ const S = {
   cardNum: { width: 22, flexShrink: 0, fontSize: 12, fontWeight: 700, color: "rgba(3,22,50,0.4)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" },
   cardBody: { flex: 1, minWidth: 0 },
   cardInstr: { fontFamily: T.font.serif, fontSize: 14.5, fontStyle: "italic", color: T.color.primary, lineHeight: 1.5, marginBottom: 2 },
-  cardFront: { fontFamily: T.font.serif, fontSize: 15.5, lineHeight: 1.6, color: T.color.primary },
+  cardFront: { fontFamily: T.font.serif, whiteSpace: "pre-line", fontSize: 15.5, lineHeight: 1.6, color: T.color.primary },
   cardRow: { display: "flex", gap: 10, marginTop: 8, alignItems: "stretch" },
   cardInput: { flex: 1, minWidth: 0, padding: "9px 12px", fontSize: 14, fontFamily: T.font.sans, borderWidth: 1, borderStyle: "solid", borderColor: "rgba(3,22,50,0.14)", borderRadius: T.radius.lg, background: T.color.surfaceLowest, color: T.color.onSurface, outline: "none", boxSizing: "border-box" },
   verdict: { fontSize: 14, fontWeight: 600, margin: "8px 0 4px" },
-  cardBack: { fontFamily: T.font.serif, fontStyle: "italic", fontSize: 15, color: T.color.onSurface },
+  cardBack: { fontFamily: T.font.serif, whiteSpace: "pre-line", fontStyle: "italic", fontSize: 15, color: T.color.onSurface },
   link: { padding: 0, border: "none", background: "transparent", fontFamily: T.font.sans, fontSize: 12, fontWeight: 600, color: T.color.onSurfaceVariant, cursor: "pointer", textDecoration: "underline", textUnderlineOffset: 2 },
 };

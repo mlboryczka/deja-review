@@ -100,6 +100,15 @@ model for structure.
     List every answer a teacher would accept. An "answer yes" card lists the
     answer with and without "Oui", and both je and nous for a question with
     vous.
+    **Different meanings are separated by " // "** (owner, 2026-11-30), and
+    on a Spanish card each one is shown on its own numbered line: `"a room //
+    a quarter"` shows "(1) a room" and "(2) a quarter". " / " is only for
+    other wordings of one meaning, and only the first of those is shown. A
+    Spanish verb form that can mean "they" or "you all" has both meanings:
+    `"They are teachers / They're teachers // You are teachers (ustedes)"`.
+    A note in brackets goes after the last wording of the meaning it is
+    about. When a card's English changes, its sixth element keeps the old
+    English (a list if there is more than one), so students' copies change.
 12. **Pin down English that several French answers fit**, with a hint in
     brackets on the English side: `"How are you? (tu, with aller)"`. Brackets
     show on the prompt and are ignored by the marker.
