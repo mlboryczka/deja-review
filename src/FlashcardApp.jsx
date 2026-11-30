@@ -5,6 +5,7 @@ import { RAW } from "./data/cards"; // only used for the admin "seed demo deck" 
 import { lessonIdOf } from "./lib/lessonSource.js";
 import { catalogueFor } from "./data/lessons/byCourse";
 import { SPANISH_EXACT, ENGLISH_EXACT } from "./data/lessons/es/exactWords.js";
+import { withSameWords } from "./lib/spanishSameWords.js";
 import { accentCounts, OLD_ACCENTS } from "./lib/spanishAccents.js";
 import { courseOf } from "./lib/course";
 import { reconcileLessons, ADOPTED_SOURCE } from "./lib/lessonSync";
@@ -2881,6 +2882,9 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
       // widened it doesn't have on its row.
       ...(card.shownDir === "fr" ? [lessonBackFor(card)].filter(Boolean) : []),
     ];
+    // Spanish typed: estadounidense and americano answer for each other
+    // (owner, 2026-11-29; src/lib/spanishSameWords.js).
+    if (spanish && card.shownDir === "en") extraAlts.push(...withSameWords([correctText, ...extraAlts]));
     // English typed for a word or phrase whose French has no comma: the
     // answer's commas separate meanings (see matchAnswer). A grammar card
     // too, when its French is a few words and its answer a ";" list: "en même
