@@ -470,14 +470,57 @@ function exactWordsTyped(typed, answer, exactWords) {
   // (code check 2026-11-07, no. 14); "forty four" still isn't forty-five.
   const spaced = ` ${words.join(" ").replace(/-/g, " ")} `;
   const bare = new Set(words.map(withoutAccents));
-  let accent = false;
+  let accent = false, slip = false;
   for (const w of want) {
     const ways = exactWords.get(w) || [w];
     if (ways.some((x) => asTyped.has(x) || (x.includes("-") && spaced.includes(` ${x.replace(/-/g, " ")} `)))) continue;
-    if (!ways.some((x) => bare.has(withoutAccents(x)))) return "missing";
+    if (!ways.some((x) => bare.has(withoutAccents(x)))) {
+      if (words.some((t) => isSlipOf(t, w, exactWords))) { slip = true; continue; }
+      return "missing";
+    }
     if (accentCounts(w)) accent = true;
   }
-  return accent ? "accent" : "right";
+  return accent ? "accent" : slip ? "slip" : "right";
+}
+
+// A misspelling of an exact word, not another form of it (owner,
+// 2026-11-29: "ayer buqué" for "ayer busqué" is "literally a misspelling").
+// It is close enough, like a slip anywhere else in the sentence, when it is
+// one letter missing, extra, wrong or swapped with its neighbour, and:
+//  - it is not a word of its own on the list: "setenta" for sesenta, "julio"
+//    for junio, "pude" for puede stay wrong;
+//  - the last two letters, which carry the person and the tense, are the
+//    answer's: "pusa" for puse is not a slip;
+//  - it is not the irregular part undone, the mistake the card is there to
+//    catch: "quero" for quiero (ie), "pedió" for pidió and "dormió" for
+//    durmió (stem vowel), "llegé" for llegué (the u after g), "leió" for
+//    leyó, "empezé" for empecé, "conoco" for conozco, "salo" for salgo.
+// Words of three letters or fewer are always exact ("soy", "fui", "he").
+const UNDONE_SWAPS = new Set(["i>e", "e>i", "o>u", "u>o", "y>i", "i>y", "c>z", "z>c", "g>j", "j>g"]);
+function isSlipOf(t, w, exactWords) {
+  if (!t || w.length < 4 || exactWords.has(t)) return false;
+  if (editDistance(t, w) !== 1) return false;
+  if (t.slice(-2) !== w.slice(-2)) return false;
+  if (t.length === w.length - 1) {
+    // Every place a letter of w could have been dropped to give t.
+    for (let i = 0; i < w.length; i++) {
+      if (w.slice(0, i) + w.slice(i + 1) !== t) continue;
+      const c = w[i], next = w[i + 1] || "", prev = w[i - 1] || "";
+      if (c === "i" && /[eé]/.test(next)) return false;
+      if (c === "u" && prev === "g" && /[eéií]/.test(next)) return false;
+      if (c === "g" && /[oa]/.test(next)) return false;
+      if (c === "z" && next === "c") return false;
+      if (c === "y") return false;
+    }
+    return true;
+  }
+  if (t.length === w.length) {
+    const at = [...w].findIndex((c, i) => c !== t[i]);
+    const swapped = t[at] === w[at + 1] && t[at + 1] === w[at];
+    if (!swapped && UNDONE_SWAPS.has(`${withoutAccents(w[at])}>${withoutAccents(t[at])}`)) return false;
+    return true;
+  }
+  return true;
 }
 
 // Match typed answer against correct answer, handling alternatives and fuzz.

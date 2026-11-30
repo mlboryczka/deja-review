@@ -721,6 +721,22 @@ console.log("\n  marking — Spanish articles and ¿ ¡, French unchanged");
      !ok("Siempre nos han encantado viajar", "Siempre nos ha encantado viajar", verbs) &&
      !ok("Yo en tu lugar no le decía nada", "Yo en tu lugar no le diría nada", verbs));
   ck("and a slip elsewhere in them is still close enough", ok("Ella no pudo venir aller", "Ella no pudo venir ayer", verbs));
+  // The owner, 2026-11-29: "ayer buqué" for "ayer busqué" is "literally a
+  // misspelling", so close enough, while the forms the list is there to catch
+  // stay wrong.
+  const gym = "Ayer busqué un gimnasio cerca del trabajo";
+  ck("a misspelt exact word is close enough: buqué for busqué, pse for puse, sesneta for sesenta",
+     matchAnswer("ayer buqué un gimnasio cerca del trabajo", gym, [], verbs).close === true &&
+     matchAnswer("Ayer pse la computadora en la sala", put, [], verbs).close === true &&
+     matchAnswer("Ayer busuqé un gimnasio cerca del trabajo", gym, [], verbs).match === false &&
+     ok("sesneta", "sesenta", verbs));
+  ck("but the irregular part undone, another ending or another word on the list is still wrong",
+     !ok("Ayer buscé un gimnasio cerca del trabajo", gym, verbs) && !ok("Quero un café", "Quiero un café", verbs) &&
+     !ok("Ella pedió la cuenta", "Ella pidió la cuenta", verbs) && !ok("Ellos dormieron bien", "Ellos durmieron bien", verbs) &&
+     !ok("Ayer llegé tarde", "Ayer llegué tarde", verbs) && !ok("Él leió el libro", "Él leyó el libro", verbs) &&
+     !ok("Ayer empezé a trabajar", "Ayer empecé a trabajar", verbs) && !ok("No conoco el centro", "No conozco el centro", verbs) &&
+     !ok("Salo a las ocho", "Salgo a las ocho", verbs) && !ok("Ayer pusa la computadora en la sala", put, verbs) &&
+     !ok("setenta", "sesenta", verbs) && !ok("Ella no pude venir", "Ella no puede venir", verbs));
   ck("se, not on the list, is never asked for as sé", ok("Mi esposa se lama Linda", "Mi esposa se llama Linda", verbs));
   // Code check 2026-11-07, no. 12: the tutor's grammar cards are marked exactly.
   ck("a tutor grammar card is marked exactly: bien qu'il pleut is not bien qu'il pleuve",
