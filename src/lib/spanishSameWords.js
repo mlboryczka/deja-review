@@ -9,7 +9,7 @@
 // a list: estadounidense has one form for a man or a woman, so a card
 // answered "estadounidense" takes americano and americana alike.
 //
-// "Car": a card from Laura's notes answers "un auto", and the lessons use
+// "Car": the "un auto" card ("a car") answers auto, and the lessons use
 // carro ("en carro"); both are said across Latin America. The owner typed
 // "un carro" on the "un auto" card and had to accept it by hand (2026-11-30),
 // so either word now answers for the other.
