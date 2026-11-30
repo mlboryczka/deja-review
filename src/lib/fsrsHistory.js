@@ -58,7 +58,11 @@ export function buildHistories(rows) {
         difficulty: first.difficulty_before,
         last_review: first.last_review_before,
       },
-      answers: list.slice(start).map(({ r, at }) => ({ at, got: !!r.correct })),
+      // `seen`: when the card was last answered before this one, as recorded
+      // with it. A lesson test's answer (2026-11-29) is scored from the
+      // card's last answer of any kind, practice included, which can be later
+      // than its last counted one; for every other answer they are the same.
+      answers: list.slice(start).map(({ r, at }) => ({ at, got: !!r.correct, seen: Date.parse(r.last_review_before ?? "") })),
     });
   }
   return out;
@@ -106,6 +110,11 @@ export function replayHistory(h, { sched = current, timeZone } = {}) {
     };
   }
   for (const a of h.answers) {
+    // Scored from the card's last answer of any kind where that was later
+    // than its last counted one (a lesson test's answer: buildHistories).
+    if (Number.isFinite(a.seen) && card.state !== State.New && card.last_review && t(a.seen).getTime() > new Date(card.last_review).getTime() + 1000) {
+      card = { ...card, last_review: t(a.seen) };
+    }
     card = nextCard(card, t(a.at), a.got ? Rating.Good : Rating.Again, sched);
   }
   return { stability: card.stability, difficulty: card.difficulty, lastAnswerAt: h.answers[h.answers.length - 1].at };

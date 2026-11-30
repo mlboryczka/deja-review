@@ -43,15 +43,25 @@ const DAY_MS = 86400000;
 // Lesson 8's time-and-date sheet ("leccion8-anexo") is part of Lesson 8.
 export const lessonOfExercises = (id) => String(id).replace(/-anexo$/, "");
 
-// The answer that counts for each key: { [key]: answer }.
-export function countedAnswers(answers) {
+// The lesson an item or dialogue sentence belongs to, from its key.
+export const lessonOfKey = (key) => {
+  const head = String(key).split("/")[0];
+  return head.startsWith(DIALOGUE_PREFIX) ? head.slice(DIALOGUE_PREFIX.length) : lessonOfExercises(head);
+};
+
+// The answer that counts for each key: { [key]: answer }. An answer given in
+// a lesson test (owner, 2026-11-29: "doing the tests should count towards the
+// stats") always becomes the one that counts; `isTest(answer, atMs)` says
+// which those are (lib/lessonTest.js, inTest). Any other answer still waits
+// REDO_GAP_DAYS after the one that counts.
+export function countedAnswers(answers, { isTest = () => false } = {}) {
   const counted = new Map();
   for (const a of answers || []) {
     if (!a?.key || a.pending) continue;
     const at = Date.parse(a.answeredAt);
     if (!Number.isFinite(at)) continue;
     const prev = counted.get(a.key);
-    if (!prev || at - prev.at >= REDO_GAP_DAYS * DAY_MS) counted.set(a.key, { ...a, at });
+    if (!prev || isTest(a, at) || at - prev.at >= REDO_GAP_DAYS * DAY_MS) counted.set(a.key, { ...a, at });
   }
   return counted;
 }
@@ -82,10 +92,22 @@ const add = (a, b) => ({
 
 // Every lesson's Grammar and Text: { [lessonId]: { grammar?, text? } }.
 // exercisesById and dialoguesById are the data files' own maps.
-export function masteryByLesson({ exercisesById, dialoguesById, answers }) {
-  const counted = countedAnswers(answers);
+//
+// Since 2026-11-29 (owner: Stats rows "become the test's three sections,
+// covering the same questions"), a lesson with its test's questions in
+// `questions` ({ [lessonId]: { grammar: keys, sentenceKeys: keys } }, from
+// lib/lessonTest.js statsQuestions) counts exactly those instead: Grammar its
+// conjugation and grammar items, and the written part of Sentences (the
+// dialogue's lines and the sheets' sentences) as `sentences`. Stats adds the
+// sentence cards. A lesson without them is counted as before.
+export function masteryByLesson({ exercisesById, dialoguesById, answers, isTest, questions = {} }) {
+  const counted = countedAnswers(answers, { isTest });
   const out = {};
+  for (const [id, q] of Object.entries(questions || {})) {
+    out[id] = { grammar: score(q.grammar || [], counted), sentences: score(q.sentenceKeys || [], counted) };
+  }
   for (const [id, lesson] of Object.entries(exercisesById || {})) {
+    if (questions?.[lessonOfExercises(id)]) continue;
     const keys = [];
     for (const e of lesson.exercises || []) e.items.forEach((_, i) => keys.push(`${id}/${e.n}/${i + 1}`));
     if (!keys.length) continue;
@@ -96,7 +118,7 @@ export function masteryByLesson({ exercisesById, dialoguesById, answers }) {
   }
   for (const d of Object.values(dialoguesById || {})) {
     const ex = d.exercises?.[0];
-    if (!ex?.items?.length) continue;
+    if (!ex?.items?.length || questions?.[d.lesson]) continue;
     const keys = ex.items.map((_, i) => `${d.id}/${ex.n}/${i + 1}`);
     (out[d.lesson] ||= {}).text = score(keys, counted);
   }
@@ -107,12 +129,14 @@ const ratio = (s) => (s && s.total > 0 ? s.right / s.total : null);
 
 // "not-started" | "learning" | "learned". words is the cards' summary from
 // lib/progress.js ({ total, seen, remembered }), grammar and text as above;
-// any of them may be missing.
-export function lessonRating({ words, grammar, text }) {
+// any of them may be missing. `sentences` (the Sentences row: written answers
+// right and sentence cards' chances, out of all of them) stands in for text.
+export function lessonRating({ words, grammar, text, sentences }) {
+  const third = sentences || text;
   const parts = [
     words && words.total > 0 ? { started: words.seen > 0, share: words.remembered / words.total } : null,
     grammar && grammar.total > 0 ? { started: grammar.tried > 0, share: ratio(grammar) } : null,
-    text && text.total > 0 ? { started: text.tried > 0, share: ratio(text) } : null,
+    third && third.total > 0 ? { started: third.tried > 0, share: ratio(third) } : null,
   ].filter(Boolean);
   if (!parts.some((p) => p.started)) return "not-started";
   return parts.every((p) => p.share >= LEARNED_AT) ? "learned" : "learning";
@@ -121,17 +145,27 @@ export function lessonRating({ words, grammar, text }) {
 export const RATING_LABEL = { "not-started": "Not started", learning: "Learning", learned: "Learned" };
 
 // The study days of exercise and dialogue answers, with how many items and
-// sentences were answered on each: { [YYYY-MM-DD]: { items, sentences } }.
-// Days are the app's study days, from 4am.
+// sentences were answered on each, and of each one's first answer that day
+// how many there were and how many were right (Right first time on Stats,
+// owner 2026-11-26): { [YYYY-MM-DD]: { items, sentences, itemsFirst,
+// itemsRight, sentencesFirst, sentencesRight } }. Right as Stats counts it:
+// Right or Almost, with no hint. Days are the app's study days, from 4am.
 export function answerDays(answers) {
   const days = {};
+  const seen = new Set(); // "<day>|<key>"
   for (const a of answers || []) {
     if (!a?.key || a.pending) continue;
     const at = Date.parse(a.answeredAt);
     if (!Number.isFinite(at)) continue;
-    const d = (days[localISODate(new Date(at))] ||= { items: 0, sentences: 0 });
-    if (a.key.startsWith(DIALOGUE_PREFIX)) d.sentences++;
+    const iso = localISODate(new Date(at));
+    const d = (days[iso] ||= { items: 0, sentences: 0, itemsFirst: 0, itemsRight: 0, sentencesFirst: 0, sentencesRight: 0 });
+    const sentence = a.key.startsWith(DIALOGUE_PREFIX);
+    if (sentence) d.sentences++;
     else d.items++;
+    if (seen.has(`${iso}|${a.key}`)) continue;
+    seen.add(`${iso}|${a.key}`);
+    if (sentence) { d.sentencesFirst++; if (isRightNow(a)) d.sentencesRight++; }
+    else { d.itemsFirst++; if (isRightNow(a)) d.itemsRight++; }
   }
   return days;
 }

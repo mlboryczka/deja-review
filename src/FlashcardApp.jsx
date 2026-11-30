@@ -1,16 +1,21 @@
 import { feedbackRequest } from "./lib/feedbackApi";
-import { useState, useEffect, useCallback, useMemo, useRef, useId, Fragment, lazy, Suspense } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef, useId, Fragment, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { RAW } from "./data/cards"; // only used for the admin "seed demo deck" action
 import { lessonIdOf } from "./lib/lessonSource.js";
 import { catalogueFor } from "./data/lessons/byCourse";
 import { SPANISH_EXACT, ENGLISH_EXACT } from "./data/lessons/es/exactWords.js";
+import { withSameWords } from "./lib/spanishSameWords.js";
 import { accentCounts, OLD_ACCENTS } from "./lib/spanishAccents.js";
 import { courseOf } from "./lib/course";
 import { reconcileLessons, ADOPTED_SOURCE } from "./lib/lessonSync";
 import { archivedSource, ARCHIVE_PREFIX } from "./lib/archive";
 import { readPlace, writePlace, dropSets, packSet, unpackEntries } from "./lib/studyPlace";
 import { CHOICE_KEY, choicesOf, startedLessons, lessonsInCards, onCards, setKeyOf, dealScopeOf } from "./lib/lessonChoice";
+import { TESTS_KEY, testsOf, masteredOf, withCardAnswer, PASSED_TARGET, partsOf, dailySwitches } from "./lib/lessonTest";
+import { lessonOfExercises } from "./lib/lessonMastery";
+import { lazyPage } from "./lib/lazyPage";
+import MasteredBadge from "./MasteredBadge";
 import LessonPanel, { LESSON_PANEL_WIDTH } from "./LessonPanel";
 import { hasLessonNotes } from "./lib/lessonPdfs";
 import Tour from "./Tour";
@@ -86,8 +91,8 @@ import { localISODate, reviewedToday, endOfLocalDay, browserTimeZone } from "./l
 import { progressByArea, progressChanges, aboutRemembered, areaDates } from "./lib/progress";
 import { statsOverTime, HISTORY_COLUMNS, endOfDayAgo, allSeenBy } from "./lib/progressHistory";
 import { RememberedChart, StudyCalendar, ProgressByLesson, Bands, splitText } from "./StatsSections";
-import { buildSession, practiceSession, applyAnswer, placeRetry, withdrawRetry, countBuckets, countsAnswer, BLOCK_SIZE } from "./lib/sessionQueue";
-import { RE_QUEUE_OFFSET, State, settingsInUse } from "./lib/spacedRepetition";
+import { buildSession, practiceSession, testSession, applyAnswer, placeRetry, withdrawRetry, countBuckets, countsAnswer, BLOCK_SIZE } from "./lib/sessionQueue";
+import { RE_QUEUE_OFFSET, State, settingsInUse, withTarget } from "./lib/spacedRepetition";
 import { sideOf, sideColumns, directionsOf, isTwoWay, itemKey, resetColumns } from "./lib/directions";
 import { newReviewId, reviewRow, withoutExtras, missingColumn } from "./lib/reviewLog";
 import { dealRow, missingTable } from "./lib/dealLog";
@@ -98,7 +103,7 @@ import { uploadResultText, yourClasses } from "./lib/uploadText";
 import PodcastsPage from "./PodcastsPage";
 import { usePodcastFollows } from "./usePodcasts";
 import { podcastBySlug } from "./lib/podcastCatalogue";
-import { testAppModulesOpenTo, usesOwnersKeyOnTestApp } from "./lib/testApp";
+import { testAppModulesOpenTo, podcastsOpenTo, usesOwnersKeyOnTestApp } from "./lib/testApp";
 // The Spanish Exercises module (owner, 2026-10-24): the written exercises of
 // each Spanish lesson's sheet, answered and marked one item at a time. Its
 // pages are ExercisesPage's; the shell owns which one is showing.
@@ -107,15 +112,15 @@ import { testAppModulesOpenTo, usesOwnersKeyOnTestApp } from "./lib/testApp";
 // pages since 2026-11-25 (owner: "extend the spanish dialogue and exercises
 // modules to french"), with its own sheets, loaded the same way: each course
 // downloads only its own.
-const ExercisesPageEs = lazy(() => import("./ExercisesPageEs"));
-const ExercisesPageFr = lazy(() => import("./ExercisesPageFr"));
+const ExercisesPageEs = lazyPage(() => import("./ExercisesPageEs"));
+const ExercisesPageFr = lazyPage(() => import("./ExercisesPageFr"));
 import { TITLES as ES_EXERCISE_TITLE_OF, TEXT_OF as ES_EXERCISE_TEXT_OF, EXERCISE_GROUPS as ES_EXERCISE_GROUPS } from "./data/exercises/es/titles.js";
 import { TITLES as FR_EXERCISE_TITLE_OF, TEXT_OF as FR_EXERCISE_TEXT_OF, EXERCISE_GROUPS as FR_EXERCISE_GROUPS } from "./data/exercises/fr/titles.js";
 // The Spanish Dialogues module (owner, 2026-11-07): each lesson's text, typed
 // back into Spanish from the sheet's English. Its pages are DialoguesPage's,
 // loaded only when Dialogues is opened, as with Exercises.
-const DialoguesPageEs = lazy(() => import("./DialoguesPageEs"));
-const DialoguesPageFr = lazy(() => import("./DialoguesPageFr"));
+const DialoguesPageEs = lazyPage(() => import("./DialoguesPageEs"));
+const DialoguesPageFr = lazyPage(() => import("./DialoguesPageFr"));
 import { DIALOGUE_TITLE_OF as ES_DIALOGUE_TITLE_OF, DIALOGUE_GROUPS as ES_DIALOGUE_GROUPS } from "./data/exercises/es/dialogueTitles.js";
 import { DIALOGUE_TITLE_OF as FR_DIALOGUE_TITLE_OF, DIALOGUE_GROUPS as FR_DIALOGUE_GROUPS } from "./data/exercises/fr/dialogueTitles.js";
 // Each course's lessons for Exercises and Dialogues, by course.
@@ -123,22 +128,28 @@ const EXERCISE_SIDES = {
   es: { titleOf: ES_EXERCISE_TITLE_OF, textOf: ES_EXERCISE_TEXT_OF, groups: ES_EXERCISE_GROUPS, dTitleOf: ES_DIALOGUE_TITLE_OF, dGroups: ES_DIALOGUE_GROUPS, Exercises: ExercisesPageEs, Dialogues: DialoguesPageEs, placePrefix: "es" },
   fr: { titleOf: FR_EXERCISE_TITLE_OF, textOf: FR_EXERCISE_TEXT_OF, groups: FR_EXERCISE_GROUPS, dTitleOf: FR_DIALOGUE_TITLE_OF, dGroups: FR_DIALOGUE_GROUPS, Exercises: ExercisesPageFr, Dialogues: DialoguesPageFr, placePrefix: "fr" },
 };
+// A Spanish lesson's test (lib/lessonTest.js, owner 2026-11-25), loaded only
+// when one is opened: it brings Exercises' and Dialogues' pages with it.
+const LessonTestPage = lazyPage(() => import("./LessonTestPage"));
 import { stageOf } from "./data/lessons/es/stages.js";
+import { loadDecisions, cardAlternates } from "./lib/answerDecisions.js";
 
 const ADMIN_EMAIL = (import.meta.env.VITE_ADMIN_EMAIL || "").toLowerCase();
 // The owner's account. Client-side only, so it only ever HIDES things: every
 // podcasts action is refused on the server for anyone else (api/podcasts.js).
 const isAdminUser = (user) => !!(user?.email && user.email.toLowerCase() === ADMIN_EMAIL);
-// Podcasts: the owner, and anyone signed in on the owner's test app
-// (lib/testApp.js, owner 2026-10-19). The server checks the same rule.
-const podcastsUser = (user) => testAppModulesOpenTo({
+// Podcasts: the owner alone, on both apps (lib/testApp.js, owner
+// 2026-11-25: "Podcasts mine only"). The server checks the same rule.
+const podcastsUser = (user) => podcastsOpenTo({ isOwner: isAdminUser(user) });
+// The Spanish module (2026-10-22), with Exercises and Dialogues: everyone
+// signed in since 2026-11-25 (lib/testApp.js), who switch between French and
+// Spanish with the flag in the top-right corner (LanguageFlag, below).
+const modulesUser = (user) => testAppModulesOpenTo({
   isOwner: isAdminUser(user),
   signedIn: !!user?.id,
   host: appHost(),
 });
-// The Spanish module (2026-10-22): the same people, who switch between French
-// and Spanish with the flag in the top-right corner (LanguageFlag, below).
-export const hasLanguageChoice = (user) => podcastsUser(user);
+export const hasLanguageChoice = (user) => modulesUser(user);
 
 // ─── PODCASTS: WHERE THE OWNER WAS ───────────────────────────────────────
 // The sidebar's switch has two buttons, Flashcards and Podcasts (owner,
@@ -460,14 +471,57 @@ function exactWordsTyped(typed, answer, exactWords) {
   // (code check 2026-11-07, no. 14); "forty four" still isn't forty-five.
   const spaced = ` ${words.join(" ").replace(/-/g, " ")} `;
   const bare = new Set(words.map(withoutAccents));
-  let accent = false;
+  let accent = false, slip = false;
   for (const w of want) {
     const ways = exactWords.get(w) || [w];
     if (ways.some((x) => asTyped.has(x) || (x.includes("-") && spaced.includes(` ${x.replace(/-/g, " ")} `)))) continue;
-    if (!ways.some((x) => bare.has(withoutAccents(x)))) return "missing";
+    if (!ways.some((x) => bare.has(withoutAccents(x)))) {
+      if (words.some((t) => isSlipOf(t, w, exactWords))) { slip = true; continue; }
+      return "missing";
+    }
     if (accentCounts(w)) accent = true;
   }
-  return accent ? "accent" : "right";
+  return accent ? "accent" : slip ? "slip" : "right";
+}
+
+// A misspelling of an exact word, not another form of it (owner,
+// 2026-11-29: "ayer buqué" for "ayer busqué" is "literally a misspelling").
+// It is close enough, like a slip anywhere else in the sentence, when it is
+// one letter missing, extra, wrong or swapped with its neighbour, and:
+//  - it is not a word of its own on the list: "setenta" for sesenta, "julio"
+//    for junio, "pude" for puede stay wrong;
+//  - the last two letters, which carry the person and the tense, are the
+//    answer's: "pusa" for puse is not a slip;
+//  - it is not the irregular part undone, the mistake the card is there to
+//    catch: "quero" for quiero (ie), "pedió" for pidió and "dormió" for
+//    durmió (stem vowel), "llegé" for llegué (the u after g), "leió" for
+//    leyó, "empezé" for empecé, "conoco" for conozco, "salo" for salgo.
+// Words of three letters or fewer are always exact ("soy", "fui", "he").
+const UNDONE_SWAPS = new Set(["i>e", "e>i", "o>u", "u>o", "y>i", "i>y", "c>z", "z>c", "g>j", "j>g"]);
+function isSlipOf(t, w, exactWords) {
+  if (!t || w.length < 4 || exactWords.has(t)) return false;
+  if (editDistance(t, w) !== 1) return false;
+  if (t.slice(-2) !== w.slice(-2)) return false;
+  if (t.length === w.length - 1) {
+    // Every place a letter of w could have been dropped to give t.
+    for (let i = 0; i < w.length; i++) {
+      if (w.slice(0, i) + w.slice(i + 1) !== t) continue;
+      const c = w[i], next = w[i + 1] || "", prev = w[i - 1] || "";
+      if (c === "i" && /[eé]/.test(next)) return false;
+      if (c === "u" && prev === "g" && /[eéií]/.test(next)) return false;
+      if (c === "g" && /[oa]/.test(next)) return false;
+      if (c === "z" && next === "c") return false;
+      if (c === "y") return false;
+    }
+    return true;
+  }
+  if (t.length === w.length) {
+    const at = [...w].findIndex((c, i) => c !== t[i]);
+    const swapped = t[at] === w[at + 1] && t[at + 1] === w[at];
+    if (!swapped && UNDONE_SWAPS.has(`${withoutAccents(w[at])}>${withoutAccents(t[at])}`)) return false;
+    return true;
+  }
+  return true;
 }
 
 // Match typed answer against correct answer, handling alternatives and fuzz.
@@ -823,12 +877,12 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // The same for Exercises, in Spanish.
   const exPlaceRef = useRef(undefined);
   if (exPlaceRef.current === undefined) {
-    exPlaceRef.current = podcastsUser(user) ? readExercisesPlace(user?.id, course.id) : null;
+    exPlaceRef.current = modulesUser(user) ? readExercisesPlace(user?.id, course.id) : null;
   }
   // And for Dialogues.
   const dgPlaceRef = useRef(undefined);
   if (dgPlaceRef.current === undefined) {
-    dgPlaceRef.current = podcastsUser(user) ? readDialoguesPlace(user?.id, course.id) : null;
+    dgPlaceRef.current = modulesUser(user) ? readDialoguesPlace(user?.id, course.id) : null;
   }
   // The page: study | lessons | stats | podcasts. "study" is Cards and also
   // the inside of a lesson (lessonFilter). "podcasts" is the whole Podcasts
@@ -837,7 +891,23 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // and enterLesson set the page, and that alone brings the sidebar back to
   // Flashcards. A separate module flag left behind on Podcasts would have the
   // tour pointing at a Lessons item that isn't drawn.
-  const [mode, setMode] = useState(() => (podPlaceRef.current?.open ? "podcasts" : exPlaceRef.current?.open ? "exercises" : dgPlaceRef.current?.open ? "dialogues" : "study"));
+  // A reload opens the page you were on (owner, 2026-11-28: "when i reload
+  // the app, make it reload on the same page i'm already on"; "it keeps
+  // shifting to the vocab cards when i reload"). Kept for this tab only
+  // (sessionStorage), so a reload comes back to it and a new visit opens as
+  // it always has. Until then only Exercises, Dialogues and Podcasts were
+  // remembered; Lessons, Stats and a lesson's test fell back to Cards.
+  const pageKey = `page:${user?.id}:${course.id}`;
+  const keptPageRef = useRef(undefined);
+  if (keptPageRef.current === undefined) {
+    try { keptPageRef.current = JSON.parse(sessionStorage.getItem(pageKey) || "null"); } catch { keptPageRef.current = null; }
+  }
+  const [mode, setMode] = useState(() => {
+    const kept = keptPageRef.current?.mode;
+    const pages = ["study", "lessons", "stats", "lessontest", "exercises", "dialogues", "podcasts"];
+    if (pages.includes(kept) && (kept !== "podcasts" || podPlaceRef.current)) return kept;
+    return podPlaceRef.current?.open ? "podcasts" : exPlaceRef.current?.open ? "exercises" : dgPlaceRef.current?.open ? "dialogues" : "study";
+  });
   // `answered` counts every graded card in either mode, so the
   // end-of-session summary has something true to say when nothing was typed.
   // firstAnswered/firstGot count each card's FIRST answer of the day, in
@@ -861,9 +931,14 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // interleaved practice and tests better than drilling one kind in a block.
   // But when you know your conjugations are the weak spot, being able to sit
   // on them for a session is worth more than the interleaving penalty.
+  // Spanish has no Grammar button: its flashcards are words and phrases only
+  // (owner, 2026-10-25), so Grammar could only ever show "all caught up"
+  // (owner, 2026-11-29: "get rid of the grammar section"). A Spanish set kept
+  // under Grammar from before comes back as All.
+  const typeChoices = course.id === "es" ? CARD_TYPES.filter((t) => t !== "grammar") : CARD_TYPES;
   const [typeFilter, setTypeFilter] = useState(() => {
     const t = placeRef.current.current?.typeFilter;
-    return t === "all" || CARD_TYPES.includes(t) ? t : "all";
+    return t === "all" || typeChoices.includes(t) ? t : "all";
   });
   // Study one lesson's cards instead of the whole deck. "all" is everything.
   // Like typeFilter this narrows the candidate pool the session is built
@@ -1016,6 +1091,15 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     setLessonFilter(id);
     setMode("study");
   }, []);
+  // A Spanish lesson's test page (lib/lessonTest.js), for this lesson.
+  const [testLesson, setTestLesson] = useState(() => keptPageRef.current?.testLesson ?? null);
+  useEffect(() => {
+    try { sessionStorage.setItem(pageKey, JSON.stringify({ mode, testLesson })); } catch { /* private window: a reload opens Cards */ }
+  }, [pageKey, mode, testLesson]);
+  const openLessonTest = useCallback((id) => {
+    setTestLesson(id);
+    setMode("lessontest");
+  }, []);
 
   // Leaving the lesson page closes its notes, wherever you go: Stats, the
   // Lessons page, the whole deck or another lesson. Lessons and Stats only
@@ -1106,6 +1190,9 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
 
   // Feedback & alternates state
   const [alternates, setAlternates] = useState({}); // { "cardId:direction": ["alt1", "alt2"] }
+  // The owner's decided answers, which count for every student
+  // (src/lib/answerDecisions.js, migration_039): { cards, items }.
+  const [decided, setDecided] = useState({ cards: {}, items: {} });
   const [feedbackState, setFeedbackState] = useState(null); // null | 'submitting' | 'submitted' | 'error'
   const [feedbackErrMsg, setFeedbackErrMsg] = useState("");
   const [feedbackVerdict, setFeedbackVerdict] = useState(null); // {verdict, reasoning}
@@ -1128,13 +1215,13 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // early returns (Loading, the onboarding screen): a hook below them would
   // change the number of hooks once the deck loads, and React throws.
   //
-  // Who has it: the owner, and anyone signed in on the test app (owner,
-  // 2026-10-19; lib/testApp.js).
+  // Who has it: the owner alone, on both apps (owner, 2026-11-25: "Podcasts
+  // mine only"; lib/testApp.js).
   //
-  // The same people have the Spanish module (2026-10-22), switched to with
-  // the flag in the top-right corner. Podcasts is French: not in Spanish.
-  const hasModules = podcastsUser(user);
-  const hasPodcasts = hasModules && !spanish;
+  // Everyone signed in has the Spanish module (since 2026-11-25), switched to
+  // with the flag in the top-right corner. Podcasts is French: not in Spanish.
+  const hasModules = modulesUser(user);
+  const hasPodcasts = podcastsUser(user) && !spanish;
   // Whether Podcasts is showing. Owner only: `mode` can only become
   // "podcasts" through goPodcasts or the owner's saved place, both of which
   // check, and this checks again so nothing a student could reach depends on
@@ -1159,8 +1246,10 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   const goPodcasts = useCallback(() => {
     if (hasPodcasts) setMode("podcasts");
   }, [hasPodcasts]);
+  // Flashcards opens Cards, as Exercises opens Exercises: Lessons and Stats
+  // are in every tab now, so coming back to them is not this button's job.
   const goFlashcards = useCallback(() => {
-    setMode((m) => (m === "podcasts" || m === "exercises" || m === "dialogues" ? lastCardsModeRef.current || "study" : m));
+    setMode("study");
   }, []);
   // ── EXERCISES (Spanish, 2026-10-24) ──
   // The Exercises and Dialogues buttons of the Spanish switch, for the same people as Spanish.
@@ -1241,6 +1330,15 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // as it unmounts. Keyed on the change itself, so it never runs for a
   // student, whose app can't change module.
   const moduleOn = podcastsOn || exercisesOn || dialoguesOn;
+  // The tab the sidebar is in (owner, 2026-11-26: "cards, exercises, dialogues
+  // change from tab to respective tab, but lessons, stats, and tutor should be
+  // the same for each ... for both spanish and french"). Each tab has its own
+  // first item; Lessons, Stats and Tutor are the same in all of them. Lessons,
+  // Stats and a lesson's test are shared pages, so on them the sidebar stays
+  // in the tab you came from.
+  const [homeTab, setHomeTab] = useState("flashcards");
+  const tab = podcastsOn ? "podcasts" : exercisesOn ? "exercises" : dialoguesOn ? "dialogues" : mode === "study" ? "flashcards" : homeTab;
+  useEffect(() => { if (tab !== homeTab) setHomeTab(tab); }, [tab, homeTab]);
   const moduleWasOnRef = useRef(moduleOn);
   useEffect(() => {
     if (moduleWasOnRef.current === moduleOn) return;
@@ -1304,6 +1402,15 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     })();
   }, [user?.id]);
 
+  // The owner's decided answers for this course. Before migration_039 there
+  // are none, and cards are marked as before.
+  useEffect(() => {
+    if (!user) return;
+    let live = true;
+    loadDecisions({ supabase, course: course.id }).then((d) => { if (live) setDecided(d); }).catch(() => {});
+    return () => { live = false; };
+  }, [user?.id, course.id]);
+
   // ── AUDIO STATE ─────────────────────────────────────────────────────
   // Pronunciation states: 'idle' | 'recording' | 'processing' | 'result' | 'error'
   const [autoSpeak, setAutoSpeak] = useState(() => {
@@ -1358,6 +1465,39 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     if (choiceSavesRef.current > 0) return;
     setLessonChoices(JSON.parse(sessionChoices));
   }, [sessionChoices]);
+  // The student's Spanish lesson tests (lib/lessonTest.js), kept on their
+  // account as the lesson switches are, and read back the same way. A lesson
+  // whose last test was passed is Mastered.
+  const [lessonTests, setLessonTests] = useState(() => testsOf(user));
+  const lessonTestsRef = useRef(lessonTests);
+  lessonTestsRef.current = lessonTests;
+  const sessionTests = JSON.stringify(testsOf(user));
+  const testSavesRef = useRef(0);
+  useEffect(() => {
+    if (testSavesRef.current > 0) return;
+    setLessonTests(JSON.parse(sessionTests));
+  }, [sessionTests]);
+  const saveLessonTests = useCallback((update) => {
+    const next = update(lessonTestsRef.current);
+    if (next === lessonTestsRef.current) return;
+    lessonTestsRef.current = next;
+    setLessonTests(next);
+    testSavesRef.current += 1;
+    supabase.auth.updateUser({ data: { [TESTS_KEY]: next } })
+      .then(({ error }) => { if (error) console.error("Saving the lesson test failed:", error); })
+      .finally(() => { testSavesRef.current -= 1; });
+  }, []);
+  const mastered = useMemo(() => (spanish ? masteredOf(lessonTests) : new Set()), [spanish, lessonTests]);
+  const masteredRef = useRef(mastered);
+  masteredRef.current = mastered;
+  // For the sidebar's lists: a lesson's Exercises (Lesson 8's annex is Lesson
+  // 8), Dialogues and Cards ids all lead to the lesson.
+  const markedLesson = useMemo(() => (spanish ? (id) => mastered.has(lessonOfExercises(id)) : null), [spanish, mastered]);
+  // The test page with no lesson to show (French, or none chosen): the Lessons page.
+  useEffect(() => {
+    if (mode === "lessontest" && !(spanish && lessonById(testLesson))) setMode("lessons");
+  }, [mode, spanish, testLesson, lessonById]);
+
   // Whether the account says the first-visit tour has been shown, read at the
   // same time: null until the server has answered (see the tour, below).
   const [accountTourSeen, setAccountTourSeen] = useState(null);
@@ -1368,6 +1508,9 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
       .then(({ data }) => {
         if (!live || data?.user?.id !== user.id) return;
         setLessonChoices(choicesOf(data.user));
+        // And the lesson tests, unless one is being saved: another computer,
+        // or a correction to a result, may have changed them since.
+        if (testSavesRef.current === 0) setLessonTests(testsOf(data.user));
         setAccountTourSeen(!!data.user.user_metadata?.tour_shown);
       })
       .catch(() => { /* the session's copy stands */ })
@@ -1414,6 +1557,33 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     setChoiceFailed(id);
   }, []);
   const lessonIds = useMemo(() => LESSONS.map((l) => l.id), []);
+  // A Mastered lesson leaves the daily cards (owner, 2026-11-28: "once the
+  // test is mastered, the cards should automatically be removed from daily
+  // cards"): its Daily switch goes off once per pass, which the result
+  // records (dailyOff), so a lesson switched back on afterwards stays on.
+  // Lessons passed before this, such as the owner's Lesson 1, go off too.
+  // And a later test failed puts it back (owner, 2026-11-29): the result says
+  // so (dailyBack false, set by LessonTestPage) until it's done, once, so a
+  // lesson switched off again by hand afterwards stays off.
+  useEffect(() => {
+    const { off: due, on: back } = dailySwitches(lessonTests);
+    if (!due.length && !back.length) return;
+    for (const id of due) if (lessonChoicesRef.current[id] !== false) setLessonChoice(id, false);
+    for (const id of back) if (lessonChoicesRef.current[id] !== true) setLessonChoice(id, true);
+    saveLessonTests((all) => {
+      let changed = false;
+      const out = { ...all };
+      for (const id of due) {
+        const r = all[id]?.result;
+        if (r?.passed === true && !r.dailyOff) { out[id] = { ...all[id], result: { ...r, dailyOff: true } }; changed = true; }
+      }
+      for (const id of back) {
+        const r = all[id]?.result;
+        if (r?.passed === false && r.dailyBack === false) { out[id] = { ...all[id], result: { ...r, dailyBack: true } }; changed = true; }
+      }
+      return changed ? out : all;
+    });
+  }, [lessonTests, setLessonChoice, saveLessonTests]);
   const lessonsStarted = useMemo(() => startedLessons(userCards), [userCards]);
   // The lessons switched off, as a string, so that it changes only when one
   // is switched, not on every answer.
@@ -1744,6 +1914,9 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // record is still being saved counts too: today's count once said 6 where
   // the end-of-set screen said 8 (2026-09-27).
   const answersHereRef = useRef(new Map()); // review id -> its record
+  // A lesson test's cards' last answers of any kind (testCards.deal):
+  // { started, map: "row id:way" -> ms }, map null until read.
+  const testSeenRef = useRef({ started: null, map: null });
   const [historyRows, setHistoryRows] = useState(null); // null until read, or if it can't be
   useEffect(() => {
     if (mode !== "stats" || !user?.id) return;
@@ -2334,6 +2507,162 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
 
   // Returns the schedule written for the way round shown, or null when the
   // answer wasn't counted (a retry, or a card already answered today).
+  // Today in the study calendar: the streak's day, once per day.
+  const markStudyDay = () => {
+    // Record today's review date for streak tracking.
+    // Write to Supabase (persists across devices) and update local state so
+    // the streak UI reflects it immediately without a refetch.
+    const todayISO = localISODate();
+    if (!reviewDates.has(todayISO)) {
+      setReviewDates(prev => {
+        const next = new Set(prev);
+        next.add(todayISO);
+        return next;
+      });
+      // Saved like each answer: tried again until it goes through, and counted
+      // in the "not saved yet" notice, since the day is added above before it
+      // is saved. upsert with ignoreDuplicates is idempotent against the
+      // (user_id, review_date) primary key, so a repeat is a no-op server-side.
+      save(`day:${todayISO}`, `day:${todayISO}`, () =>
+        supabase
+          .from(tbl("user_review_dates"))
+          .upsert(
+            { user_id: user.id, review_date: todayISO },
+            { onConflict: "user_id,review_date", ignoreDuplicates: true }
+          )
+      );
+    }
+  };
+
+  // ── A Spanish lesson's test: its flashcards (lib/lessonTest.js) ──
+  // Asked on the test page itself, marked as Cards marks them
+  // (markTypedAnswer), and kept as practice, as the test's rules say: the
+  // answer is recorded and changes no schedule. The status check wants every
+  // answer to come from a set dealt that day, so the cards asked are recorded
+  // as one (`deal`), as Cards records each set it deals.
+  const testCards = {
+    promptOf: (c, dir) => ({
+      front: dropFinalPeriod(oneAnswer(dir === "fr" ? cleanFrenchPrompt(c.f, c.b) : cleanEnglishPrompt(c.b))),
+      back: dropFinalPeriod(oneAnswer(dir === "fr" ? c.b : c.f)),
+      instruction: dir === "fr" ? cardInstructionFor(c) : null,
+      // As answerLang says on Cards (defined further down, past the page's
+      // own return): a drill's answer is in the course's language.
+      lang: dir === "en" || String(c.f || "").includes("→") ? course.language : "English",
+    }),
+    mark: (c, dir, typed) => {
+      const result = markTypedAnswer({ ...c, shownDir: dir }, typed);
+      return { result, got: typedGotIt(result) };
+    },
+    // "My answer should be accepted", as on Cards (submitFeedback and
+    // forceAcceptAnswer): Claude judges the answer, and an accepted one is
+    // kept as one of the card's answers from now on. `force` is Accept anyway.
+    // Resolves to the server's reply ({ verdict, reasoning, kept }), or throws
+    // with a plain sentence.
+    dispute: async (c, dir, typed, force = false) => {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch("/api/review-answer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}`, ...keyHeaders(user?.id) },
+        body: JSON.stringify({
+          card_id: c.id, direction: dir, french: c.f, english: c.b,
+          user_answer: typed, expected_answer: dir === "fr" ? c.b : c.f,
+          ...(force ? { force: true } : { drill: dir === "fr" && String(c.f || "").includes("→") && (isConjugationDrill(c.f) || !!lessonIdOf(c)) }),
+          ...(spanish ? { course: "es" } : {}),
+        }),
+      });
+      const text = await res.text();
+      let data = null;
+      try { data = JSON.parse(text); } catch { data = null; }
+      if (!res.ok) throw new Error(data?.error || `The server answered ${res.status}. Try again.`);
+      const verdict = force ? "accept" : data?.verdict;
+      if (verdict === "accept") {
+        const key = `${c.id}:${dir}`;
+        setAlternates((prev) => ({ ...prev, [key]: [...(prev[key] || []), typed] }));
+      }
+      return { ...(data || {}), verdict };
+    },
+    deal: (lessonId, started, cards, keys) => {
+      const dealt = testSession(cards, keys);
+      if (!dealt.queue.length) return;
+      recordDeal({ kind: "new", scope: dealScopeOf(`${setKeyOf("all", lessonId, "all")}|test:${started}`, switchSig), direction: dirRef.current, slots: dealt.queue.length, dealt });
+      // When each card was last answered in any way, practice included, both
+      // ways round: a test answer is scored from then (record, below).
+      const ids = [...new Set(keys.map((k) => Number(String(k).split(":")[0])))].filter(Number.isFinite);
+      testSeenRef.current = { started, map: null };
+      if (!ids.length || !user?.id) return;
+      supabase.from(tbl("card_reviews")).select("card_id, direction, answered_at").eq("user_id", user.id).in("card_id", ids)
+        .order("answered_at", { ascending: false }).limit(5000)
+        .then(({ data, error }) => {
+          if (error || testSeenRef.current.started !== started) return;
+          const map = new Map();
+          for (const r of data || []) {
+            const k = `${r.card_id}:${r.direction === "en" ? "en" : "fr"}`;
+            if (!map.has(k)) map.set(k, Date.parse(r.answered_at));
+          }
+          testSeenRef.current = { started, map };
+        }, () => {});
+    },
+    // A card answered in the test counts as a review, as on Cards (owner,
+    // 2026-11-29: "Test card answers count as normal reviews"), with two
+    // rules so that a test can't be crammed for:
+    //   - FSRS measures the gap from the card's last answer of any kind,
+    //     practice included (a lesson gone through again just before the
+    //     test is a practice the schedule never saw);
+    //   - a card already answered today, either way round, stays practice, as
+    //     the app counts one answer a card a day (and a word one way a day).
+    // Until those last answers are read, or if they can't be, the answer is
+    // practice, as every test answer was before.
+    record: (lessonId, c, dir, got) => {
+      const prev = progress[c.id] || { score:0, seen:0, got:0 };
+      updateCard(c.id, { score: Math.max(0, Math.min(5, prev.score + (got?1:-1))), seen: prev.seen + 1, got: prev.got + (got?1:0) });
+      if (c.row_id != null && user?.id) {
+        const at = Date.now();
+        const card = { ...c, shownDir: dir };
+        const seen = testSeenRef.current;
+        const lastOf = (d) => {
+          let t = seen.map?.get(`${c.row_id}:${d}`) ?? NaN;
+          for (const r of answersHereRef.current.values()) {
+            if (r.card_id !== c.row_id || (r.direction === "en" ? "en" : "fr") !== d) continue;
+            const x = Date.parse(r.answered_at);
+            if (!(x <= t)) t = x;
+          }
+          return t;
+        };
+        const today = (t) => Number.isFinite(t) && reviewedToday(new Date(t).toISOString(), new Date(at));
+        const counts = !!seen.map && countsAnswer(sideOf(card, dir), {}, at) && !directionsOf(card).some((d) => today(lastOf(d)));
+        let sr = null, before = null, sched;
+        const reviewId = newReviewId();
+        knownReviewIdsRef.current.add(reviewId);
+        if (counts) {
+          const side = sideOf(card, dir);
+          const seenAt = lastOf(dir);
+          const lastReview = Date.parse(side.last_review ?? "");
+          const fromSeen = (side.fsrs_state ?? 0) !== 0 && Number.isFinite(seenAt) && (!Number.isFinite(lastReview) || seenAt > lastReview + 1000);
+          const asSeen = fromSeen ? { ...card, ...sideColumns({ ...side, last_review: new Date(seenAt).toISOString() }, dir) } : card;
+          sched = spanish && got && masteredRef.current.has(lessonIdOf(card)) ? withTarget(PASSED_TARGET) : undefined;
+          sr = applyAnswer(asSeen, got, at, dir, sched);
+          before = sideColumns(sideOf(asSeen, dir), dir);
+          setDeck((prevDeck) => prevDeck.map((x) => (x.row_id === card.row_id ? { ...x, ...sr } : x)));
+          patchDeckCard(card.row_id, sr);
+          save(`card:${itemKey(card)}`, reviewId, () => supabase.from(tbl("user_cards")).update(sr).eq("id", card.row_id));
+        }
+        const row = reviewRow({
+          id: reviewId, userId: user.id, cardId: c.row_id, dir, got, before, after: before ? sr : null, at,
+          settings: before ? settingsInUse(sched) : null, timeZone: before ? browserTimeZone() : null,
+        });
+        save(`review:${reviewId}`, reviewId, () => saveReviewRow(row));
+        answersHereRef.current.set(reviewId, row);
+      }
+      markStudyDay();
+      const k = `${c.row_id ?? c.id}:${dir}`;
+      saveLessonTests((all) => {
+        const t = all[lessonId]?.test;
+        const next = withCardAnswer(t, k, got);
+        return next === t ? all : { ...all, [lessonId]: { ...all[lessonId], test: next } };
+      });
+    },
+  };
+
   const answer = (got, source = "flip") => {
     if (!card) return null;
     // Once the queue is worked out the last card stays on screen behind the
@@ -2393,15 +2722,18 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     const isCorrection = !!earlier;
     const practice = card._bucket === "practice";
     const answeredAt = Date.now();
+    // A Mastered lesson's card got right is scheduled at the lower target, so
+    // it comes back later; one got wrong as always (lib/lessonTest.js).
+    const sched = spanish && got && masteredRef.current.has(lessonIdOf(card)) ? withTarget(PASSED_TARGET) : undefined;
     let recordsReview = false;
     let sr = null;
     if (isCorrection) {
       if (earlier.before && earlier.got !== got) {
-        sr = applyAnswer({ ...card, ...earlier.before }, got, answeredAt, cardDir);
+        sr = applyAnswer({ ...card, ...earlier.before }, got, answeredAt, cardDir, sched);
       }
     } else {
       recordsReview = !practice && countsAnswer(sideOf(card, cardDir), { retry: !!card._retry }, answeredAt);
-      if (recordsReview) sr = applyAnswer(card, got, answeredAt, cardDir);
+      if (recordsReview) sr = applyAnswer(card, got, answeredAt, cardDir, sched);
     }
     if (practice) practicedIn(deckSig).add(card.row_id ?? card.id);
     lastAnsweredRef.current = card.row_id ?? card.id;
@@ -2432,36 +2764,14 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
       const row = reviewRow({
         id: reviewId, userId: user.id, cardId: card.row_id, dir: cardDir, got,
         before, after: before ? sr : null, at: answeredAt,
-        settings: before ? settingsInUse() : null, timeZone: before ? browserTimeZone() : null,
+        settings: before ? settingsInUse(sched) : null, timeZone: before ? browserTimeZone() : null,
       });
       save(`review:${reviewId}`, reviewId, () => saveReviewRow(row));
       // Kept here too, for the Stats page while the record is on its way to
       // the database. A correction rewrites it under the same id.
       answersHereRef.current.set(reviewId, row);
     }
-    // Record today's review date for streak tracking.
-    // Write to Supabase (persists across devices) and update local state so
-    // the streak UI reflects it immediately without a refetch.
-    const todayISO = localISODate();
-    if (!reviewDates.has(todayISO)) {
-      setReviewDates(prev => {
-        const next = new Set(prev);
-        next.add(todayISO);
-        return next;
-      });
-      // Saved like each answer: tried again until it goes through, and counted
-      // in the "not saved yet" notice, since the day is added above before it
-      // is saved. upsert with ignoreDuplicates is idempotent against the
-      // (user_id, review_date) primary key, so a repeat is a no-op server-side.
-      save(`day:${todayISO}`, `day:${todayISO}`, () =>
-        supabase
-          .from(tbl("user_review_dates"))
-          .upsert(
-            { user_id: user.id, review_date: todayISO },
-            { onConflict: "user_id,review_date", ignoreDuplicates: true }
-          )
-      );
-    }
+    markStudyDay();
     // Accuracy counts typed answers only — those are verifiable, and a
     // flip-mode "got it" is self-reported. `answered` counts both, so the
     // end of a flip-only session still has something true to report.
@@ -2548,8 +2858,10 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   };
 
   // Submit typed answer
-  const submitTyped = () => {
-    if (!card || !typedAnswer.trim()) return;
+  // The verdict on `typed`, an answer to card `card` shown `card.shownDir` up:
+  // "correct", "close", "wrongAccent", "wrongArticle" or "wrong". Cards and a
+  // Spanish lesson's test (LessonTestPage) mark with it, so both mark alike.
+  const markTypedAnswer = (card, typedAnswer) => {
     const correctText = card.shownDir === "fr" ? card.b : card.f;
     const altKey = `${card.id}:${card.shownDir}`;
     // A French-answered drill ("vivre → je", "relatif → adverbe") is marked
@@ -2562,12 +2874,17 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     const drill = card.shownDir === "fr" && String(card.f || "").includes("→") &&
       (isConjugationDrill(card.f) || !!lessonIdOf(card) || card.source === "tutor-chat");
     const extraAlts = [
-      ...(alternates[altKey] || []),
+      // The student's own accepted answers, less any the owner marked wrong,
+      // plus every answer the owner accepted for this card.
+      ...cardAlternates(alternates[altKey], decided.cards, card),
       ...(drill ? drillAlternates(card.f, card.b) : []),
       // The lesson's current answer, which a deck synced before a lesson
       // widened it doesn't have on its row.
       ...(card.shownDir === "fr" ? [lessonBackFor(card)].filter(Boolean) : []),
     ];
+    // Spanish typed: estadounidense and americano answer for each other
+    // (owner, 2026-11-29; src/lib/spanishSameWords.js).
+    if (spanish && card.shownDir === "en") extraAlts.push(...withSameWords([correctText, ...extraAlts]));
     // English typed for a word or phrase whose French has no comma: the
     // answer's commas separate meanings (see matchAnswer). A grammar card
     // too, when its French is a few words and its answer a ";" list: "en même
@@ -2590,19 +2907,15 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     // matchAnswer).
     const exactWords = !spanish ? null : card.shownDir === "en" ? SPANISH_EXACT : ENGLISH_EXACT;
     const result = matchAnswer(typedAnswer, correctText, extraAlts, { exact: drill, meanings, articles, accents, exactWords });
-    if (result.match) {
-      setTypeResult(result.close ? "close" : "correct");
-      setFlipped(true);
-    } else if (result.wrongAccent) {
-      setTypeResult("wrongAccent");
-      setFlipped(true);
-    } else if (result.wrongArticle) {
-      setTypeResult("wrongArticle");
-      setFlipped(true);
-    } else {
-      setTypeResult("wrong");
-      setFlipped(true);
-    }
+    return result.match ? (result.close ? "close" : "correct")
+      : result.wrongAccent ? "wrongAccent"
+      : result.wrongArticle ? "wrongArticle"
+      : "wrong";
+  };
+  const submitTyped = () => {
+    if (!card || !typedAnswer.trim()) return;
+    setTypeResult(markTypedAnswer(card, typedAnswer));
+    setFlipped(true);
   };
 
   // Give up: reveal the answer without typing. Still counts as wrong for
@@ -3496,7 +3809,10 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // ── Podcasts' side of the sidebar (owner only, 2026-10-09) ──
   // Episodes, then My podcasts with the podcasts followed beneath it, then
   // Tutor, as on Flashcards. Same buttons, same marker, same rail.
-  const podNavItems = [["episodes", "Episodes"], ["mine", "My podcasts"]];
+  // Since 2026-11-26 My podcasts alone, with All episodes and the podcasts
+  // followed under it (owner: "my podcasts and episodes should all just be
+  // under my podcasts"), then Lessons, Stats and Tutor as in every tab.
+  const podNavItems = [["mine", "My podcasts"]];
   // Which one is marked: exactly one, as on Flashcards. Episodes and My
   // podcasts are their own pages. On a podcast's page, or one of its
   // episodes, the podcast under My podcasts is marked, however you got there.
@@ -3511,8 +3827,11 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   })();
   // Opening a podcasts page from the sidebar. An episode page is reached from
   // the pages themselves; they set `from`, which the back pill reads.
-  const openPodPage = (view, podcast = null) =>
+  // From Lessons or Stats in the Podcasts tab too, so it opens Podcasts.
+  const openPodPage = (view, podcast = null) => {
     setPodView({ ...POD_HOME, view, podcast, from: view === "podcast" ? "podcast" : "episodes" });
+    setMode("podcasts");
+  };
 
   // Exactly one thing in the nav is ever marked.
   //
@@ -3528,7 +3847,22 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // everywhere else, so the sidebar is just its four items. On the Lessons
   // page a press on Lessons folds the list away or opens it again, as its
   // arrow says; it used to do nothing there.
-  const lessonsOpen = !lessonsFolded && (mode === "lessons" || (mode === "study" && lessonFilter !== "all"));
+  //
+  // In every tab (2026-11-26): a lesson picked there opens in the tab you are
+  // in, its cards on Flashcards, its sheet on Exercises, its text on
+  // Dialogues; on Podcasts, which has no lessons, its cards. The lesson open
+  // in the tab is the one marked.
+  const sheetOf = (titles, id) => (titles?.[id] ? id : Object.keys(titles || {}).find((k) => k.startsWith(`${id}-`)) || null);
+  const lessonOfSheet = (sheet) => (sheet ? LESSONS.find((l) => l.id === sheet || sheet.startsWith(`${l.id}-`))?.id ?? lessonOfExercises(sheet) : null);
+  const sideLessonHere = tab === "exercises" ? (exercisesOn ? lessonOfSheet(exView.lesson) : null)
+    : tab === "dialogues" ? (dialoguesOn ? lessonOfSheet(dgView.lesson) : null)
+    : lessonOpenHere;
+  const openLessonInTab = (id) => {
+    if (tab === "exercises") { setExView({ lesson: sheetOf(xs.titleOf, id) }); setMode("exercises"); }
+    else if (tab === "dialogues") { setDgView({ lesson: sheetOf(xs.dTitleOf, id) }); setMode("dialogues"); }
+    else enterLesson(id);
+  };
+  const lessonsOpen = !lessonsFolded && (mode === "lessons" || (mode === "study" && lessonFilter !== "all") || !!sideLessonHere);
 
   // Open the tutor panel and the app reflows to sit beside it rather than
   // being covered — you can still read the card you're asking about. Reflow
@@ -3641,7 +3975,11 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
             data-module-switch
             role="group"
             aria-label={hasExercises ? (hasPodcasts ? "Flashcards, exercises, dialogues or podcasts" : "Flashcards, exercises or dialogues") : "Flashcards or podcasts"}
-            style={sidebarMin ? S.modSwitchMin : S.modSwitch}
+            // Four tabs (French, for the owner: Flashcards, Exercises,
+            // Dialogues, Podcasts) don't fit in one row of the sidebar: the
+            // names ran into each other (owner, 2026-11-26: "fix this"). They
+            // go in two rows of two; three stay in one row.
+            style={sidebarMin ? S.modSwitchMin : hasPodcasts && hasExercises ? S.modSwitchGrid : S.modSwitch}
           >
             {[
               ["flashcards", "Flashcards", NAV_ICONS.study, goFlashcards],
@@ -3651,7 +3989,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
               // Podcasts is French, and the owner's (podcastsOpenTo).
               ...(hasPodcasts ? [["podcasts", "Podcasts", NAV_ICONS.headphones, goPodcasts]] : []),
             ].map(([key, label, icon, go]) => {
-              const on = key === (podcastsOn ? "podcasts" : exercisesOn ? "exercises" : dialoguesOn ? "dialogues" : "flashcards");
+              const on = key === tab;
               return (
                 <button
                   key={key}
@@ -3673,9 +4011,11 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
             })}
           </div>
         )}
-        {podcastsOn && podNavItems.map(([key, label]) => {
+        {tab === "podcasts" && podNavItems.map(([key, label]) => {
           const baseStyle = sidebarMin ? { ...S.sideItem, ...S.sideItemMin } : S.sideItem;
-          const marked = podMarked === key;
+          // On the rail, which has no sub-items, My podcasts stands in for All
+          // episodes and for a podcast.
+          const marked = podcastsOn && (podMarked === key || sidebarMin);
           return (
             <Fragment key={key}>
               <button
@@ -3693,8 +4033,19 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
               {/* The podcasts followed, under My podcasts, each opening its
                   own page. Not on the rail, which has no room to nest
                   anything (as with the lessons under Lessons). */}
+              {key === "mine" && !sidebarMin && (
+                <button
+                  data-pod-nav="episodes"
+                  className="side-btn"
+                  aria-current={podcastsOn && podMarked === "episodes" ? "page" : undefined}
+                  style={podcastsOn && podMarked === "episodes" ? { ...S.sideSubItem, ...S.sideSubItemActive } : S.sideSubItem}
+                  onClick={() => openPodPage("episodes")}
+                >
+                  All episodes
+                </button>
+              )}
               {key === "mine" && !sidebarMin && followedSlugs.map((slug) => {
-                const on = podMarked === `follow:${slug}`;
+                const on = podcastsOn && podMarked === `follow:${slug}`;
                 return (
                   <button
                     key={slug}
@@ -3711,72 +4062,33 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
             </Fragment>
           );
         })}
-        {/* Exercises' side: All exercises, with every lesson beneath it,
-            the one open marked. Not on the rail, which has no room to nest
-            anything. All exercises, or the arrow beside it, folds the
-            lessons away and back (owner, 2026-10-26: not only the arrow);
-            All exercises also opens its page. Folded, the lesson you're in
-            still shows, as under Basic Lessons. Dialogues' side is the same,
-            with its own lessons. */}
-        {(exercisesOn || dialoguesOn) && (() => {
-          const side = exercisesOn
-            ? { all: "All exercises", view: exView, setView: setExView, stages: xs.groups, folds: exStageFolds, titles: xs.titleOf, data: "ex" }
-            : { all: "All dialogues", view: dgView, setView: setDgView, stages: xs.dGroups, folds: dgStageFolds, titles: xs.dTitleOf, data: "dlg" };
+        {/* Exercises' and Dialogues' own item: the page with every lesson's
+            sheet or text. The lessons themselves are under Lessons, as in
+            every tab, and open here (owner, 2026-11-26). */}
+        {(tab === "exercises" || tab === "dialogues") && (() => {
+          // Shown on Lessons and Stats too, from this tab: pressing it there
+          // opens its page.
+          const side = tab === "exercises"
+            ? { label: "Exercises", view: exView, setView: setExView, data: "ex", icon: NAV_ICONS.pencil, mode: "exercises", here: exercisesOn }
+            : { label: "Dialogues", view: dgView, setView: setDgView, data: "dlg", icon: NAV_ICONS.dialogues, mode: "dialogues", here: dialoguesOn };
+          const on = side.here && !side.view.lesson;
+          const base = sidebarMin ? { ...S.sideItem, ...S.sideItemMin } : S.sideItem;
           return (
-          <>
-            <div style={S.sideItemWrap}>
-              <button
-                {...{ [`data-${side.data}-nav`]: "all" }}
-                className="side-btn"
-                aria-current={!side.view.lesson ? "page" : undefined}
-                style={{ ...(sidebarMin ? { ...S.sideItem, ...S.sideItemMin } : S.sideItem), ...(!side.view.lesson || sidebarMin ? S.sideItemActive : null) }}
-                onClick={() => {
-                  // Already on All: nothing changes but the fold, so the phone's
-                  // drawer, which closes whenever the view changes, stays open.
-                  side.setView((v) => (v.lesson ? { lesson: null } : v));
-                  // The rail shows no lessons, so there is nothing to fold.
-                  if (!sidebarMin) setExLessonsFolded((v) => !v);
-                }}
-                title={sidebarMin ? side.all : undefined}
-                aria-label={sidebarMin ? side.all : undefined}
-                aria-expanded={!sidebarMin ? !exLessonsFolded : undefined}
-              >
-                <span style={S.sideIcon}>{NAV_ICONS.episodes}</span>
-                {!sidebarMin && side.all}
-              </button>
-              {!sidebarMin && (
-                <button
-                  {...{ [`data-${side.data}-fold`]: true }}
-                  className="side-btn"
-                  style={S.sideFoldBtn}
-                  onClick={() => setExLessonsFolded((v) => !v)}
-                  aria-expanded={!exLessonsFolded}
-                  aria-label={exLessonsFolded ? "Show the lessons" : "Hide the lessons"}
-                  title={exLessonsFolded ? "Show the lessons" : "Hide the lessons"}
-                >
-                  <span style={{ ...S.sideChevron, ...(exLessonsFolded ? null : S.sideChevronOpen), marginLeft:0 }} aria-hidden="true">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-                  </span>
-                </button>
-              )}
-            </div>
-            {/* Folded, only the lesson you're in. Unfolded, the four stages
-                of the course (SideStages). */}
-            {!sidebarMin && (
-              <SideStages
-                stages={side.stages}
-                folds={side.folds}
-                folded={exLessonsFolded}
-                current={side.view.lesson}
-                titleOf={(id) => side.titles[id]}
-                onPick={(id) => side.setView({ lesson: id })}
-                data={side.data}
-              />
-            )}
-          </>
+            <button
+              {...{ [`data-${side.data}-nav`]: "all" }}
+              className="side-btn"
+              aria-current={on ? "page" : undefined}
+              style={on ? { ...base, ...S.sideItemActive } : base}
+              onClick={() => { side.setView((v) => (v.lesson ? { lesson: null } : v)); setMode(side.mode); }}
+              title={sidebarMin ? side.label : undefined}
+              aria-label={sidebarMin ? side.label : undefined}
+            >
+              <span style={S.sideIcon}>{side.icon}</span>
+              {!sidebarMin && side.label}
+            </button>
           );
         })()}
-        {!podcastsOn && !exercisesOn && !dialoguesOn && navItems.map(([m, label]) => {
+        {navItems.filter(([m]) => m !== "study" || tab === "flashcards").map(([m, label]) => {
           const baseStyle = sidebarMin ? { ...S.sideItem, ...S.sideItemMin } : S.sideItem;
           const activeStyle = S.sideItemActive;
           return (
@@ -3818,11 +4130,12 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                 <SideStages
                   stages={sideLessonStages}
                   folds={lessonStageFolds}
-                  current={lessonOpenHere}
+                  current={sideLessonHere}
                   titleOf={(id) => lessonById(id)?.title}
                   tooltip={(id) => `Study ${lessonById(id)?.title}`}
-                  onPick={enterLesson}
+                  onPick={openLessonInTab}
                   data="lesson"
+                  marked={markedLesson}
                 />
               )}
               {/* Without stages, every group. With them, nothing here: the
@@ -4263,6 +4576,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
           onNeedKey={openKeyModal}
           onTutorContext={onTutorExercise}
           openChat={openChat}
+          mastered={mastered}
           notes={hasLessonNotes(exNotesLesson)
             ? { open: showLessonPanel, onToggle: toggleLessonPanel, toggleRef: lessonToggleRef }
             : null}
@@ -4283,6 +4597,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
           onNeedKey={openKeyModal}
           onTutorContext={onTutorExercise}
           openChat={openChat}
+          mastered={mastered}
           notes={hasLessonNotes(dgNotesLesson)
             ? { open: showLessonPanel, onToggle: toggleLessonPanel, toggleRef: lessonToggleRef }
             : null}
@@ -4291,14 +4606,36 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     );
   }
 
+  // ── A LESSON'S TEST (Spanish, 2026-11-25) ───────────────────────────
+  // lib/lessonTest.js. Everything is answered on the page, flashcards too.
+  if (mode === "lessontest") {
+    const lesson = spanish ? lessonById(testLesson) : null;
+    if (lesson) {
+      const sectionOfFront = new Map((lesson.cards || []).map(([f, , , section]) => [f, section || ""]));
+      return modulePage(
+        <Suspense fallback={null}>
+          <LessonTestPage
+            key={lesson.id}
+            user={user}
+            lesson={lesson}
+            tests={lessonTests}
+            saveTests={saveLessonTests}
+            cards={userCards.filter((c) => lessonIdOf(c) === lesson.id)}
+            sectionOf={(c) => sectionOfFront.get(c.f) || ""}
+            direction={dirRef.current}
+            testCards={testCards}
+            onBack={() => setMode("lessons")}
+            onNeedKey={openKeyModal}
+          />
+        </Suspense>
+      );
+    }
+  }
+
   // ── LESSONS ──────────────────────────────────────────────────────────
   // The catalogue. A lesson you have added is studied from here or from the
   // sidebar; one you haven't is added, which copies its cards into your deck.
   if (mode === "lessons") {
-    // A lesson card whose front the deck already had as its own is not added
-    // (reconcileLessons' `taken`), but the word is there. The same for every
-    // lesson, so worked out once.
-    const ownFronts = new Set(userCards.filter((c) => !lessonIdOf(c)).map((c) => c.f));
     return (
       <div style={shellStyle}>
         {sidebar}
@@ -4325,74 +4662,79 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
               ) : (
                 <h2 style={S.lessonGroupHeading} data-lesson-group-heading={group.title}>{group.title}</h2>
               ))}
-              {!(group.folds && pageClosedGroups.has(group.title)) && group.lessons.map((lesson) => {
+              {/* A list, one panel per stage (owner, 2026-11-26, Option 3 of
+                  three mockups, after Option 1 was built: "actually can we go
+                  with option 3"). Each lesson is a row: its title, its card
+                  count ("we should just indicate 43 cards"), the Daily cards
+                  switch, then Test (Spanish) and Study as links. No
+                  description, credit or note ("remove the grey explainer text
+                  everywhere"). Lessons ship with the app and sync themselves
+                  into the deck on load, so there is no "add" step: Study says
+                  Adding… until they have. */}
+              {!(group.folds && pageClosedGroups.has(group.title)) && (
+              <div style={S.lessonList} data-lesson-list={group.title || "lessons"}>
+              {group.lessons.map((lesson, i) => {
               const owned = userCards.filter((c) => lessonIdOf(c) === lesson.id);
               const added = owned.length > 0;
-              // A lesson card taken out as a repeat of a card in the deck is
-              // there as that card: "Allons-y !" as the notes card "On y va /
-              // Allons-y" (the owner, 2026-10-12: "why 107/108?").
-              const asRepeat = archivedCards.filter((c) => c.reason === "duplicate" &&
-                lessonIdOf({ source: String(c.source).slice(ARCHIVE_PREFIX.length) }) === lesson.id).length;
-              const inDeck = owned.length + lesson.cards.filter(([f]) => ownFronts.has(f)).length + asRepeat;
-              // Whether its cards come up on Cards (lib/lessonChoice.js), and
-              // how many are due today, the way the student is studying: in
-              // EN→FR a word due only French side up is not waiting for them.
+              // Whether its cards come up on Cards (lib/lessonChoice.js).
               const on = lessonsOn.has(lesson.id);
-              // The dealer's own count (a card once, and a way held back when
-              // its other way was answered today), with nothing taken.
-              const due = buildSession(owned, { now: Date.now(), direction: dir, target: 0 }).dueRemaining;
               return (
-                <div key={lesson.id} style={S.lessonCard} data-tour-lesson={lesson.id}>
-                  <div style={S.lessonHead}>
-                    <div>
-                      <div style={S.lessonTitle}>{lesson.title}</div>
-                      <div style={S.lessonSub}>{lesson.subtitle}</div>
+                <div key={lesson.id} style={i ? { ...S.lessonRow, ...S.lessonRowNext } : S.lessonRow} className="lesson-row" data-tour-lesson={lesson.id}>
+                  <div style={S.lessonCardName}>
+                    {/* A Mastered lesson's name is grey: done, moving on (owner,
+                        2026-11-28: "grey the lesson 1 text in lessons to
+                        indicate it's mastered"). */}
+                    <div style={spanish && mastered.has(lesson.id) ? { ...S.lessonRowTitle, color: "rgba(3,22,50,0.42)" } : S.lessonRowTitle} data-lesson-title-mastered={spanish && mastered.has(lesson.id) ? "1" : undefined}>
+                      {lesson.title}
+                      {spanish && mastered.has(lesson.id) && <MasteredBadge small style={{ marginLeft: 8, position: "relative", top: -2 }} />}
                     </div>
-                    {/* No "add" step: lessons ship with the app and sync
-                        themselves into the deck on load. A student should
-                        find L'impératif already there. */}
-                    <button
-                      data-tour-study={lesson.id}
-                      style={S.lessonStudyBtn}
-                      disabled={!added}
-                      onClick={() => enterLesson(lesson.id)}
-                    >
-                      {added ? "Study" : "Adding…"}
-                    </button>
+                    {choiceFailed === lesson.id && (
+                      <div style={{ ...S.lessonCount, ...S.lessonSwitchFailed }} data-lesson-include-note>That didn't save. Try again.</div>
+                    )}
                   </div>
-                  <div style={S.lessonMeta}>
-                    {added
-                      ? `${Math.min(inDeck, lesson.cards.length)} of ${lesson.cards.length} cards in your deck`
-                      : `${lesson.cards.length} cards · adding to your deck`}
-                    {" · "}
-                    {lesson.source}
-                  </div>
-                  <div style={S.lessonSwitchRow} data-tour-include={lesson.id}>
+                  <div style={S.lessonCount} data-lesson-count>{`${lesson.cards.length} cards`}</div>
+                  <div data-tour-include={lesson.id}>
                     <button
                       role="switch"
                       aria-checked={on}
                       data-lesson-include={lesson.id}
                       style={S.lessonSwitch}
                       onClick={() => setLessonChoice(lesson.id, !on)}
+                      title={on ? "Its cards come up on Cards each day" : "Its cards come up only when you study the lesson"}
                     >
                       <span style={on ? {...S.switchTrack, ...S.switchTrackOn} : S.switchTrack}>
                         <span style={on ? {...S.switchKnob, ...S.switchKnobOn} : S.switchKnob} />
                       </span>
-                      In my daily cards
+                      Daily
                     </button>
-                    <div style={choiceFailed === lesson.id ? {...S.lessonSwitchNote, ...S.lessonSwitchFailed} : S.lessonSwitchNote} data-lesson-include-note>
-                      {choiceFailed === lesson.id
-                        ? "That didn't save. Try again."
-                        : on
-                        ? null
-                        : due > 0
-                        ? `${due.toLocaleString()} ${due === 1 ? "card is" : "cards are"} due. While this is off, they come up only when you study the lesson.`
-                        : "Its cards come up only when you study the lesson."}
-                    </div>
+                  </div>
+                  <div style={{ ...S.lessonActs, minWidth: spanish ? 104 : 44 }}>
+                    {/* Spanish lessons have a test (lib/lessonTest.js). */}
+                    {spanish && (
+                      <button
+                        data-lesson-test-open={lesson.id}
+                        style={S.lessonLink}
+                        disabled={!added}
+                        onClick={() => openLessonTest(lesson.id)}
+                        title={lessonTests[lesson.id]?.test ? "Carry on with this lesson's test" : "Test this lesson"}
+                      >
+                        {lessonTests[lesson.id]?.test ? "Carry on test" : "Test"}
+                      </button>
+                    )}
+                    <button
+                      data-tour-study={lesson.id}
+                      style={S.lessonLink}
+                      disabled={!added}
+                      onClick={() => enterLesson(lesson.id)}
+                    >
+                      {added ? "Study" : "Adding…"}
+                    </button>
                   </div>
                 </div>
               );
             })}
+              </div>
+              )}
               </Fragment>
             ))}
           </div>
@@ -4439,8 +4781,8 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     // with no split.
     let today;
     if (history) {
-      const d = history.days.at(-1)?.iso === todayISO ? history.days.at(-1) : { cards: 0, fresh: 0, reviews: 0, retries: 0, right: 0 };
-      today = { ...d, tries: d.fresh + d.reviews };
+      const d = history.days.at(-1)?.iso === todayISO ? history.days.at(-1) : { cards: 0, fresh: 0, reviews: 0, practice: 0, retries: 0, right: 0 };
+      today = { ...d, tries: d.fresh + d.reviews + (d.practice || 0) };
     } else {
       let tries = 0, right = 0;
       for (const c of userCards) for (const dir of directionsOf(c)) {
@@ -4488,26 +4830,43 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     // Progress by Lesson: a group that folds (Basic Lessons) as one row, its
     // lessons added together, then every other lesson, then the two class
     // groups. Each with its change over the last 7 days.
-    // In Spanish each lesson also has Grammar and Text, and a rating from
-    // its lowest part (lib/lessonMastery.js).
+    // In Spanish each lesson's rows are its test's sections, Vocab, Grammar
+    // and Sentences, over the same questions, with every test answer counting
+    // (owner, 2026-11-29; lib/spanishMastery.js lessonRows), a rating from its
+    // lowest part (lib/lessonMastery.js), and a line with its last test.
+    const esRows = spanish && esMastery ? esMastery.rowsFor({ tests: lessonTests, lessons: LESSONS, cards: userCards, now }) : null;
+    const testLine = (r) => {
+      if (!r?.parts) return null;
+      const day = new Date(r.at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      const figures = partsOf(r.design).filter((p) => r.parts[p.id]).map((p) => `${p.label} ${r.parts[p.id].right}/${r.parts[p.id].total}`);
+      return `${r.passed ? "Test passed" : "Test not passed"} ${day}: ${figures.join(", ")}`;
+    };
     const lessonRow = (l) => {
-      const m = spanish && esMastery ? esMastery.byLesson[l.id] || {} : null;
+      const m = esRows?.[l.id];
+      if (!m) {
+        return {
+          key: `lesson:${l.id}`, label: l.title, summary: areas.lessons[l.id],
+          delta: weekAgo ? gain(areas.lessons[l.id].remembered, weekAgo.byArea[`lesson:${l.id}`]) : null,
+        };
+      }
+      // The Vocab row's week: its word cards' ~N remembered then and now.
+      const then = weekAgo ? m.vocabIds.reduce((n, id) => n + (weekAgo.byCard.get(id) || 0), 0) : null;
       return {
-        key: `lesson:${l.id}`, label: l.title, summary: areas.lessons[l.id],
-        delta: weekAgo ? gain(areas.lessons[l.id].remembered, weekAgo.byArea[`lesson:${l.id}`]) : null,
-        ...(m ? {
-          parts: { grammar: m.grammar || null, text: m.text || null },
-          rating: esMastery.rate({ words: areas.lessons[l.id], grammar: m.grammar, text: m.text }),
-        } : null),
+        key: `lesson:${l.id}`, label: l.title, summary: m.vocab,
+        delta: weekAgo ? gain(m.vocab.remembered, then) : null,
+        parts: { grammar: m.grammar, sentences: m.sentences },
+        rating: esMastery.rate({ words: m.vocab, grammar: m.grammar, sentences: m.sentences }),
+        mastered: mastered.has(l.id),
+        test: testLine(lessonTests?.[l.id]?.result),
       };
     };
-    // A group's Grammar or Text: its lessons' added together.
+    // A group's Grammar or Sentences: its lessons' added together.
     const sumParts = (rows, k) => {
       const list = rows.map((r) => r.parts?.[k]).filter(Boolean);
       if (!list.length) return null;
       const firsts = list.map((x) => x.first).filter((x) => x != null), lasts = list.map((x) => x.last).filter((x) => x != null);
-      const add = (f) => list.reduce((n, x) => n + x[f], 0);
-      return { total: add("total"), right: add("right"), almost: add("almost"), tried: add("tried"), hinted: add("hinted"),
+      const add = (f) => list.reduce((n, x) => n + (x[f] || 0), 0);
+      return { total: add("total"), right: add("right"), almost: add("almost"), tried: add("tried"), hinted: add("hinted"), cards: add("cards"),
         first: firsts.length ? Math.min(...firsts) : null, last: lasts.length ? Math.max(...lasts) : null };
     };
     const lessonGroups = [];
@@ -4523,7 +4882,8 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
         key: `group:${g.title}`, label: g.title, sub: `${lessonCount} ${lessonCount === 1 ? "lesson" : "lessons"}`, lessons: rows,
         summary: { total: sum("total"), seen: sum("seen"), remembered: sum("remembered"), notSeen: sum("notSeen") },
         delta: weekAgo ? rows.reduce((n, r) => n + r.delta, 0) : null,
-        ...(rows.some((r) => r.parts) ? { parts: { grammar: sumParts(rows, "grammar"), text: sumParts(rows, "text") } } : null),
+        ...(rows.some((r) => r.parts?.sentences) ? { parts: { grammar: sumParts(rows, "grammar"), sentences: sumParts(rows, "sentences") } }
+          : rows.some((r) => r.parts) ? { parts: { grammar: sumParts(rows, "grammar"), text: sumParts(rows, "text") } } : null),
       });
     }
     const classRows = ["recent", "earlier"].map((k) => ({
@@ -4557,15 +4917,33 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                   </div>
                 )}
               </div>
-              <div style={S.metricCard} data-stats-first-time>
-                <div style={S.metricLabel}>Right first time today</div>
-                <div style={S.metricVal}>{today.tries > 0 ? `${Math.round((today.right / today.tries) * 100)}%` : "—"}</div>
-                <div style={S.metricSub}>
-                  {today.tries === 0 ? "nothing answered yet today"
-                    : `${today.right.toLocaleString()} of ${today.tries.toLocaleString()} ${today.tries === 1 ? "card" : "cards"}` +
-                      (today.fresh == null ? "" : ` (${today.fresh} new + ${today.reviews} ${today.reviews === 1 ? "review" : "reviews"})`)}
-                </div>
-              </div>
+              {(() => {
+                // Cards, and in Spanish exercise items and dialogue sentences:
+                // each one's first answer today (lib/lessonMastery.js
+                // answerDays), so a lesson's test counts in full.
+                const firstItems = todayAnswers?.itemsFirst || 0, firstSentences = todayAnswers?.sentencesFirst || 0;
+                const tries = today.tries + firstItems + firstSentences;
+                const right = today.right + (todayAnswers?.itemsRight || 0) + (todayAnswers?.sentencesRight || 0);
+                return (
+                  <div style={S.metricCard} data-stats-first-time>
+                    <div style={S.metricLabel}>Right first time today</div>
+                    <div style={S.metricVal}>{tries > 0 ? `${Math.round((right / tries) * 100)}%` : "—"}</div>
+                    <div style={S.metricSub}>
+                      {tries === 0 ? "nothing answered yet today"
+                        : today.tries === 0 ? ""
+                        : `${today.right.toLocaleString()} of ${today.tries.toLocaleString()} ${today.tries === 1 ? "card" : "cards"}` +
+                          (today.fresh == null ? "" : ` (${[`${today.fresh} new`, `${today.reviews} ${today.reviews === 1 ? "review" : "reviews"}`, ...(today.practice ? [`${today.practice} practice`] : [])].join(" + ")})`)}
+                    </div>
+                    {(firstItems > 0 || firstSentences > 0) && (
+                      <div style={S.metricSub} data-stats-first-time-answers>
+                        {[firstItems && `${(todayAnswers.itemsRight || 0).toLocaleString()} of ${firstItems.toLocaleString()} exercise ${firstItems === 1 ? "item" : "items"}`,
+                          firstSentences && `${(todayAnswers.sentencesRight || 0).toLocaleString()} of ${firstSentences.toLocaleString()} dialogue ${firstSentences === 1 ? "sentence" : "sentences"}`]
+                          .filter(Boolean).join(" · ")}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
               <div style={S.streakCard}>
                 <div style={{fontSize:16}}>🔥</div>
                 <div style={S.streakNum}>{streak}</div>
@@ -4711,7 +5089,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
               in the settings menu. */}
           {lessonFilter === "all" && (
             <div style={S.typeGroup} data-type-filter>
-              {[["all", "All"], ...CARD_TYPES.map((t) => [t, TYPE_LABEL[t] === "Phrase" ? "Phrases" : TYPE_LABEL[t]])]
+              {[["all", "All"], ...typeChoices.map((t) => [t, TYPE_LABEL[t] === "Phrase" ? "Phrases" : TYPE_LABEL[t]])]
                 .map(([k, label]) => (
                   <button
                     key={k}
@@ -4734,8 +5112,10 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
           {lessonFilter !== "all" && (
             <div style={S.lessonName}>
               {LESSONS.find((l) => l.id === lessonFilter)?.title || lessonFilter}
+              {spanish && mastered.has(lessonFilter) && <MasteredBadge small style={{ marginLeft: 8 }} />}
             </div>
           )}
+
           {/* The lesson's progress. Read when the block was dealt and again at
               its checkpoint — never per answer, because a figure that moves
               on every card reads as noise rather than progress. Plain
@@ -5114,9 +5494,12 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                               {feedbackState === "submitted" && (feedbackVerdict?.verdict === "reject" || feedbackVerdict?.verdict === "uncertain") && (
                                 <div style={S.feedbackMsg}>
                                   <div style={S.feedbackReasoning}>{feedbackVerdict.reasoning}</div>
-                                  <button style={S.feedbackOverrideBtn} onClick={forceAcceptAnswer}>
-                                    Accept anyway
-                                  </button>
+                                  {/* An answer already decided wrong for every student can't be accepted anyway. */}
+                                  {!feedbackVerdict.decided && (
+                                    <button style={S.feedbackOverrideBtn} onClick={forceAcceptAnswer}>
+                                      Accept anyway
+                                    </button>
+                                  )}
                                 </div>
                               )}
                               {feedbackState === "accepted" && (
@@ -5836,7 +6219,8 @@ function useStageFolds(stages, current) {
 // A closed stage still shows the lesson you're in, under its full title, and
 // `folded` (Exercises' fold) shows only that lesson. `data` names the test
 // hooks: data-ex-nav, data-lesson-nav and so on.
-function SideStages({ stages, folds, folded = false, current, titleOf, onPick, tooltip, data }) {
+// `marked(id)`: whether a lesson shows the Mastered badge (lib/lessonTest.js).
+function SideStages({ stages, folds, folded = false, current, titleOf, onPick, tooltip, data, marked = null }) {
   const hook = (what, value) => ({ [`data-${data}-${what}`]: value });
   const lessonBtn = (id, title, style) => {
     const on = current === id;
@@ -5851,6 +6235,7 @@ function SideStages({ stages, folds, folded = false, current, titleOf, onPick, t
         title={tooltip?.(id)}
       >
         {title}
+        {marked?.(id) && <MasteredBadge small style={{ marginLeft: 6 }} />}
       </button>
     );
   };
@@ -6281,6 +6666,7 @@ const S = {
   // carry a 4px marker border on their right, which moves their icons 2px
   // left of the rail's middle; this puts the switch's icons on that same line.
   modSwitch: { display:"flex", flexDirection:"row", gap:2, flex:"none", marginTop:0, marginRight:20, marginBottom:18, marginLeft:20, paddingTop:3, paddingRight:3, paddingBottom:3, paddingLeft:3, background:T.color.surfaceHigh, borderRadius:T.radius.lg, boxSizing:"border-box" },
+  modSwitchGrid: { display:"grid", gridTemplateColumns:"1fr 1fr", gap:2, flex:"none", marginTop:0, marginRight:20, marginBottom:18, marginLeft:20, paddingTop:3, paddingRight:3, paddingBottom:3, paddingLeft:3, background:T.color.surfaceHigh, borderRadius:T.radius.lg, boxSizing:"border-box" },
   modSwitchMin: { display:"flex", flexDirection:"column", gap:2, flex:"none", marginTop:6, marginRight:14, marginBottom:12, marginLeft:10, paddingTop:3, paddingRight:3, paddingBottom:3, paddingLeft:3, background:T.color.surfaceHigh, borderRadius:T.radius.lg, boxSizing:"border-box" },
   // A half. Its border is declared side by side and transparent, so nothing
   // that reads the nav's right-hand marker counts it as a marked page.
@@ -6566,20 +6952,22 @@ const S = {
   lessonGroupHeading: { fontSize:20, fontWeight:600, color:T.color.primary, fontFamily:T.font.serif, margin:"32px 0 14px" },
   lessonGroupToggle: { display:"flex", alignItems:"center", gap:10, padding:0, border:"none", background:"transparent", cursor:"pointer", fontSize:20, fontWeight:600, color:T.color.primary, fontFamily:T.font.serif, margin:"32px 0 14px", textAlign:"left" },
   lessonGroupChevron: { display:"flex", opacity:0.6, transition:"transform 0.2s" },
-  lessonCard: { background:T.color.surfaceLowest, borderRadius:T.radius.xl, padding:"20px 24px", marginBottom:12, boxShadow:T.shadow.card, maxWidth:720 },
-  lessonHead: { display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:16 },
-  lessonTitle: { fontSize:18, fontFamily:T.font.serif, color:T.color.onSurface, marginBottom:4 },
+  lessonList: { background:T.color.surfaceLowest, borderRadius:T.radius.xl, boxShadow:T.shadow.card, maxWidth:720, overflow:"hidden", marginBottom:12 },
+  lessonRow: { display:"grid", gridTemplateColumns:"1fr auto auto auto", alignItems:"center", columnGap:18, padding:"12px 18px 12px 22px" },
+  lessonRowNext: { borderTop:"1px solid rgba(3,22,50,0.07)" },
+  // 15px, as the Exercises and Dialogues lists' rows (owner, 2026-11-28: "reduce font size of lesson X: title inside each white row").
+  lessonRowTitle: { fontSize:15, fontFamily:T.font.serif, color:T.color.onSurface },
+  lessonCardName: { minWidth:0, display:"flex", flexDirection:"column", gap:2 },
+  lessonCount: { fontSize:12, color:T.color.onSurfaceVariant, fontFamily:T.font.sans, fontVariantNumeric:"tabular-nums", whiteSpace:"nowrap", textAlign:"right" },
+  lessonLink: { padding:"4px 2px", border:"none", background:"transparent", cursor:"pointer", fontSize:12.5, fontWeight:600, fontFamily:T.font.sans, color:T.color.primary, textDecoration:"underline", textDecorationColor:"rgba(3,22,50,0.25)", textUnderlineOffset:3, whiteSpace:"nowrap" },
+  lessonActs: { display:"flex", alignItems:"center", justifyContent:"flex-end", gap:14 },
   lessonSub: { fontSize:12, color:T.color.onSurfaceVariant, fontFamily:T.font.sans },
-  lessonMeta: { fontSize:11, color:T.color.onSurfaceVariant, fontFamily:T.font.sans, marginTop:14, textTransform:"uppercase", letterSpacing:"0.06em" },
-  lessonSwitchRow: { display:"flex", alignItems:"center", gap:12, marginTop:14, flexWrap:"wrap" },
-  lessonSwitch: { display:"inline-flex", alignItems:"center", gap:8, padding:0, border:"none", background:"transparent", cursor:"pointer", fontSize:12, fontWeight:600, fontFamily:T.font.sans, color:T.color.onSurface, whiteSpace:"nowrap" },
+  lessonSwitch: { display:"inline-flex", alignItems:"center", gap:7, padding:0, border:"none", background:"transparent", cursor:"pointer", fontSize:12, fontWeight:500, fontFamily:T.font.sans, color:T.color.onSurfaceVariant, whiteSpace:"nowrap" },
   switchTrack: { position:"relative", width:30, height:18, borderRadius:T.radius.full, background:T.color.surfaceHighest, transition:"background 0.15s", flexShrink:0 },
   switchTrackOn: { background:T.color.primary },
   switchKnob: { display:"block", position:"absolute", top:2, left:2, width:14, height:14, borderRadius:"50%", background:T.color.surfaceLowest, boxShadow:"0 1px 2px rgba(3,22,50,0.2)", transition:"left 0.15s" },
   switchKnobOn: { left:14 },
-  lessonSwitchNote: { fontSize:12, color:T.color.onSurfaceVariant, fontFamily:T.font.sans },
   lessonSwitchFailed: { color:T.color.error },
-  lessonStudyBtn: { padding:"9px 18px", border:"none", borderRadius:T.radius.md, background:T.color.surfaceLow, color:T.color.primary, fontSize:12, fontWeight:600, fontFamily:T.font.sans, cursor:"pointer", whiteSpace:"nowrap", flexShrink:0, boxShadow:T.shadow.focus },
   empty: { textAlign:"center", padding:60, color:T.color.onSurfaceVariant, fontFamily:T.font.sans },
   sessionDone: { textAlign:"center", padding:24, background:T.color.surfaceLow, borderRadius:T.radius.xl, marginTop:12 },
   lessonProgress: { fontSize:12, color:T.color.onSurfaceVariant, fontFamily:T.font.sans, fontWeight:600, whiteSpace:"nowrap", fontVariantNumeric:"tabular-nums", flexShrink:0 },

@@ -52,6 +52,8 @@ import { useAnswerDispute, acceptedLine } from "./useAnswerDispute";
 import { VerdictMark, VERDICT_INK, MARKED_STYLE as M } from "./VerdictMark";
 import { BYOK_REQUIRED, BAD_KEY } from "./lib/anthropicKey";
 import { startOfLocalDay } from "./lib/studyDay";
+import { lessonOfExercises } from "./lib/lessonMastery";
+import MasteredBadge from "./MasteredBadge";
 
 // ── The course on show ───────────────────────────────────────────────────
 // The pack the page was last drawn with. The app shows one course at a time
@@ -265,7 +267,9 @@ function tutorExercise(lesson, latest, again, focusKey) {
 }
 
 // ── The page ─────────────────────────────────────────────────────────────
-export default function ExercisesPage({ pack, user, view, setView, onNeedKey, onTutorContext, openChat, notes = null }) {
+// `mastered`: the lessons whose test was passed (lib/lessonTest.js), shown
+// with a Mastered badge on the list and on the lesson's own page.
+export default function ExercisesPage({ pack, user, view, setView, onNeedKey, onTutorContext, openChat, notes = null, mastered = null }) {
   P = pack;
   const store = useAnswers(user?.id);
   const [again, setAgain] = useState(() => readAgain(user?.id));
@@ -305,6 +309,7 @@ export default function ExercisesPage({ pack, user, view, setView, onNeedKey, on
             store={store}
             again={again}
             startAgain={startAgain}
+            mastered={!!mastered?.has(lessonOfExercises(lesson.id))}
             onBack={() => setView({ lesson: null })}
             onNeedKey={onNeedKey}
             onTutorContext={onTutorContext}
@@ -313,10 +318,8 @@ export default function ExercisesPage({ pack, user, view, setView, onNeedKey, on
           />
         ) : (
           <>
+            {/* No intro line under the heading (owner, 2026-11-26). */}
             <h1 style={S.h1}>Exercises</h1>
-            <p style={S.intro}>
-              The written exercises from each lesson’s sheet. Type your answer and press Enter: the answer key marks it straight away, and Claude marks any answer the key doesn’t have.
-            </p>
             {/* Under the course's four stages, as the Lessons page on
                 Flashcards is (owner, 2026-11-07). */}
             {P.EXERCISE_GROUPS.map((stage) => {
@@ -335,7 +338,10 @@ export default function ExercisesPage({ pack, user, view, setView, onNeedKey, on
                     return (
                       <button key={l.id} type="button" className="ex-row" style={S.row} onClick={() => setView({ lesson: l.id })} data-exercise-lesson={l.id}>
                         <span style={S.rowMain}>
-                          <span style={S.rowTitle}>{l.title}</span>
+                          <span style={S.rowTitle}>
+                            {l.title}
+                            {mastered?.has(lessonOfExercises(l.id)) && <MasteredBadge small style={{ marginLeft: 8 }} />}
+                          </span>
                           <span style={S.rowCount}>{store.loading ? `${t.items} questions` : countLine(t)}</span>
                         </span>
                         <span style={S.bar} aria-hidden="true">
@@ -355,7 +361,7 @@ export default function ExercisesPage({ pack, user, view, setView, onNeedKey, on
 }
 
 // ── One lesson's exercises ───────────────────────────────────────────────
-function LessonExercises({ user, lesson, store, again, startAgain, onBack, onNeedKey, onTutorContext, openChat, notes }) {
+function LessonExercises({ user, lesson, store, again, startAgain, mastered = false, onBack, onNeedKey, onTutorContext, openChat, notes }) {
   const t = tally(lesson, store.latest, again);
   const listRef = useRef(null);
 
@@ -404,7 +410,10 @@ function LessonExercises({ user, lesson, store, again, startAgain, onBack, onNee
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
         All exercises
       </button>
-      <h1 style={S.h1}>{lesson.title}</h1>
+      <h1 style={S.h1}>
+        {lesson.title}
+        {mastered && <MasteredBadge style={{ marginLeft: 10, position: "relative", top: -3 }} />}
+      </h1>
       <div style={S.byline}>
         <span data-exercises-count>{countLine(t)}</span>
         {notes && (
@@ -437,6 +446,88 @@ function LessonExercises({ user, lesson, store, again, startAgain, onBack, onNee
         ))}
       </div>
     </>
+  );
+}
+
+// ── A lesson test's exercise items (lib/lessonTest.js) ───────────────────
+// The answers, as this page keeps them, for the test page to sample from and
+// to mark with: the same store, so an item answered there shows here too.
+export const useExerciseAnswers = useAnswers;
+// The lesson test (Spanish only) draws these pieces without the page, so it
+// names their course first.
+export const setExercisesPack = (pack) => { P = pack; };
+
+// The first answer to an item given at or after `since` (the test's start):
+// the store holds each item's latest, and an item answered in the test isn't
+// asked again there, so its latest is that answer unless it was answered
+// again on this page since.
+export function testAnswer(store, key, since) {
+  const a = store.latest[key];
+  if (!a) return null;
+  if (a.pending) return a;
+  return at(a.answeredAt) >= at(since) ? a : null;
+}
+
+// The sampled items in sheet order, answered as on a lesson's page but with
+// no Hint. One list numbered 1 to 20, with each exercise's instruction above
+// its first item, and no box or Ejercicio heading per exercise (owner,
+// 2026-11-28: "Grammar should be one section (and stop keeping the numbers
+// from the original exercise, they should obviously be sequential for the
+// test)").
+export function TestExerciseItems({ user, keys, since, onNeedKey, start = 1 }) {
+  const store = useAnswers(user?.id);
+  const listRef = useRef(null);
+  const focusNext = useCallback((fromKey) => {
+    const items = [...(listRef.current?.querySelectorAll("[data-ex-item]") || [])];
+    const i = items.findIndex((el) => el.dataset.exItem === fromKey);
+    const next = items.slice(i + 1).find((el) => el.dataset.exState === "open");
+    const input = next?.querySelector("input, textarea, button[data-truth]");
+    if (input) {
+      input.focus({ preventScroll: true });
+      input.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    }
+  }, []);
+  const groups = [];
+  let number = start - 1;
+  for (const key of keys) {
+    const found = findItem(P.EXERCISES_BY_ID, key);
+    if (!found) continue;
+    const id = `${found.lesson.id}/${found.exercise.n}`;
+    let g = groups[groups.length - 1];
+    if (!g || g.id !== id) { g = { id, exercise: found.exercise, entries: [] }; groups.push(g); }
+    g.entries.push({ key, item: found.item, number: ++number });
+  }
+  if (store.loading) return <p style={S.intro}>Loading your answers…</p>;
+  return (
+    <div ref={listRef}>
+      {groups.map(({ id, exercise, entries }, gi) => (
+        <div key={id} data-test-exercise={id}>
+          <div style={gi === 0 ? S.testInstr : { ...S.testInstr, ...S.testInstrNext }}>
+            <div style={S.exInstr}><Rich text={exercise.instruction} /></div>
+            <div style={S.exEnglish}>{exercise.english}</div>
+            {exercise.example && <div style={S.exExample}><Rich text={exercise.example} /></div>}
+          </div>
+          <ol style={S.testItems}>
+            {entries.map((e) => (
+              <Item
+                key={e.key}
+                user={user}
+                item={e.item}
+                itemKeyValue={e.key}
+                number={e.number}
+                answer={testAnswer(store, e.key, since)}
+                store={store}
+                focusNext={focusNext}
+                onNeedKey={onNeedKey}
+                gapW={gapWidth(exercise.items)}
+                noHint
+                inTest
+              />
+            ))}
+          </ol>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -512,7 +603,10 @@ const gapWidth = (items) => `${Math.max(9, Math.min(24, Math.max(0, ...items.fla
 
 let ticketSeq = 0;
 
-function Item({ user, item, itemKeyValue: key, number, answer, store, focusNext, onNeedKey, gapW }) {
+// `noHint`: no Hint button, in a lesson test (lib/lessonTest.js). `inTest`:
+// the number sits on the line of the sentence's first words, as it should
+// (owner, 2026-11-28: "fix the janky element alignments"), not above them.
+function Item({ user, item, itemKeyValue: key, number, answer, store, focusNext, onNeedKey, gapW, noHint = false, inTest = false }) {
   const kind = kindOf(item);
   const draftKey = `${user?.id}|${key}`;
   const [typed, setTypedState] = useState(() => drafts.get(draftKey) ?? emptyTyped(item));
@@ -598,8 +692,8 @@ function Item({ user, item, itemKeyValue: key, number, answer, store, focusNext,
 
   const state = !open ? (answer.pending ? "checking" : "done") : "open";
   return (
-    <li ref={itemRef} style={S.item} data-ex-item={key} data-ex-state={state} data-ex-kind={kind}>
-      <span style={S.itemNum}>{number}</span>
+    <li ref={itemRef} style={inTest ? S.testItem : S.item} data-ex-item={key} data-ex-state={state} data-ex-kind={kind}>
+      <span style={inTest ? S.testItemNum : S.itemNum} data-ex-number>{number}</span>
       <div style={S.itemBody}>
         {open ? (
           <>
@@ -682,7 +776,7 @@ function Item({ user, item, itemKeyValue: key, number, answer, store, focusNext,
                 )}
                 <button
                   type="button"
-                  style={{ ...S.btn, ...(isAnswered(item, typed) ? null : S.btnOff) }}
+                  style={{ ...S.btn, ...(item.long ? null : { alignSelf: "stretch" }), ...(isAnswered(item, typed) ? null : S.btnOff) }}
                   disabled={!isAnswered(item, typed)}
                   onClick={check}
                   data-ex-check
@@ -695,7 +789,7 @@ function Item({ user, item, itemKeyValue: key, number, answer, store, focusNext,
                 the same line (owner, 2026-11-02: "what about Hint bottom left
                 aligned to your answer type space"). It goes once the whole
                 answer shows. */}
-            <div style={kind === "gaps" ? S.hintRow : { ...S.hintRow, ...S.hintRowUnder }}>
+            {!noHint && <div style={kind === "gaps" ? S.hintRow : { ...S.hintRow, ...S.hintRowUnder }}>
               {hint < levels && (
                 <button
                   type="button"
@@ -713,7 +807,7 @@ function Item({ user, item, itemKeyValue: key, number, answer, store, focusNext,
                   <b>Hint:</b> <span style={S.hintText}>{hintText(item, hint)}</span>
                 </span>
               )}
-            </div>
+            </div>}
             {problem && (
               <div style={S.inlineError} role="alert">
                 {problem.message}
@@ -796,7 +890,7 @@ function Marked({ item, answer, user, store }) {
       {dispute.state?.step === "declined" && (
         <div style={M.says} data-ex-dispute-reason>
           {dispute.state.reasoning}{" "}
-          <button type="button" style={S.link} onClick={() => dispute.send(true)} data-ex-accept-anyway>Accept anyway</button>
+          {!dispute.state.decided && <button type="button" style={S.link} onClick={() => dispute.send(true)} data-ex-accept-anyway>Accept anyway</button>}
         </div>
       )}
       {(dispute.state?.step === "accepted" || answer.accepted) && (
@@ -854,6 +948,13 @@ const S = {
   heading: { margin: "14px 0 2px", fontSize: 12, fontWeight: 800, letterSpacing: "0.06em", color: T.color.primary },
   item: { display: "flex", gap: 12, padding: "12px 0", borderTop: `1px solid ${LINE}` },
   itemNum: { width: 22, flexShrink: 0, paddingTop: 2, fontSize: 12, fontWeight: 700, color: "rgba(3,22,50,0.4)", fontVariantNumeric: "tabular-nums" },
+  // A lesson test's Grammar: one list inside the part's own box. The number
+  // shares the baseline of the item's first line.
+  testItems: { listStyle: "none", margin: "10px 0 0", padding: 0 },
+  testItem: { display: "flex", alignItems: "baseline", gap: 12, padding: "12px 0", borderTop: `1px solid ${LINE}` },
+  testItemNum: { width: 22, flexShrink: 0, fontSize: 12, fontWeight: 700, color: "rgba(3,22,50,0.4)", fontVariantNumeric: "tabular-nums" },
+  testInstr: { paddingTop: 4 },
+  testInstrNext: { paddingTop: 22, borderTop: `1px solid ${LINE}` },
   itemBody: { flex: 1, minWidth: 0 },
   prompt: { fontFamily: T.font.serif, fontSize: 15.5, lineHeight: 1.9, color: T.color.primary },
   gap: { display: "inline-block", margin: "0 4px", padding: "1px 6px", borderWidth: 0, borderBottomWidth: 2, borderStyle: "solid", borderColor: "rgba(3,22,50,0.25)", borderRadius: 0, background: "rgba(3,22,50,0.035)", fontFamily: T.font.serif, fontSize: 15.5, color: T.color.primary, outline: "none", boxSizing: "content-box" },

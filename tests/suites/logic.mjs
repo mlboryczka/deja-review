@@ -721,6 +721,43 @@ console.log("\n  marking — Spanish articles and ¿ ¡, French unchanged");
      !ok("Siempre nos han encantado viajar", "Siempre nos ha encantado viajar", verbs) &&
      !ok("Yo en tu lugar no le decía nada", "Yo en tu lugar no le diría nada", verbs));
   ck("and a slip elsewhere in them is still close enough", ok("Ella no pudo venir aller", "Ella no pudo venir ayer", verbs));
+  // The owner, 2026-11-29: "ayer buqué" for "ayer busqué" is "literally a
+  // misspelling", so close enough, while the forms the list is there to catch
+  // stay wrong.
+  const gym = "Ayer busqué un gimnasio cerca del trabajo";
+  ck("a misspelt exact word is close enough: buqué for busqué, pse for puse, sesneta for sesenta",
+     matchAnswer("ayer buqué un gimnasio cerca del trabajo", gym, [], verbs).close === true &&
+     matchAnswer("Ayer pse la computadora en la sala", put, [], verbs).close === true &&
+     matchAnswer("Ayer busuqé un gimnasio cerca del trabajo", gym, [], verbs).match === false &&
+     ok("sesneta", "sesenta", verbs));
+  ck("but the irregular part undone, another ending or another word on the list is still wrong",
+     !ok("Ayer buscé un gimnasio cerca del trabajo", gym, verbs) && !ok("Quero un café", "Quiero un café", verbs) &&
+     !ok("Ella pedió la cuenta", "Ella pidió la cuenta", verbs) && !ok("Ellos dormieron bien", "Ellos durmieron bien", verbs) &&
+     !ok("Ayer llegé tarde", "Ayer llegué tarde", verbs) && !ok("Él leió el libro", "Él leyó el libro", verbs) &&
+     !ok("Ayer empezé a trabajar", "Ayer empecé a trabajar", verbs) && !ok("No conoco el centro", "No conozco el centro", verbs) &&
+     !ok("Salo a las ocho", "Salgo a las ocho", verbs) && !ok("Ayer pusa la computadora en la sala", put, verbs) &&
+     !ok("setenta", "sesenta", verbs) && !ok("Ella no pude venir", "Ella no puede venir", verbs));
+  // The owner, 2026-11-29: "any card that asks for american should accept
+  // either spanish translation".
+  const { withSameWords } = await import("../../src/lib/spanishSameWords.js");
+  const same = (typed, answer, opts) => matchAnswer(typed, answer, withSameWords([answer]), opts);
+  ck("estadounidense and americano answer for each other, typing Spanish",
+     same("tu eres estadounidense", "Tú eres americano", verbs).match === true &&
+     same("¿Vos sos estadounidense?", "¿Vos sos americano?", verbs).match === true &&
+     same("americano", "estadounidense", { ...verbs, articles: "es" }).match === true &&
+     same("americana", "estadounidense", { ...verbs, articles: "es" }).match === true &&
+     same("Jessica y James son americanos", "Jessica y James son estadounidenses", verbs).match === true &&
+     same("Soy americano, de Chicago", "Soy estadounidense, de Chicago", verbs).match === true);
+  ck("but another nationality is still wrong: mexicano for americano or estadounidense",
+     same("Tú eres mexicano", "Tú eres americano", verbs).match === false &&
+     same("mexicano", "estadounidense", { ...verbs, articles: "es" }).match === false);
+  ck("a misspelling of either is still close enough, and the other gender is right",
+     same("Tú eres amercano", "Tú eres americano", verbs).close === true &&
+     same("estadunidense", "estadounidense", { ...verbs, articles: "es" }).close === true &&
+     same("Tú eres americana", "Tú eres americano", verbs).match === true);
+  ck("no other word is touched",
+     withSameWords(["Soy de Sudamérica", "latinoamericano", "Lucía es mexicana"]).length === 0 &&
+     JSON.stringify(withSameWords(["estadounidense"])) === '["americano","americana"]');
   ck("se, not on the list, is never asked for as sé", ok("Mi esposa se lama Linda", "Mi esposa se llama Linda", verbs));
   // Code check 2026-11-07, no. 12: the tutor's grammar cards are marked exactly.
   ck("a tutor grammar card is marked exactly: bien qu'il pleut is not bien qu'il pleuve",
@@ -927,7 +964,9 @@ console.log("\n  reconcileLessons — a corrected English side reaches existing 
 {
   const es3 = SPANISH.LESSONS.find((l) => l.id === "leccion3");
   const card = es3.cards.find(([f]) => f === "¿Qué tienen sobre México?");
-  ck("the card shows (ustedes), last, where the prompt keeps it", /\(ustedes\)$/.test(card[1]), card[1]);
+  // Owner, 2026-11-29: "what do you mean what do you have". The shown English
+  // (the first answer) says "(all)" and gives a setting.
+  ck("the card's first English says who you is and gives a setting", /^What do you \(all\) have about Mexico\? \(e\.g\. books, at a bookstore\) \//.test(card[1]), card[1]);
   const key = lessonCardKey(card[0]);
   const row = (b, extra = {}) => ({ f: card[0], b, row_id: 9, source: lessonSource("leccion3", key), fsrs_state: 2, en_fsrs_state: 2, ...extra });
   const LESSON = { id: "leccion3", cards: [card] };

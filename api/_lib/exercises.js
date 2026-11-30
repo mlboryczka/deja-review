@@ -55,6 +55,7 @@ import { FRENCH_MARKING } from "../../src/lib/frenchMarking.js";
 import { UnreadableReply } from "./podcastQuestions.js";
 import { claudeError } from "./podcasts.js";
 import { missingTable } from "../../src/lib/dealLog.js"; // migration_022 missing
+import { DECISIONS_TABLE, answerKey, decisionRow, saveDecision, itemAccepted, itemRejected, DECIDED_WRONG, DECIDED_RIGHT_EXERCISE } from "../../src/lib/answerDecisions.js";
 
 export const MARK_MODEL = "claude-opus-5-5";
 // The student is waiting on the page for this one sentence.
@@ -83,7 +84,7 @@ Verdicts:
 - Any other missing or wrong accent, and a missing ñ, is no slip at all: the answer is 'right' if it is otherwise right ('estan' for 'están', 'esta' for the verb 'está', 'tu' for 'tú', 'como' for 'cómo', 'manana' for 'mañana'). But an accent that changes a verb's tense or person is never forgiven: see 'wrong'.
 - 'wrong': anything else: a different word, including a different one- or two-letter word ('me' for 'se', 'de' for 'en'), a word left out or added, a word off by more than one letter, which isn't two slips ('suena' for 'sonó', 'eres' for 'es', 'despertes' for 'despiertas'), a wrong meaning, or an answer that doesn't do what the instruction asks (for example the present when the exercise asks for the preterite).
 - A verb in the wrong form is always 'wrong', even one letter off, because it is not a misspelling: another real form of the verb, in another person, tense or mood ('pones' for 'pone' with 'usted', 'trabajo' for 'trabajé', 'se vistan' for 'se visten', 'despiertes' for 'despiertas'); an accent that changes the verb's tense or person ('hablo' for 'habló', 'llego' for 'llegó', 'busque' for 'busqué'); and a made-up form that comes from a wrong stem or ending ('fuemos' for 'fuimos', 'tuvio' for 'tuvo', 'pongio' for 'pongo', 'venemos' for 'venimos', 'hize' for 'hizo', 'dormo' for 'duermo').
-- A word of the wrong gender or number is always 'wrong', even one letter off, because it is not a misspelling: an article, a demonstrative, an adjective or a noun that doesn't agree ('la mapa' for 'el mapa', 'las problemas' for 'los problemas', 'la despertador' for 'el despertador', 'este días' for 'estos días', 'a la seis' for 'a las seis', 'de la' for 'del', 'agotado' for 'agotada' about a woman, 'son nuevo' for 'son nuevos'). So is a demonstrative of the wrong distance ('estos', near the speaker, for 'esos', near the person spoken to, where the item says '(cerca de ti)'). But where the item doesn't say whether a man or a woman is meant, either gender is right ('cansado' or 'cansada' for 'I am tired').
+- A word of the wrong gender or number is always 'wrong', even one letter off, because it is not a misspelling: an article, a demonstrative, an adjective or a noun that doesn't agree ('la mapa' for 'el mapa', 'las problemas' for 'los problemas', 'la despertador' for 'el despertador', 'este días' for 'estos días', 'a la seis' for 'a las seis', 'de la' for 'del', 'agotado' for 'agotada' about a woman, 'son nuevo' for 'son nuevos'). So is a demonstrative of the wrong distance ('estos', near the speaker, for 'esos', near the person spoken to, where the sentence puts it near the person spoken to ('que tienes ahí')). But where the item doesn't say whether a man or a woman is meant, either gender is right ('cansado' or 'cansada' for 'I am tired').
 - ${PUNCTUATION_RULE}
 - For a gap item the learner typed only the words in [brackets]; judge those words in their sentence.
 - For a true-or-false item the learner already chose Verdadero or Falso correctly; judge the sentence that confirms or corrects the statement: it must agree with the lesson's text and be correct Spanish.
@@ -250,11 +251,11 @@ export function hintsShown(item, n) {
 // { status, json }. `apiKey` is a function returning resolveAnthropicKey's
 // { key } or { error, code, status }, called only when Claude is needed.
 // `ask` stands in for askMark in the tests.
-export async function handleExerciseRequest({ body, user, store, apiKey, ask = askMark, review = askReview }) {
-  if (body?.action === "dispute") return handleDispute({ body, user, store, apiKey, review });
+export async function handleExerciseRequest({ body, user, store, apiKey, ask = askMark, review = askReview, isOwner = false }) {
+  if (body?.action === "dispute") return handleDispute({ body, user, store, apiKey, review, isOwner });
   if (body?.action !== "answer") return reply(400, { error: "Unknown request.", code: "bad_request" });
   const C = courseOf(body.course);
-  const { isAnswered, markByKey, typedText, matchesAccepted } = C.marking;
+  const { isAnswered, markByKey, typedText, matchesAccepted, keyAnswer } = C.marking;
   const found = findItem(C.exercises, body.key) || findItem(C.dialogues, body.key);
   if (!found) return reply(400, { error: "That exercise isn’t in the app any more. Reload the page.", code: "no_item" });
   const { lesson, exercise, item } = found;
@@ -264,8 +265,17 @@ export async function handleExerciseRequest({ body, user, store, apiKey, ask = a
   if (line.length > MAX_TYPED) return reply(400, { error: "That answer is too long to mark.", code: "too_long" });
 
   let answer;
-  // An answer the student had accepted before is right, as the key's own are.
-  const byKey = matchesAccepted(await acceptedLines(store, user, body.key), line) ? { verdict: "right" } : markByKey(item, typed);
+  // An answer the student had accepted before is right, as the key's own are,
+  // and so is one the owner accepted for every student. One the owner marked
+  // wrong for every student is wrong unless the key itself takes it
+  // (src/lib/answerDecisions.js).
+  const decided = await decidedLines(store, body.key);
+  const keyed = markByKey(item, typed);
+  const byKey = matchesAccepted([...itemAccepted(await acceptedLines(store, user, body.key), decided, body.key)], line)
+    ? { verdict: "right" }
+    : itemRejected(decided, body.key, line) && keyed?.verdict !== "right"
+      ? { verdict: "wrong", correct: keyed?.correct || keyAnswer(item) }
+      : keyed;
   if (byKey) {
     answer = { verdict: byKey.verdict, note: "", correct: byKey.correct || "", markedBy: "key" };
   } else {
@@ -329,7 +339,7 @@ export const REVIEW_SYSTEM = `You look again at one answer from an English-speak
 You are given the lesson, the exercise's instruction in Spanish and in English, the sheet's example if it has one, the item, the answers the key accepts (for free writing, one example of a good answer), the lesson's text when the exercise is about it, the learner's answer, and how the app marked it.
 
 Verdicts:
-- 'accept': correct Spanish (or correct English, where the item asks for English) that does what the item and the instruction ask, which a Latin American Spanish teacher would accept, even if it differs from the key. Judge by the English the learner is shown: a correct translation of those English words is fine even where the key's wording or the lesson's text fits the conversation better ('Veo' for 'I see', where the text says 'Ya veo'). A missing or wrong accent, and a missing ñ, never count against it unless the accent changes a verb's tense or person. A word of the wrong gender or number ('la mapa' for 'el mapa'), or a demonstrative of the wrong distance ('estos' for 'esos' where the item says '(cerca de ti)'), is a real mistake, even one letter off. ${PUNCTUATION_RULE}
+- 'accept': correct Spanish (or correct English, where the item asks for English) that does what the item and the instruction ask, which a Latin American Spanish teacher would accept, even if it differs from the key. Judge by the English the learner is shown: a correct translation of those English words is fine even where the key's wording or the lesson's text fits the conversation better ('Veo' for 'I see', where the text says 'Ya veo'). A missing or wrong accent, and a missing ñ, never count against it unless the accent changes a verb's tense or person. A word of the wrong gender or number ('la mapa' for 'el mapa'), or a demonstrative of the wrong distance ('estos' for 'esos' where the sentence puts it near the person spoken to ('que tienes ahí')), is a real mistake, even one letter off. ${PUNCTUATION_RULE}
 - ${EITHER_YOU_RULE}
 - 'reject': it has a real mistake.
 - 'uncertain': whether it is right depends on something the item doesn't settle.
@@ -411,7 +421,18 @@ async function acceptedLines(store, user, key) {
   }
 }
 
-async function handleDispute({ body, user, store, apiKey, review }) {
+// The owner's decisions on one item, as answerDecisions' `items` has them:
+// { [key]: [{ key, answer, says }] }. None before migration_039.
+async function decidedLines(store, key) {
+  try {
+    const got = await store?.decisions?.(key);
+    return got?.error ? {} : { [key]: got?.list || [] };
+  } catch {
+    return {};
+  }
+}
+
+async function handleDispute({ body, user, store, apiKey, review, isOwner = false }) {
   const C = courseOf(body.course);
   const found = findItem(C.exercises, body.key) || findItem(C.dialogues, body.key);
   if (!found) return reply(400, { error: "That exercise isn’t in the app any more. Reload the page.", code: "no_item" });
@@ -420,6 +441,18 @@ async function handleDispute({ body, user, store, apiKey, review }) {
   if (!plain(line)) return reply(400, { error: "There’s no answer to look at.", code: "empty" });
   if (line.length > MAX_TYPED) return reply(400, { error: "That answer is too long to look at.", code: "too_long" });
   const marked = VERDICTS.includes(body.verdict) ? body.verdict : null;
+
+  // An answer the owner has already decided for every student gets that
+  // decision, with nobody asked and nothing kept; one decided wrong can't be
+  // accepted anyway. The owner's own presses are their decisions.
+  if (!isOwner) {
+    const says = (await decidedLines(store, body.key))[body.key]?.find((d) => d.key === answerKey(line))?.says;
+    if (says === "reject") {
+      if (body.force === true) return reply(409, { error: DECIDED_WRONG, code: "decided" });
+      return reply(200, { verdict: "reject", reasoning: DECIDED_WRONG, decided: true, saved: false });
+    }
+    if (says === "accept") return reply(200, { verdict: "accept", reasoning: DECIDED_RIGHT_EXERCISE, decided: true, saved: true });
+  }
 
   let result;
   if (body.force === true) {
@@ -465,6 +498,15 @@ async function handleDispute({ body, user, store, apiKey, review }) {
     saved = { error: e };
   }
   if (saved?.error) console.error(`[exercises] ${C.disputes} write failed:`, saved.error?.message || saved.error);
+  // The owner's own press is their decision for every student: accepted means
+  // right, a refusal wrong until they press Accept anyway.
+  if (isOwner && store?.decide) {
+    const kept = await store.decide(decisionRow({
+      course: C.id, kind: "exercise", item: body.key, answer: line,
+      says: result.accepted ? "accept" : "reject", from_table: C.disputes,
+    })).catch((e) => ({ error: e?.message || String(e) }));
+    if (kept?.error) console.error("[exercises] answer_decisions write failed:", kept.error);
+  }
   return reply(200, {
     verdict: result.forced ? "accept" : result.review,
     reasoning: result.reasoning,
@@ -502,6 +544,13 @@ export function supabaseExerciseStore(db, course = "es") {
       const { error } = await db.from(disputesTable).insert(row);
       return { error };
     },
+    // The owner's decisions on one item (migration_039).
+    async decisions(key) {
+      const { data, error } = await db.from(DECISIONS_TABLE).select("answer, answer_key, says")
+        .eq("course", course === "fr" ? "fr" : "es").eq("kind", "exercise").eq("item", key);
+      return { list: (data || []).map((r) => ({ key: r.answer_key, answer: r.answer, says: r.says })), error };
+    },
+    decide: (row) => saveDecision(db, row),
   };
 }
 

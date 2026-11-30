@@ -13,11 +13,69 @@
 // recording heard, so re-marking it against the key would override that.
 
 import { EXERCISES_BY_ID } from "../data/exercises/es/index.js";
-import { DIALOGUES_BY_ID } from "../data/exercises/es/dialogues.js";
+import { DIALOGUES_BY_ID, DIALOGUE_OF } from "../data/exercises/es/dialogues.js";
 import { markedNow, acceptedNow, findItem } from "./exerciseMarking.js";
 import { DIALOGUE_PREFIX } from "./dialogueRounds.js";
 import { loadAccepted } from "./exerciseApi.js";
-import { masteryByLesson, answerDays, lessonRating } from "./lessonMastery.js";
+import { masteryByLesson, answerDays, lessonRating, lessonOfKey } from "./lessonMastery.js";
+import { sectionPools, statsQuestions, testSpans, inTest } from "./lessonTest.js";
+import { summarize, retrievability } from "./progress.js";
+import { sideOf, directionsOf } from "./directions.js";
+import { lessonIdOf } from "./lessonSource.js";
+import { State } from "./spacedRepetition.js";
+
+const NO_SCORE = { total: 0, right: 0, almost: 0, tried: 0, hinted: 0, first: null, last: null };
+
+// Each Spanish lesson's three rows on Stats (owner, 2026-11-29): the lesson
+// test's own sections over the same questions (lib/lessonTest.js
+// sectionPools), with every answer given in a test counting.
+//   vocab      the word cards' seen / ~N remembered, as Words was (both ways
+//              round for a word), and their row ids for the week's change
+//   grammar    the conjugation and grammar items right, out of all of them
+//   sentences  the dialogue's lines and the sheets' sentences right, plus each
+//              sentence card's chance of being right into Spanish (the way the
+//              test asks it), out of all of them
+// `lessons` are the course's lessons (id and cards, as the catalogue has
+// them), `cards` the student's deck, `tests` their lesson tests as kept.
+export function lessonRows({ answers, tests, lessons, cards, now = Date.now() }) {
+  const spans = testSpans(tests);
+  const isTest = (a, at) => inTest(spans[lessonOfKey(a.key)], a.key, at);
+  const deckOf = new Map();
+  for (const c of cards || []) {
+    const id = lessonIdOf(c);
+    if (!id) continue;
+    if (!deckOf.has(id)) deckOf.set(id, []);
+    deckOf.get(id).push(c);
+  }
+  const questions = {};
+  for (const l of lessons || []) {
+    const sheets = [EXERCISES_BY_ID[l.id], EXERCISES_BY_ID[`${l.id}-anexo`]].filter(Boolean);
+    const dialogue = DIALOGUE_OF[l.id] || null;
+    if (!sheets.length && !dialogue) continue;
+    const front = new Map((l.cards || []).map(([f, , , section]) => [f, section || ""]));
+    questions[l.id] = statsQuestions(sectionPools({ cards: deckOf.get(l.id) || [], sectionOf: (c) => front.get(c.f) || "", sheets, dialogue }));
+  }
+  const scores = masteryByLesson({ exercisesById: EXERCISES_BY_ID, dialoguesById: DIALOGUES_BY_ID, answers, isTest, questions });
+  const out = {};
+  for (const [id, q] of Object.entries(questions)) {
+    const s = scores[id] || {};
+    let chance = 0, seen = 0;
+    for (const c of q.sentenceCards) {
+      const dirs = directionsOf(c);
+      const side = sideOf(c, dirs.includes("en") ? "en" : dirs[0]);
+      if ((side.fsrs_state ?? State.New) !== State.New) seen++;
+      chance += retrievability(side, now);
+    }
+    const w = s.sentences || NO_SCORE;
+    out[id] = {
+      vocab: summarize(q.vocab, now),
+      vocabIds: q.vocab.map((c) => c.row_id).filter((x) => x != null),
+      grammar: s.grammar || NO_SCORE,
+      sentences: { ...w, total: w.total + q.sentenceCards.length, right: w.right + chance, tried: w.tried + seen, cards: q.sentenceCards.length },
+    };
+  }
+  return out;
+}
 
 const PAGE = 1000;
 const missingColumn = (e) => e && (e.code === "42703" || /column/i.test(e.message || ""));
@@ -58,7 +116,9 @@ export async function loadSpanishMastery({ supabase, userId }) {
   if (!rows) return null;
   const answers = rows.map((r) => answerForStats(r, accepted));
   return {
-    byLesson: masteryByLesson({ exercisesById: EXERCISES_BY_ID, dialoguesById: DIALOGUES_BY_ID, answers }),
+    // The lessons' rows, worked out when Stats draws them: they change with
+    // the deck and the tests (lessonRows above).
+    rowsFor: ({ tests, lessons, cards, now }) => lessonRows({ answers, tests, lessons, cards, now }),
     days: answerDays(answers),
     rate: lessonRating,
   };

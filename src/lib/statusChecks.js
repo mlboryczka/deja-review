@@ -391,14 +391,22 @@ function checkOnePerDay(idx, ctx) {
 // again once nothing in it was left (2026-10-27, the owner; lib/sessionQueue.js
 // practiceSession): such answers are never counted, and the set's record says
 // which cards it dealt for practice.
-function inPractice(idx, row) {
+//
+// A lesson test's cards (2026-11-29, the owner: "Test card answers count as
+// normal reviews") are dealt as "test": an answer counts unless the card was
+// already answered that day, so one left uncounted is no fault either.
+function inSetOf(idx, row, buckets) {
   const at = ms(row.answered_at);
   const tz = idx.tzOf(row);
   const day = dayNo(at, tz);
   const k = keyOf(row.card_id, row.direction);
   return idx.sets.some((s) => ms(s.dealt_at) <= at + 1000 && dayNo(ms(s.dealt_at), idx.tzOf(s)) === day &&
-    [...(s.items || []), ...(s.kept || [])].some((x) => x.b === "practice" && keyOf(x.c, x.d) === k));
+    [...(s.items || []), ...(s.kept || [])].some((x) => buckets.includes(x.b) && keyOf(x.c, x.d) === k));
 }
+const inPractice = (idx, row) => inSetOf(idx, row, ["practice", "test"]);
+// An answer to a card dealt in a lesson's test, which may come before the
+// card is due: the test asks what it picked, due or not.
+const inTestSet = (idx, row) => inSetOf(idx, row, ["test"]);
 
 // A counted answer earlier the same study day, before the window: the first
 // answer of the window's day isn't then expected to count.
@@ -479,7 +487,7 @@ function checkNotEarly(idx, ctx) {
       // as the miss: not a card asked before it was due.
       const repeat = prev && prev.correct === false &&
         dayNo(ms(prev.answered_at), idx.tzOf(r)) === dayNo(ms(r.answered_at), idx.tzOf(r));
-      if (prev && ctx.inWindow(r) && r.state_before !== State.New && !repeat) {
+      if (prev && ctx.inWindow(r) && r.state_before !== State.New && !repeat && !inTestSet(idx, r)) {
         answersChecked++;
         const tz = idx.tzOf(r);
         const dueDay = dayNo(ms(prev.due_after), tz);
@@ -498,8 +506,9 @@ function checkNotEarly(idx, ctx) {
     const at = ms(d.dealt_at);
     const tz = idx.tzOf(d);
     for (const it of d.items || []) {
-      // Dealt for practice, whatever its due date (practiceSession).
-      if (it.b === "practice") continue;
+      // Dealt for practice, or for a lesson's test, whatever its due date
+      // (practiceSession, testSession).
+      if (it.b === "practice" || it.b === "test") continue;
       const s = stateAt(idx, it.c, it.d, at);
       if (!s.known) continue;
       dealtChecked++;
@@ -549,8 +558,9 @@ function checkDueFirst(idx, ctx) {
   let checked = 0;
   for (const d of idx.sets) {
     if (!ctx.dealJudged(d)) continue;
-    // A lesson gone through again is dealt once nothing in it is due.
-    if ((d.items || []).length && d.items.every((x) => x.b === "practice")) continue;
+    // A lesson gone through again is dealt once nothing in it is due, and a
+    // lesson's test deals what it picked.
+    if ((d.items || []).length && d.items.every((x) => x.b === "practice" || x.b === "test")) continue;
     const at = ms(d.dealt_at);
     const tz = idx.tzOf(d);
     const today = dayNo(at, tz);

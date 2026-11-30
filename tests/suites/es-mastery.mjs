@@ -117,6 +117,60 @@ console.log("\nAnswers said in class");
   ck("class answers count in Grammar and Text", m.grammar.tried === 1 && m.grammar.right === 0 && m.text.tried === 1 && m.text.right === 1);
 }
 
+// Owner, 2026-11-29: "doing the tests should count towards the stats", "i
+// should always be able to take the test", and Stats rows "become the test's
+// three sections, covering the same questions".
+console.log("\nA lesson test's answers always count");
+{
+  const { testSpans, inTest, withAttemptStarted, withAttemptEnded, attemptsOf } = await import("../../src/lib/lessonTest.js");
+  const { lessonOfKey } = await import("../../src/lib/lessonMastery.js");
+  const ms = (iso) => Date.parse(iso);
+  const spans = testSpans({ leccion1: { att: [[ms("2026-11-28T16:57:50Z"), ms("2026-11-28T17:02:14Z")]] } });
+  const isTest = (a, t) => inTest(spans[lessonOfKey(a.key)], a.key, t);
+  const c = countedAnswers([ans("leccion1/1/1", "wrong", "2026-11-27T21:00Z"), ans("leccion1/1/1", "right", "2026-11-28T17:00Z")], { isTest });
+  ck("a test answer the next day replaces the one that counted", c.get("leccion1/1/1").verdict === "right");
+  const c2 = countedAnswers([ans("leccion1/1/1", "wrong", "2026-11-27T21:00Z"), ans("leccion1/1/1", "right", "2026-11-28T18:00Z")], { isTest });
+  ck("an answer on the Exercises page after the test still waits a week", c2.get("leccion1/1/1").verdict === "wrong");
+  const c3 = countedAnswers([ans("dialogo-leccion1/1/2", "wrong", "2026-11-26T12:53Z"), ans("dialogo-leccion1/1/2", "right", "2026-11-28T17:01Z")], { isTest });
+  ck("a dialogue line answered in the test counts too", c3.get("dialogo-leccion1/1/2").verdict === "right");
+  const c4 = countedAnswers([ans("leccion1/1/1", "right", "2026-11-28T17:00Z"), ans("leccion1/1/1", "wrong", "2026-11-28T17:01Z")], { isTest });
+  ck("the latest test answer wins, right or wrong", c4.get("leccion1/1/1").verdict === "wrong");
+
+  const open = testSpans({ leccion3: { test: { started: "2026-11-28T23:59:16Z", items: [{ k: "leccion3/1/1" }], sentences: [] } } });
+  const isOpen = (a, t) => inTest(open[lessonOfKey(a.key)], a.key, t);
+  const c5 = countedAnswers([
+    ans("leccion3/1/1", "wrong", "2026-11-28T10:00Z"), ans("leccion3/1/1", "right", "2026-11-29T10:00Z"),
+    ans("leccion3/1/2", "wrong", "2026-11-28T10:00Z"), ans("leccion3/1/2", "right", "2026-11-29T10:00Z"),
+  ], { isTest: isOpen });
+  ck("a test under way takes answers to its own questions", c5.get("leccion3/1/1").verdict === "right");
+  ck("but not to the lesson's other questions", c5.get("leccion3/1/2").verdict === "wrong");
+
+  let att = withAttemptStarted([], "2026-11-28T13:39:04Z");
+  att = withAttemptStarted(att, "2026-11-28T16:37:01Z");
+  att = withAttemptEnded(att, ms("2026-11-28T17:02:14Z"));
+  ck("a restart and then a finish keep one span", att.length === 1 && att[0][0] === ms("2026-11-28T13:39:04Z") && att[0][1] === ms("2026-11-28T17:02:14Z"));
+  att = withAttemptStarted(att, "2026-12-03T10:00:00Z");
+  ck("a test days later is a span of its own, under way", att.length === 2 && att[1][1] === 0);
+  ck("a test begun before attempts were kept gets one", attemptsOf({ test: { started: "2026-11-28T23:59:16Z" } }).length === 1);
+}
+
+console.log("\nStats counts the test's own questions");
+{
+  const { sectionPools, statsQuestions } = await import("../../src/lib/lessonTest.js");
+  const { DIALOGUE_OF } = await import("../../src/data/exercises/es/dialogues.js");
+  const q = statsQuestions(sectionPools({ cards: [], sheets: [EXERCISES_BY_ID.leccion1], dialogue: DIALOGUE_OF.leccion1 }));
+  ck("Lesson 1's Grammar is Sheet 1's 16 conjugation items", q.grammar.length === 16 && q.grammar.every((k) => k.startsWith("leccion1/1/")), q.grammar.length);
+  ck("its Sentences are the dialogue's lines and Sheet 4's sentences",
+    q.sentenceKeys.some((k) => k.startsWith("dialogo-leccion1/")) && q.sentenceKeys.some((k) => k.startsWith("leccion1/4/")) &&
+    q.sentenceKeys.every((k) => k.startsWith("dialogo-leccion1/") || k.startsWith("leccion1/4/")));
+  ck("the word list and the true-or-false questions count in no row",
+    ![...q.grammar, ...q.sentenceKeys].some((k) => k.startsWith("leccion1/3/") || k.startsWith("leccion1/5/")));
+  const m = masteryByLesson({ exercisesById: EXERCISES_BY_ID, dialoguesById: DIALOGUES_BY_ID, answers: [], questions: { leccion1: q } }).leccion1;
+  ck("and Stats counts exactly those", m.grammar.total === 16 && m.sentences.total === q.sentenceKeys.length && !m.text);
+  const rated = lessonRating({ words: { total: 10, seen: 10, remembered: 9 }, grammar: { total: 16, right: 15, tried: 16 }, sentences: { total: 30, right: 20, tried: 25 } });
+  ck("the rating takes Sentences as its third part", rated === "learning");
+}
+
 const n = ck.fails();
 console.log(n ? `\n  FAILED: ${n}` : "\n  all checks passed");
 process.exit(n ? 1 : 0);

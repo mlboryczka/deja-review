@@ -44,9 +44,22 @@ const MONTHS_ES = [
 ];
 const TENSE_TURNS_ON = ["llovía", "estaba", "tenía", "pude"];
 
+// "American", which a card asking for it takes either way (owner,
+// 2026-11-29; src/lib/spanishSameWords.js). Held exact so that a near word
+// is wrong: "mexicano" is two letters from americano and passed as close
+// enough for "estadounidense" once americano was an answer, and "Tú eres
+// mexicano" for "Tú eres americano". The English gives no gender ("You are
+// American"), so the other gender counts as typing it.
+const AMERICAN_ES = [
+  ["americano", ["americano", "americana"]], ["americana", ["americana", "americano"]],
+  ["americanos", ["americanos", "americanas"]], ["americanas", ["americanas", "americanos"]],
+  ["estadounidense", ["estadounidense"]], ["estadounidenses", ["estadounidenses"]],
+];
+
 const same = (words) => words.map((w) => [w, [w]]);
 export const SPANISH_EXACT = new Map([
   ...same([...IRREGULAR_FORMS]), ...same(NUMBERS_ES), ...same(ORDINALS_ES), ...same(MONTHS_ES), ...same(TENSE_TURNS_ON),
+  ...AMERICAN_ES,
 ]);
 
 // English: each number and ordinal with its figure, twenty-one to

@@ -41,6 +41,7 @@ import { handleExerciseRequest, supabaseExerciseStore } from "./_lib/exercises.j
 import { testAppModulesOpenTo } from "../src/lib/testApp.js";
 import { allowIphoneApp } from "./_lib/cors.js";
 import { claudeError } from "./_lib/podcasts.js";
+import { decisionFor, decisionRow, saveDecision, DECIDED_RIGHT, DECIDED_WRONG } from "../src/lib/answerDecisions.js";
 
 export const config = { maxDuration: 60 };
 
@@ -110,6 +111,36 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Missing required fields" });
   }
 
+  // The owner's decided answers count for every student (owner, 2026-11-29:
+  // "it's an objective question, not subjective per student"; see
+  // src/lib/answerDecisions.js). A student's answer the owner has already
+  // decided gets that decision, with no model call and nothing kept, and one
+  // decided wrong can't be accepted anyway. The owner's own presses are their
+  // decisions, so the owner is never stopped by an earlier one.
+  const owner = isAdmin(user);
+  const db = serviceDb();
+  const course_ = spanish ? "es" : "fr";
+  const card = { course: course_, kind: "card", item: card_id, back: english, direction, answer: user_answer };
+  if (!owner && db && card_id) {
+    const says = await decisionFor(db, card);
+    if (says === "reject") {
+      if (force === true) return res.status(409).json({ error: DECIDED_WRONG, decided: true });
+      return res.status(200).json({ ok: true, verdict: "reject", reasoning: DECIDED_WRONG, decided: true });
+    }
+    if (says === "accept") {
+      return res.status(200).json({ ok: true, verdict: "accept", reasoning: DECIDED_RIGHT, decided: true });
+    }
+  }
+  // The owner's own press, kept as their decision for every student: Accept
+  // anyway or Claude accepting means right, and a refusal means wrong unless
+  // they then press Accept anyway, which replaces it (ownerCall in
+  // _lib/answerChecks.js reads their presses the same way).
+  const ownerDecides = async (says) => {
+    if (!owner || !db || !card_id) return;
+    const saved = await saveDecision(db, decisionRow({ ...card, says, from_table: spanish ? "es_answer_reviews" : "answer_reviews" }));
+    if (saved.error) console.error("answer_decisions write failed:", saved.error);
+  };
+
   // "Accept anyway" — the user overriding a reject. This is their own deck
   // and their own alternate, so it needs no model call and costs nothing.
   //
@@ -121,6 +152,7 @@ export default async function handler(req, res) {
     const kept = await recordAlternate({ userId: user.id, card_id, direction, user_answer, table: alternatesTable });
     const overridden = await answerStore()?.overridden({ user_id: user.id, card_id, direction, typed: user_answer, course: spanish ? "es" : "fr" });
     if (overridden?.error) console.error("override not recorded:", overridden.error);
+    await ownerDecides("accept");
     if (!kept) {
       return res.status(500).json({ error: "Your answer couldn't be saved, so it wasn't accepted. Try again in a moment." });
     }
@@ -159,6 +191,8 @@ export default async function handler(req, res) {
       });
     }
 
+    await ownerDecides(verdict === "accept" ? "accept" : "reject");
+
     let kept = true;
     if (verdict === "accept") {
       kept = await recordAlternate({ userId: user.id, card_id, direction, user_answer, table: alternatesTable });
@@ -171,6 +205,15 @@ export default async function handler(req, res) {
     const { status, json } = claudeError(err, "look at your answer");
     return res.status(status).json(json);
   }
+}
+
+// The database with the service role, or null when this deploy has none.
+function serviceDb() {
+  const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env;
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) return null;
+  return createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 }
 
 function answerStore() {
@@ -219,6 +262,7 @@ async function exercises(req, res, user) {
       user,
       store: db ? supabaseExerciseStore(db, req.body.exercise.course === "fr" ? "fr" : "es") : null,
       apiKey: () => resolveAnthropicKey(req, user),
+      isOwner: isAdmin(user),
     });
     return res.status(status).json(json);
   } catch (err) {

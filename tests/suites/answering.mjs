@@ -530,7 +530,10 @@ console.log("\n  the counter and Stats follow what was actually answered");
   ck("and says which were retries: 2", await t.has(/· 2 retries/), "");
   ck("right first time is still out of the 8 cards", await t.has(/6 of 8 cards/), "");
   await t.page.reload({ waitUntil: "commit" });
-  await t.page.waitForSelector('button:has-text("Previous card")', { timeout: 20000 });
+  // A reload opens the page you were on (owner, 2026-11-28), so Stats is up
+  // again; before it opened the study page. Either is ready when its own text
+  // shows, and going to Stats from Stats changes nothing.
+  await t.page.waitForFunction(() => /Progress/.test(document.body.innerText) || [...document.querySelectorAll("button")].some((b) => /Previous card/.test(b.textContent)), null, { timeout: 20000 });
   await t.wait(1200);
   await gotoStats(t.page); await t.wait(800);
   ck("and still 10 after a reload, from the saved records", (await today()) === "10", `${await today()}`);
