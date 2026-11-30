@@ -758,6 +758,14 @@ console.log("\n  marking — Spanish articles and ¿ ¡, French unchanged");
   ck("no other word is touched",
      withSameWords(["Soy de Sudamérica", "latinoamericano", "Lucía es mexicana"]).length === 0 &&
      JSON.stringify(withSameWords(["estadounidense"])) === '["americano","americana"]');
+  // The owner, 2026-11-30, typed "un carro" on the "un auto" card.
+  ck("auto and carro answer for each other, typing Spanish",
+     same("un carro", "un auto", { ...verbs, articles: "es" }).match === true &&
+     same("un auto", "un carro", { ...verbs, articles: "es" }).match === true &&
+     same("Voy al trabajo en auto", "Voy al trabajo en carro", verbs).match === true &&
+     same("los carros", "los autos", { ...verbs, articles: "es" }).match === true &&
+     same("un camión", "un auto", { ...verbs, articles: "es" }).match === false &&
+     withSameWords(["el autobús", "automático"]).length === 0);
   ck("se, not on the list, is never asked for as sé", ok("Mi esposa se lama Linda", "Mi esposa se llama Linda", verbs));
   // Code check 2026-11-07, no. 12: the tutor's grammar cards are marked exactly.
   ck("a tutor grammar card is marked exactly: bien qu'il pleut is not bien qu'il pleuve",
