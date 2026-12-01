@@ -381,6 +381,30 @@ console.log("\n  judgeLookalikes on its own");
   ck("the daily cap is a few hundred a student", LOOKALIKES_PER_DAY === 200);
 }
 
+console.log("\n  Spanish decks, judged as French ones are (2026-12-01)");
+{
+  // "el cuarto" beside "un cuarto": a Spanish article only the Spanish rule
+  // reads as one, so only the Spanish search finds the pair.
+  const cuartos = [{ id: 1, front: "el cuarto", back: "the room" }, { id: 2, front: "un cuarto", back: "a room" }];
+  ck("the Spanish rule finds look-alikes the French rule misses", lookalikes({ cards: cuartos, language: "es" }).unjudged.length === 1 && lookalikes({ cards: cuartos }).unjudged.length === 0);
+  const writes = [];
+  const fake = {
+    from: (table) => ({
+      insert: async (rows) => { writes.push({ table, op: "insert", rows }); return { error: null }; },
+      update: (patch) => ({ eq: () => ({ eq: async () => { writes.push({ table, op: "update", patch }); return { error: null }; } }) }),
+    }),
+  };
+  let language = null;
+  const r = { student: { id: "es1" }, course: "es", pairsTable: true, pairs: [], answers: [], cards: cuartos.map((c) => ({ ...c, source: "caderno", fsrs_state: 0, en_fsrs_state: 0 })) };
+  await judgeLookalikes(fake, [r], { apiKey: "k", ask: async ({ pairs, language: l }) => { language = l; return pairs.map(() => "same"); } });
+  ck("Claude is asked in Spanish", language === "es", String(language));
+  ck("and its verdicts are kept in es_card_pairs, not card_pairs", writes.length === 1 && writes[0].table === "es_card_pairs" && writes[0].rows[0].verdict === "same", JSON.stringify(writes.map((w) => w.table)));
+  const { putAwayRepeats } = await import("../../api/_lib/statusDaily.js");
+  await putAwayRepeats(fake, [r]);
+  const put = writes.filter((w) => w.op === "update");
+  ck("the copy put away is a Spanish card, in es_user_cards", put.length >= 1 && put.every((w) => w.table === "es_user_cards") && put[0].patch.archived_reason === "duplicate", JSON.stringify(put.map((w) => w.table)));
+}
+
 console.log("\n  the test of Claude's same-or-different question");
 {
   const duplicates = [

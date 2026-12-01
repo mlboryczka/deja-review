@@ -52,7 +52,12 @@ const server = http.createServer((req, res) => {
     const m = url.pathname.match(/^\/rest\/v1\/(\w+)$/);
     if (m?.[1] === "status_reports") {
       if (!state.migrated) return send(404, { code: "PGRST205", message: "Could not find the table 'public.status_reports' in the schema cache" });
-      if (req.method === "POST") { state.kept.push(...[].concat(JSON.parse(body))); res.writeHead(201); return res.end(); }
+      if (req.method === "POST") {
+        const rows = [].concat(JSON.parse(body));
+        // Before migration_040 the table has no course column.
+        if (state.noCourse && rows.some((r) => "course" in r)) return send(400, { code: "PGRST204", message: "Could not find the 'course' column of 'status_reports' in the schema cache" });
+        state.kept.push(...rows); res.writeHead(201); return res.end();
+      }
       // Newest first only when the request asks for it, as the database would.
       const ordered = url.searchParams.get("order") === "checked_at.desc";
       return send(200, ordered ? [...state.kept].sort((a, b) => (a.checked_at < b.checked_at ? 1 : -1)) : [...state.kept]);
@@ -122,6 +127,27 @@ ck("the window reads the latest for each student, not an older one", latest.repo
    latest.reports.find((r) => r.user_email === "faulty@example.com").ok === false);
 ck("nothing but the reports was written", [...state.methods].every((m) => m.startsWith("GET ") || m === "POST /rest/v1/status_reports"),
    [...state.methods].filter((m) => !m.startsWith("GET ")).join(", "));
+
+console.log("\n  each report says which deck it is about (migration_040, 2026-12-01)");
+ck("a French deck's report is kept as French", state.kept.filter((r) => r.course === "fr").length >= 2, JSON.stringify(state.kept.map((r) => r.course)));
+{
+  const spanish = reports.map((r) => ({ ...r, course: "es", ok: true, failing: 0 }));
+  await saveReports(db, spanish);
+  const fr = await latestReports(db);
+  const es = await latestReports(db, { course: "es" });
+  ck("the latest French report is read for French and the latest Spanish one for Spanish",
+     fr.reports.length === 2 && fr.reports.every((r) => (r.course || "fr") === "fr") && fr.reports.find((r) => r.user_email === "faulty@example.com").ok === false &&
+     es.reports.length === 2 && es.reports.every((r) => r.course === "es"), JSON.stringify({ fr: fr.reports.map((r) => r.course), es: es.reports.map((r) => r.course) }));
+  state.kept.push({ ...state.kept[0], course: undefined, checked_at: new Date(Date.parse(state.kept[0].checked_at) - 2 * DAY).toISOString() });
+  ck("a report kept before migration_040, with no course, reads as French", (await latestReports(db, { course: "es" })).reports.every((r) => r.course === "es"));
+  state.noCourse = true;
+  const before = state.kept.length;
+  const both = await saveReports(db, [...reports, ...spanish]);
+  state.noCourse = false;
+  const added = state.kept.slice(before);
+  ck("before migration_040 the French reports are kept without a course and the Spanish ones aren't kept",
+     both.ok && both.noCourse === 2 && added.length === 2 && added.every((r) => !("course" in r)), JSON.stringify({ both, added: added.length }));
+}
 
 console.log("\n  before migration_015");
 state.migrated = false;

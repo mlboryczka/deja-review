@@ -102,9 +102,14 @@ first reached every group of repeats it put away.
 
 The checks are one file, used in these places:
 
-- **On the server, every morning**, for every student who has answered a card.
-  The reports are kept (the in-app Status window, which used to show them, was
-  removed on 2026-10-06).
+- **On the server, every morning**, for every student who has answered a card:
+  their French deck, and since 2026-12-01 their Spanish deck the same way,
+  Claude's verdicts on look-alike cards included (Spanish ones are kept in
+  `es_card_pairs`, migration_040). The reports are kept, each saying which
+  deck it is about (the in-app Status window, which used to show them, was
+  removed on 2026-10-06). The morning check on the owner's Mac runs the same
+  checks on every student's decks, naming a Spanish problem "(Spanish)"
+  after the student.
 - **In the terminal**, as a script that runs the checks on any student's live
   record and only reads.
 - **On the owner's test app, every morning** (added 2026-10-14). Vercel runs
@@ -114,8 +119,7 @@ The checks are one file, used in these places:
   the owner's record, since the owner is the only one using the test app. Its
   problems are named "Test app:" and remembered separately. It also runs the
   same checks on the owner's Spanish deck, with problems named "Test app
-  (Spanish):". Claude isn't asked about Spanish look-alike cards, so for
-  Spanish, "No card is in your deck twice" uses the fixed rule alone.
+  (Spanish):".
 
 The checks were tuned on real data so that they don't raise false alarms. When
 they first ran on the owner's own record, three failed, and none of the
@@ -143,10 +147,13 @@ a passage, so there are no right answers to test against. Their code is
 tested with a stand-in for Claude: a passage that isn't word for word in the
 transcript is dropped, and "Got it" needs every idea caught.
 
-Claude's marking of the Spanish Exercises and Dialogues, on the test app, isn't
-tested against the owner's decisions either. Its code is tested with a
-stand-in for Claude (`tests/suites/es-exercises.mjs` and
-`tests/suites/es-dialogues.mjs`).
+The app's marking of the owner's Spanish Exercises, Dialogues and class
+sentences has been tested against his decisions since 2026-11-26
+(`api/_lib/markingChecks.js`): each answer is marked again the whole way the
+app marks one, the answer key first and then Claude. French Exercises and
+Dialogues aren't tested this way yet: nobody had answered one by 2026-12-01.
+Their code is tested with a stand-in for Claude (`tests/suites/es-exercises.mjs`,
+`tests/suites/es-dialogues.mjs` and `tests/suites/fr-exercises.mjs`).
 
 ### Marking disputed answers
 

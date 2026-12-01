@@ -1095,7 +1095,11 @@ const TIMES = ["", "once", "twice", "three times", "four times", "five times"];
 // A verdict counts only while both cards still read as they did when Claude
 // judged them: a card edited since is a new question. The latest verdict on a
 // pair is the one that counts.
-export function lookalikes({ cards = [], pairs = [] } = {}) {
+//
+//   language  "fr" or "es": which language's look-alike rule finds the near
+//             pairs, as the card-writers use it (src/lib/cardMatch.js). The
+//             sure rule is the same for both.
+export function lookalikes({ cards = [], pairs = [], language = "fr" } = {}) {
   const inStudy = (cards || []).filter((r) => r && r.id != null && r.front && !isArchived(r));
   const byId = new Map(inStudy.map((r) => [String(r.id), r]));
 
@@ -1104,7 +1108,7 @@ export function lookalikes({ cards = [], pairs = [] } = {}) {
   // à l'heure"), as a card-writer meets them (cardIndex.sureAll).
   const parent = new Map(inStudy.map((r) => [String(r.id), String(r.id)]));
   const find = (x) => { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
-  const index = cardIndex(inStudy);
+  const index = cardIndex(inStudy, { language });
   const surely = new Set();
   for (const r of inStudy) {
     for (const c of index.sureAll(r)) {
@@ -1157,7 +1161,7 @@ export function lookalikes({ cards = [], pairs = [] } = {}) {
 
 function checkNoRepeats(cards, ctx) {
   const out = { id: "repeats", title: "No card is in your deck twice" };
-  const rep = lookalikes({ cards, pairs: ctx.pairs || [] });
+  const rep = lookalikes({ cards, pairs: ctx.pairs || [], language: ctx.course === "es" ? "es" : "fr" });
   if (!rep.inStudy.length) return { ...out, status: "wait", summary: "No cards in study yet.", details: [] };
   const bad = [];
   for (const g of rep.groups) {
@@ -1175,11 +1179,11 @@ function checkNoRepeats(cards, ctx) {
   }
   const n = rep.inStudy.length;
   const sure = `No two of your ${plural(n, "card")} in study are surely the same card`;
-  // Spanish look-alikes aren't put to Claude (card_pairs holds French
-  // cards), so the sure rule is the whole check there.
-  if (ctx.course === "es") return { ...out, status: "pass", summary: `${sure}.`, details: [] };
+  // Spanish look-alikes are put to Claude too since 2026-12-01, their
+  // verdicts kept in es_card_pairs (migration_040).
   if (!ctx.pairsTable) {
-    return { ...out, status: "wait", summary: `${sure}. Look-alikes wait for the database update (migration_016), which keeps Claude's verdicts on them.`, details: [] };
+    const migration = ctx.course === "es" ? "migration_040" : "migration_016";
+    return { ...out, status: "wait", summary: `${sure}. Look-alikes wait for the database update (${migration}), which keeps Claude's verdicts on them.`, details: [] };
   }
   if (!ctx.pairs) return { ...out, status: "wait", summary: `${sure}. Claude's verdicts on look-alikes weren't read.`, details: [] };
   if (rep.unjudged.length) {
@@ -1282,7 +1286,11 @@ function checkNothingBack(cards, ctx) {
   const none = !watch.length ? ""
     : watch.length === 1 ? "The card you deleted or corrected isn't back."
       : `None of the ${watch.length} cards you deleted or corrected is back.`;
-  if (!ctx.pairsTable) {
+  // pairsTable stands for migration_016, which added card_pairs with the
+  // columns saying why a card was taken out. Spanish cards had those columns
+  // from the start (migration_020), whether es_card_pairs (migration_040)
+  // exists yet or not.
+  if (!ctx.pairsTable && ctx.course !== "es") {
     return { ...out, status: "wait", summary: `${none ? `${none} ` : ""}Cards removed in the app wait for the database update (migration_016), which keeps why a card was taken out.`, details: [] };
   }
   if (!watch.length) return { ...out, status: "wait", summary: "Nothing deleted, removed or corrected yet.", details: [] };

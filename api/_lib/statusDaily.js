@@ -39,13 +39,18 @@ import { SPANISH } from "../../src/data/lessons/es/index.js";
 // The Spanish module's deck (migration_020, 2026-10-22): the same checks on
 // es_card_reviews, es_user_cards and es_dealt_sets, so Spanish is checked as
 // French is (owner: "logged in the spanish module just as they are for the
-// french module"). Claude's verdicts on look-alikes (card_pairs) are French
-// cards' only; the owner's corrections are each language's own
-// (es_parse_corrections, migration_021).
+// french module"). The owner's corrections are each language's own
+// (es_parse_corrections, migration_021), and so are Claude's verdicts on
+// look-alikes: card_pairs for French cards, es_card_pairs for Spanish ones
+// (migration_040, 2026-12-01, when the daily run began checking every Spanish
+// deck as it checks every French one: the owner, "same evaluation
+// frameworks").
 const TABLES = {
-  fr: { answers: "card_reviews", cards: "user_cards", deals: "dealt_sets", corrections: "parse_corrections" },
-  es: { answers: "es_card_reviews", cards: "es_user_cards", deals: "es_dealt_sets", corrections: "es_parse_corrections" },
+  fr: { answers: "card_reviews", cards: "user_cards", deals: "dealt_sets", corrections: "parse_corrections", pairs: "card_pairs" },
+  es: { answers: "es_card_reviews", cards: "es_user_cards", deals: "es_dealt_sets", corrections: "es_parse_corrections", pairs: "es_card_pairs" },
 };
+export const tablesFor = (course) => TABLES[course] || TABLES.fr;
+export const COURSES_CHECKED = ["fr", "es"];
 import { missingTable } from "../../src/lib/dealLog.js";
 import { archivedSource, isArchived } from "../../src/lib/archive.js";
 import { DIRECTIONS, sideOf } from "../../src/lib/directions.js";
@@ -88,15 +93,16 @@ export async function listStudents(db) {
 // answered a card: there is nothing to judge. Claude's verdicts and the
 // owner's corrections are read too; either one unreadable leaves the check
 // that needs it waiting rather than failing the student's whole report, and
-// card_pairs missing is the database before migration_016.
+// card_pairs missing is the database before migration_016, es_card_pairs
+// missing the database before migration_040.
 export async function loadStudent(db, student, { course = "fr" } = {}) {
-  const t = TABLES[course] || TABLES.fr;
+  const t = tablesFor(course);
   const [answers, cards, deals, settings, pairs, corrections] = await Promise.all([
     readAll(db, t.answers, student.id),
     readAll(db, t.cards, student.id),
     readAll(db, t.deals, student.id),
     db.from("fsrs_settings").select("*").eq("user_id", student.id).maybeSingle(),
-    course === "es" ? Promise.resolve({ data: [] }) : readAll(db, "card_pairs", student.id),
+    readAll(db, t.pairs, student.id),
     readAll(db, t.corrections, student.id),
   ]);
   const failed = answers.error || cards.error || (deals.error && !missingTable(deals.error) ? deals.error : null);
@@ -128,7 +134,8 @@ export function latestZoneOf(answers) {
 // the morning check on the Mac asks for all, so none goes unraised.
 export function reportFor(rec, { now = Date.now(), examples, rulesFrom } = {}) {
   const { student } = rec;
-  if (rec.error) return { user_id: student.id, user_email: student.email, ok: false, error: rec.error };
+  const course = rec.course === "es" ? "es" : "fr";
+  if (rec.error) return { user_id: student.id, user_email: student.email, course, ok: false, error: rec.error };
   // Rows saved without a time zone are read in the student's latest one.
     const latestZone = latestZoneOf(rec.answers);
   const report = runStatusChecks({
@@ -151,6 +158,7 @@ export function reportFor(rec, { now = Date.now(), examples, rulesFrom } = {}) {
   return {
     user_id: student.id,
     user_email: student.email,
+    course,
     checked_at: report.checkedAt,
     ok: report.ok,
     failing: report.failing,
@@ -173,11 +181,10 @@ export function reportFor(rec, { now = Date.now(), examples, rulesFrom } = {}) {
 // `only`: a Set of emails to check and no one else (the morning check of the
 // test app, scripts/status-check.mjs --test-app).
 //
-// `course` "es" checks the Spanish decks instead (2026-10-22). Look-alikes
-// are put to Claude for French cards only, so `judge` is for French.
+// `course` "es" checks the Spanish decks instead (2026-10-22), and since
+// 2026-12-01 puts their look-alikes to Claude as `judge` does for French.
 export async function checkEveryone(db, { now = Date.now(), judge = null, examples, only = null, rulesFrom, course = "fr" } = {}) {
   const loaded = [];
-  if (course !== "fr") judge = null;
   for (const student of await listStudents(db)) {
     if (only && !only.has(student.email) && !only.has(student.id)) continue;
     try {
@@ -195,24 +202,27 @@ export async function checkEveryone(db, { now = Date.now(), judge = null, exampl
     try {
       return reportFor(rec, { now, examples, rulesFrom });
     } catch (e) {
-      return { user_id: rec.student.id, user_email: rec.student.email, ok: false, error: e.message || String(e) };
+      return { user_id: rec.student.id, user_email: rec.student.email, course: rec.course === "es" ? "es" : "fr", ok: false, error: e.message || String(e) };
     }
   });
 }
 
 // Claude's verdict on look-alike cards in study it hasn't judged: asked,
-// kept in card_pairs (source "check"), and added to each record so its checks
-// judge with them. Sets `rec.judging` on every record it is given:
+// kept in card_pairs, or es_card_pairs for a Spanish deck (source "check"),
+// and added to each record so its checks judge with them. The records are
+// all of one course: Claude is asked about them in that language. Sets
+// `rec.judging` on every record it is given:
 //   { asked, answered, same, left, error }  or  { asked: 0, left, skipped }
 // `left` is what waits for tomorrow. A call that fails or runs out of time
 // leaves its pairs unjudged, to be asked again the next morning; nothing is
 // decided on a guess.
 export async function judgeLookalikes(db, recs, { apiKey, startBy = Infinity, deadline, cap = LOOKALIKES_PER_DAY, ask = askSameCard } = {}) {
   const asking = [];
+  const language = recs.some((r) => r.course === "es") ? "es" : "fr";
   for (const rec of recs) {
-    if (!rec.pairsTable) { rec.judging = { asked: 0, left: 0, skipped: "waiting for the database update (migration_016)" }; continue; }
+    if (!rec.pairsTable) { rec.judging = { asked: 0, left: 0, skipped: `waiting for the database update (${rec.course === "es" ? "migration_040" : "migration_016"})` }; continue; }
     if (!rec.pairs) { rec.judging = { asked: 0, left: 0, skipped: "Claude's earlier verdicts couldn't be read" }; continue; }
-    const { unjudged } = lookalikes({ cards: rec.cards, pairs: rec.pairs });
+    const { unjudged } = lookalikes({ cards: rec.cards, pairs: rec.pairs, language });
     const chosen = unjudged.slice(0, Math.max(0, cap));
     rec.judging = { asked: chosen.length, answered: 0, same: 0, left: unjudged.length, error: null };
     for (const pair of chosen) asking.push({ rec, pair });
@@ -229,6 +239,7 @@ export async function judgeLookalikes(db, recs, { apiKey, startBy = Infinity, de
       apiKey,
       pairs: asking.map(({ pair: { a, b } }) => ({ a: { front: a.front, back: a.back }, b: { front: b.front, back: b.back } })),
       deadline,
+      language,
     });
     if (Array.isArray(got)) verdicts = asking.map((_, i) => got[i] ?? null);
   } catch (e) {
@@ -249,7 +260,7 @@ export async function judgeLookalikes(db, recs, { apiKey, startBy = Infinity, de
     const j = rec.judging;
     const unanswered = j.asked - rows.length;
     if (rows.length) {
-      const { error } = await db.from("card_pairs").insert(rows);
+      const { error } = await db.from(tablesFor(rec.course).pairs).insert(rows);
       if (error) {
         j.error = `Claude's verdicts couldn't be kept: ${error.message}`;
         continue;
@@ -296,7 +307,7 @@ const keepOlder = (older, newer) =>
 export async function putAwayRepeats(db, recs, { at = new Date().toISOString() } = {}) {
   for (const rec of recs) {
     if (!rec.pairsTable || !rec.pairs) continue;
-    const { same } = lookalikes({ cards: rec.cards, pairs: rec.pairs });
+    const { same } = lookalikes({ cards: rec.cards, pairs: rec.pairs, language: rec.course === "es" ? "es" : "fr" });
     const answeredIds = new Set((rec.answers || []).map((r) => String(r.card_id)));
     const touched = new Set();
     let putAway = 0, keptBoth = 0, failed = null;
@@ -308,7 +319,7 @@ export async function putAwayRepeats(db, recs, { at = new Date().toISOString() }
       if (isList(drop) && !isList(keep)) { keptBoth++; continue; }
       if (isArchived(drop)) continue;
       const patch = { source: archivedSource(drop.source), archived_reason: "duplicate", archived_at: at, merged_into: keep.id };
-      const update = (p) => db.from("user_cards").update(p).eq("id", drop.id).eq("user_id", rec.student.id);
+      const update = (p) => db.from(tablesFor(rec.course).cards).update(p).eq("id", drop.id).eq("user_id", rec.student.id);
       // archived_by (migration_029) marks this as the daily run's own call; before it is run, write without.
       let { error } = await update({ ...patch, archived_by: "daily-run" });
       if (error && (error.code === "PGRST204" || error.code === "42703")) ({ error } = await update(patch));
@@ -322,24 +333,39 @@ export async function putAwayRepeats(db, recs, { at = new Date().toISOString() }
   }
 }
 
-// Kept for the Status window. `missing` before migration_015.
+// Kept for the Status window. `missing` before migration_015. Each report
+// says which deck it is about (status_reports.course, migration_040). Before
+// that migration a French report is kept without it, every kept report being
+// French then, and a Spanish one isn't kept at all: `noCourse` says how many
+// weren't.
+const NO_COLUMN = (error) => error && (error.code === "PGRST204" || error.code === "42703");
 export async function saveReports(db, reports) {
   if (!reports.length) return { ok: true };
-  const { error } = await db.from("status_reports").insert(reports.map((r) => ({
+  const row = (r) => ({
     user_id: r.user_id,
     user_email: r.user_email,
+    course: r.course === "es" ? "es" : "fr",
     checked_at: r.checked_at || new Date().toISOString(),
     ok: !!r.ok,
     failing: r.failing ?? null,
     answers: r.answers ?? null,
     report: r.report ?? null,
     error: r.error ?? null,
-  })));
+  });
+  let { error } = await db.from("status_reports").insert(reports.map(row));
+  if (NO_COLUMN(error)) {
+    const french = reports.filter((r) => r.course !== "es");
+    const noCourse = reports.length - french.length;
+    if (!french.length) return { ok: true, noCourse };
+    ({ error } = await db.from("status_reports").insert(french.map((r) => { const { course, ...rest } = row(r); return rest; })));
+    if (!error) return { ok: true, noCourse };
+  }
   return missingTable(error) ? { missing: true } : error ? { error: error.message } : { ok: true };
 }
 
-// The latest report for each student.
-export async function latestReports(db) {
+// The latest report for each student and deck: `course` "fr" or "es". A
+// report kept before migration_040 has no course and is French.
+export async function latestReports(db, { course = "fr" } = {}) {
   const { data, error } = await db.from("status_reports").select("*")
     .order("checked_at", { ascending: false }).limit(2000);
   if (missingTable(error)) return { missing: true, reports: [] };
@@ -347,6 +373,7 @@ export async function latestReports(db) {
   const seen = new Set();
   const reports = [];
   for (const r of data || []) {
+    if ((r.course || "fr") !== course) continue;
     if (seen.has(r.user_id)) continue;
     seen.add(r.user_id);
     reports.push(r);

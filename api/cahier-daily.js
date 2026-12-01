@@ -44,7 +44,7 @@ import { createClient } from "@supabase/supabase-js";
 import Anthropic from "@anthropic-ai/sdk";
 import { syncUser } from "./cahier-sync.js";
 import { fetchGoogleDoc, sliceIntoBlocks, extractCardsFromBlock, cardsFromExtracted } from "./parse-cahier.js";
-import { STATUS_SCHEDULE, checkEveryone, saveReports } from "./_lib/statusDaily.js";
+import { STATUS_SCHEDULE, COURSES_CHECKED, checkEveryone, saveReports } from "./_lib/statusDaily.js";
 import { adminEmail } from "./_lib/auth.js";
 import { isDue } from "./_lib/evalRuns.js";
 import { ANSWER_PROMPT_VERSION, runAnswerTest, supabaseAnswerStore } from "./_lib/answerChecks.js";
@@ -162,17 +162,22 @@ export default async function handler(req, res) {
   if (schedule === STATUS_SCHEDULE) {
     try {
       const started = Date.now();
-      const reports = await checkEveryone(admin, {
-        judge: { apiKey: ANTHROPIC_API_KEY, startBy: started + JUDGE_START_UNTIL_MS, deadline: started + JUDGE_UNTIL_MS },
-      });
+      // Every French deck, then every Spanish one (2026-12-01, the owner:
+      // "same evaluation frameworks"), each with Claude asked about its
+      // look-alikes. The times are the run's own, so Spanish gets what French
+      // leaves; what isn't asked waits for the next morning.
+      const judge = { apiKey: ANTHROPIC_API_KEY, startBy: started + JUDGE_START_UNTIL_MS, deadline: started + JUDGE_UNTIL_MS };
+      const reports = [];
+      for (const course of COURSES_CHECKED) reports.push(...await checkEveryone(admin, { judge, course }));
       const saved = await saveReports(admin, reports);
       const failing = reports.filter((r) => !r.ok).length;
       const judged = reports.map((r) => r.report?.judging).filter(Boolean);
       const answered = judged.reduce((n, j) => n + (j.answered || 0), 0);
       const left = judged.reduce((n, j) => n + (j.left || 0), 0);
-      console.log(`[status-daily] ${reports.length} students checked, ${failing} with a failing check; ${answered} look-alike pairs judged by Claude, ${left} left for tomorrow${saved.missing ? "; not kept: migration_015 not run" : ""}`);
+      const decks = (c) => reports.filter((r) => r.course === c).length;
+      console.log(`[status-daily] ${decks("fr")} French and ${decks("es")} Spanish decks checked, ${failing} with a failing check; ${answered} look-alike pairs judged by Claude, ${left} left for tomorrow${saved.missing ? "; not kept: migration_015 not run" : ""}${saved.noCourse ? `; ${saved.noCourse} Spanish reports not kept: migration_040 not run` : ""}`);
       if (saved.error) console.error("[status-daily] couldn't keep the reports:", saved.error);
-      return res.status(200).json({ ok: true, checked: reports.length, failing, kept: !!saved.ok, judged: answered, left });
+      return res.status(200).json({ ok: true, checked: reports.length, french: decks("fr"), spanish: decks("es"), failing, kept: !!saved.ok, spanishKept: !saved.noCourse, judged: answered, left });
     } catch (e) {
       console.error("[status-daily] failed:", e);
       return res.status(500).json({ error: e.message });
