@@ -36,6 +36,29 @@ import { State } from "./spacedRepetition.js";
 
 const NO_SCORE = { total: 0, right: 0, almost: 0, tried: 0, hinted: 0, first: null, last: null };
 
+// A lesson's questions on Stats (lib/lessonTest.js statsQuestions), worked
+// out once for the same cards: which items, sentences and cards they are
+// changes only when a card of the lesson is added, removed or reworded, not
+// when one is answered. Kept as keys and card ids, and the cards looked up
+// again each time, so their schedules are always the latest.
+const QUESTIONS_KEPT = 200;
+const keptQuestions = new Map();
+const cardKey = (c) => String(c.row_id ?? c.id);
+function questionsOf(course, lesson, deck, sheets, dialogues) {
+  const sig = `${course}|${lesson.id}|${deck.map((c) => `${cardKey(c)}=${c.f}`).join("\u0001")}`;
+  let kept = keptQuestions.get(sig);
+  if (!kept) {
+    const front = new Map((lesson.cards || []).map(([f, , , section]) => [f, section || ""]));
+    const q = statsQuestions(sectionPools({ cards: deck, sectionOf: (c) => front.get(c.f) || "", sheets, dialogues, course }));
+    kept = { vocab: q.vocab.map(cardKey), grammar: q.grammar, sentenceKeys: q.sentenceKeys, sentenceCards: q.sentenceCards.map(cardKey) };
+    keptQuestions.set(sig, kept);
+    if (keptQuestions.size > QUESTIONS_KEPT) keptQuestions.delete(keptQuestions.keys().next().value);
+  }
+  const byKey = new Map(deck.map((c) => [cardKey(c), c]));
+  const cardsOf = (keys) => keys.map((k) => byKey.get(k)).filter(Boolean);
+  return { vocab: cardsOf(kept.vocab), grammar: kept.grammar, sentenceKeys: kept.sentenceKeys, sentenceCards: cardsOf(kept.sentenceCards) };
+}
+
 // Each lesson's three rows on Stats (owner, 2026-11-29): the lesson test's
 // own sections over the same questions (lib/lessonTest.js sectionPools), with
 // every answer given in a test counting.
@@ -60,11 +83,16 @@ export function lessonRowsFor(side, { answers, tests, lessons, cards, now = Date
   }
   const questions = {};
   for (const l of lessons || []) {
+    // Only a lesson in the deck: Stats shows no other. Working out every
+    // lesson took French Stats about a second each time the page drew
+    // (2026-12-01), long enough on GitHub's machines to hold up Reset's
+    // warning past the moment its test looks for it.
+    const deck = deckOf.get(l.id);
+    if (!deck) continue;
     const sheets = side.sheetsOf(l.id);
     const dialogues = side.dialoguesOf(l.id);
     if (!sheets.length && !dialogues.length) continue;
-    const front = new Map((l.cards || []).map(([f, , , section]) => [f, section || ""]));
-    questions[l.id] = statsQuestions(sectionPools({ cards: deckOf.get(l.id) || [], sectionOf: (c) => front.get(c.f) || "", sheets, dialogues, course }));
+    questions[l.id] = questionsOf(course, l, deck, sheets, dialogues);
   }
   const scores = masteryByLesson({
     exercisesById: side.exercisesById, dialoguesById: side.dialoguesById, answers, isTest, questions, lessonOf: lessonOfSheet(course),

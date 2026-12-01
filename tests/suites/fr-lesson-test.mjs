@@ -207,6 +207,13 @@ console.log("\nFrench Stats by part");
   const r2 = lessonRows({ answers, tests, lessons: LESSONS, cards, now }).lecon6;
   ck("the same redo, given in the lesson's test, counts", r2.sentences.right >= 2 && r2.sentences.right > r.sentences.right, `${r.sentences.right} then ${r2.sentences.right}`);
   ck("a lesson with no sheet or dialogue has no rows (Adjectif ou adverbe ?)", !rows.adverbes);
+  ck("a lesson not in the deck has no rows: Stats doesn't show it", !rows.lecon1);
+  // A lesson's questions are worked out once for the same cards; its cards'
+  // schedules are read afresh every time, so Stats after a reset is right.
+  const seenCards = cards.map((c) => ({ ...c, fsrs_state: 2, stability: 10, last_review: at(1) }));
+  const before = lessonRows({ answers, tests: {}, lessons: LESSONS, cards: seenCards, now }).lecon6;
+  const after = lessonRows({ answers, tests: {}, lessons: LESSONS, cards: seenCards.map((c) => ({ ...c, fsrs_state: 0, stability: null, last_review: null })), now }).lecon6;
+  ck("a reset shows on Stats at once: every word card seen, then none", before.vocab.seen === before.vocab.total && after.vocab.seen === 0, `${before.vocab.seen} then ${after.vocab.seen} of ${before.vocab.total}`);
 }
 
 ck.done();
