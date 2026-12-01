@@ -1,5 +1,6 @@
-// The test of how the app marks the owner's Spanish answers
-// (api/_lib/markingChecks.js): what he counted, taken from what he already did;
+// The test of how the app marks the owner's Spanish answers, and since
+// 2026-12-01 his French ones (api/_lib/markingChecks.js): what he counted,
+// taken from what he already did;
 // each answer re-marked the app's way, answer key first and Claude only when
 // the key can't settle it, three times; the counts kept apart for Exercises,
 // Dialogues and class sentences; the red dot only for a case that passed
@@ -12,7 +13,8 @@ import {
   runMarksTest, disputeCases, classCases, disputeCall, remark, agrees, marksJudge, summarize, marksSlip,
   typedFromSpoken, MARKS_KIND, MARKS_VERSION, ASKS_PER_CASE, sourceOfKey,
 } from "../../api/_lib/markingChecks.js";
-import { MARK_SYSTEM, REVIEW_SYSTEM, EITHER_YOU_RULE } from "../../api/_lib/exercises.js";
+import { MARK_SYSTEM, FR_MARK_SYSTEM, REVIEW_SYSTEM, EITHER_YOU_RULE } from "../../api/_lib/exercises.js";
+import { supabaseMarksStore } from "../../api/_lib/markingChecks.js";
 import { markByKey } from "../../src/lib/exerciseMarking.js";
 import { FRENCH_MARKING } from "../../src/lib/frenchMarking.js";
 import { regressions } from "../../api/_lib/evalRuns.js";
@@ -26,8 +28,9 @@ function memoryStore({ disputes = [], classes = [], migrated = true } = {}) {
   return {
     saved,
     ownerId: async () => ({ id: OWNER }),
-    disputes: async (id) => ({ rows: disputes.filter((r) => r.user_id === id) }),
-    classAnswers: async () => ({ rows: classes }),
+    // Each language's own tables: a row without `course` is Spanish's.
+    disputes: async (id, course = "es") => ({ rows: disputes.filter((r) => r.user_id === id && (r.course || "es") === course) }),
+    classAnswers: async (id, course = "es") => ({ rows: classes.filter((r) => (r.course || "es") === course) }),
     runs: async () => ({ rows: saved }),
     canSave: async () => (migrated ? { ok: true } : { missing: true }),
     saveRun: async (row) => { if (!migrated) return { missing: true }; const r = { id: `run${saved.length + 1}`, ran_at: new Date().toISOString(), ...row }; saved.push(r); return { row: r }; },
@@ -148,6 +151,55 @@ console.log("\n  the test, as the server runs it");
   ck("the key's own answer he left wrong is a disagreement: the key marks it Right",
      run.summary.bySource.dialogues.wrongMarkedRight === 1 && run.summary.bySource.exercises.sometimes === 1 && run.summary.bySource.class.every === 1,
      JSON.stringify(run.summary.bySource));
+}
+
+console.log("\n  French answers, marked the French way (2026-12-01)");
+{
+  ck("a French item is found in the French exercises and dialogues",
+     lookup("lecon1/3/1", "fr")?.item?.prompt === "American" && /Élise/.test(lookup("dialogo-lecon1/1/1", "fr")?.item?.prompt || ""));
+  ck("a French key isn't looked for in the Spanish exercises", lookup("lecon1/3/1") === null);
+  const byKey = remark({ key: "lecon1/3/1", typed: "américain", course: "fr" });
+  ck("an answer the French key has is Right by the French key", byKey?.by === "key" && byKey.verdict === "right", JSON.stringify(byKey));
+  const gap = remark({ key: "lecon1/1/1", typed: "Je [suis] américain, et toi, tu es d'où ?", course: "fr" });
+  ck("a French gap answer kept as a line is read back into its blanks", gap?.by === "key" && gap.verdict === "right", JSON.stringify(gap));
+  const toClaude = remark({ key: "lecon1/3/1", typed: "je suis américain", course: "fr" });
+  ck("an answer the French key doesn't have goes to Claude with the French instructions and the French prompt",
+     toClaude?.by === "claude" && toClaude.system === FR_MARK_SYSTEM && toClaude.prompt.includes("<answer>\nje suis américain\n</answer>"), toClaude?.by);
+  ck("a Spanish answer still goes to Claude with the Spanish instructions",
+     remark({ key: "leccion1/4/1", typed: "Soy Nicolás." }).system === MARK_SYSTEM);
+
+  const store = memoryStore({
+    disputes: [
+      dispute("a", "leccion1/4/1", "Soy Nicolás.", { accepted: true, review: "accept" }),
+      dispute("f1", "lecon1/3/1", "je suis américain", { course: "fr", accepted: true, review: "accept" }),
+      dispute("f22", "dialogo-lecon1/1/1", "Bonjour, je m'appelle Élise, je suis ta professeure de français.", { course: "fr" }),
+    ],
+    classes: [{ ...classRow("fk", "lecon1/3/1", "américain", "right"), course: "fr" }],
+  });
+  calls = [];
+  const done = await runMarksTest({ store, apiKey: "k", adminEmail: "o", ask: asker({ "Soy Nicolás.": ["right"], "je suis américain": ["right", "right", "wrong"] }) });
+  const run = store.saved[0];
+  const fr = run.results.filter((c) => c.course === "fr");
+  ck("both languages' answers are cases in one run, each saying which language it is",
+     done.summary.cases === 4 && fr.length === 3 && run.results.find((c) => c.id === "a").course === "es", JSON.stringify(run.results.map((c) => [c.id, c.course])));
+  ck("each language's answers are put to Claude with that language's instructions",
+     calls.filter((c) => c.system === FR_MARK_SYSTEM).length === ASKS_PER_CASE && calls.filter((c) => c.system === MARK_SYSTEM).length === ASKS_PER_CASE, `${calls.length} calls`);
+  const f = run.summary.byCourse.fr;
+  ck("each language is counted apart, and each of the three within it",
+     run.summary.byCourse.es.cases === 1 && f.cases === 3 && f.bySource.exercises.sometimes === 1 && f.bySource.class.every === 1 && f.bySource.dialogues.cases === 1,
+     JSON.stringify(run.summary.byCourse));
+  const line = marksSlip({ course: "fr", source: "exercises", key: "lecon1/3/1", typed: "je suis américain", says: "right", got: ["wrong", "wrong", "wrong"] });
+  ck("a French slip says it is French", /your French Exercises answer “je suis américain” \(lecon1\/3\/1\) Wrong/.test(line), line);
+  ck("a case kept before French was tested, with no language, is Spanish",
+     /your Spanish class sentence/.test(marksSlip({ source: "class", key: "k", typed: "t", says: "right", got: ["wrong"] })));
+  // The store reads each language's own tables.
+  const asked = [];
+  const chain = (table) => { const q = { select: () => q, eq: () => q, order: () => q, limit: async () => ({ data: [], error: null }) }; asked.push(table); return q; };
+  const db = { from: chain };
+  const live = supabaseMarksStore(db);
+  await live.disputes(OWNER, "fr"); await live.classAnswers(OWNER, "fr"); await live.disputes(OWNER, "es"); await live.classAnswers(OWNER, "es");
+  ck("French answers are read from exercise_disputes and exercise_answers, Spanish ones from the es_ tables",
+     JSON.stringify(asked) === JSON.stringify(["exercise_disputes", "exercise_answers", "es_exercise_disputes", "es_exercise_answers"]), JSON.stringify(asked));
 }
 
 console.log("\n  before migration_037, and when Claude can't be asked");

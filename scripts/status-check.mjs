@@ -345,7 +345,8 @@ if (args.includes("--everyone")) {
     const e = evals[kind] || {};
     const last = e.latest ? `last tested ${e.latest.ran_at.slice(0, 10)} (version ${e.latest.version}, ${e.latest.passed} of ${e.latest.cases} right every time)` : "not tested yet";
     console.log(`\n${label}: ${last}.`);
-    if (kind === "marks" && e.latest?.summary?.bySource) console.log(marksLines(e.latest.summary.bySource));
+    if (kind === "marks" && e.latest?.summary?.byCourse) console.log(marksByLanguage(e.latest.summary.byCourse));
+    else if (kind === "marks" && e.latest?.summary?.bySource) console.log(marksLines(e.latest.summary.bySource));
     if (e.error) { unreadable = true; console.log(`  Couldn't read its tests: ${e.error}`); }
     for (const line of e.regressions || []) { console.log(`  - ${line}`); problems.push(`${label}: ${line}`); }
     if (!e.error && !(e.regressions || []).length) console.log("  Nothing it got right before is wrong now.");
@@ -515,6 +516,15 @@ console.log(settings
 console.log("");
 console.log(statusText(report));
 process.exit(report.ok ? 0 : 1);
+
+// The marking test's counts for each language (since 2026-12-01 it tests
+// French answers too), then for each of the three.
+function marksByLanguage(byCourse) {
+  return [["es", "Spanish"], ["fr", "French"]].map(([k, name]) => {
+    const c = byCourse[k] || {};
+    return c.cases ? `  ${name}:\n${marksLines(c.bySource || {}).replace(/^/gm, "  ")}` : `  ${name}: none to test.`;
+  }).join("\n");
+}
 
 // The marking test's counts for each of the three, in words
 // (api/_lib/markingChecks.js).

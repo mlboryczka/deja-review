@@ -150,10 +150,16 @@ transcript is dropped, and "Got it" needs every idea caught.
 The app's marking of the owner's Spanish Exercises, Dialogues and class
 sentences has been tested against his decisions since 2026-11-26
 (`api/_lib/markingChecks.js`): each answer is marked again the whole way the
-app marks one, the answer key first and then Claude. French Exercises and
-Dialogues aren't tested this way yet: nobody had answered one by 2026-12-01.
-Their code is tested with a stand-in for Claude (`tests/suites/es-exercises.mjs`,
-`tests/suites/es-dialogues.mjs` and `tests/suites/fr-exercises.mjs`).
+app marks one, the answer key first and then Claude. Since 2026-12-01 the same
+test takes his French Exercises and Dialogues answers too, from the French
+tables (`exercise_disputes` and `exercise_answers`), each marked with the
+French answer key (`src/lib/frenchMarking.js`) and Claude's French
+instructions. Nobody had answered a French exercise by that day, so French
+cases come as he disputes French answers. The run counts each language apart,
+and the morning check shows Spanish and French on lines of their own. The
+code is also tested with a stand-in for Claude (`tests/suites/marking-checks.mjs`,
+`tests/suites/es-exercises.mjs`, `tests/suites/es-dialogues.mjs` and
+`tests/suites/fr-exercises.mjs`).
 
 ### Marking disputed answers
 
