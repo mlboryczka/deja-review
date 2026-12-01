@@ -363,6 +363,41 @@ export async function saveReports(db, reports) {
   return missingTable(error) ? { missing: true } : error ? { error: error.message } : { ok: true };
 }
 
+// The daily run's checks, one language at a time: every deck of that
+// language checked, then its reports kept, before the next language starts
+// (2026-12-01, the owner: "Yes, make it"). A failure in one language costs
+// only that language's reports: French is checked and kept before Spanish
+// starts, so a Spanish error can't lose them, as it could when both were kept
+// in one write at the end. Claude's verdicts and the copies put away are
+// written as the checks go, so they are kept either way.
+// Returns one entry a language: { course, checked, failing, kept, noCourse,
+// judged, left, error }. `check` and `save` are for tests.
+export async function checkAndKeep(db, { judge = null, courses = COURSES_CHECKED, check = checkEveryone, save = saveReports } = {}) {
+  const out = [];
+  for (const course of courses) {
+    try {
+      const reports = await check(db, { judge, course });
+      const saved = await save(db, reports);
+      const judged = reports.map((r) => r.report?.judging).filter(Boolean);
+      out.push({
+        course,
+        checked: reports.length,
+        failing: reports.filter((r) => !r.ok).length,
+        kept: !!saved.ok && !saved.noCourse,
+        missing: !!saved.missing,
+        noCourse: saved.noCourse || 0,
+        saveError: saved.error || null,
+        judged: judged.reduce((n, j) => n + (j.answered || 0), 0),
+        left: judged.reduce((n, j) => n + (j.left || 0), 0),
+        error: null,
+      });
+    } catch (e) {
+      out.push({ course, checked: 0, failing: 0, kept: false, missing: false, noCourse: 0, saveError: null, judged: 0, left: 0, error: e?.message || String(e) });
+    }
+  }
+  return out;
+}
+
 // The latest report for each student and deck: `course` "fr" or "es". A
 // report kept before migration_040 has no course and is French.
 export async function latestReports(db, { course = "fr" } = {}) {

@@ -86,7 +86,7 @@ const traced = (...a) => fetch(...a).catch((e) => {
 });
 const db = createClient(`http://127.0.0.1:${server.address().port}`, KEY, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: traced } });
 
-const { checkEveryone, saveReports, latestReports, STATUS_SCHEDULE } = await import("../../api/_lib/statusDaily.js");
+const { checkEveryone, saveReports, latestReports, checkAndKeep, STATUS_SCHEDULE } = await import("../../api/_lib/statusDaily.js");
 
 console.log("\n  every student, each on their own record");
 // The simulated students follow today's rules from their first day.
@@ -147,6 +147,30 @@ ck("a French deck's report is kept as French", state.kept.filter((r) => r.course
   const added = state.kept.slice(before);
   ck("before migration_040 the French reports are kept without a course and the Spanish ones aren't kept",
      both.ok && both.noCourse === 2 && added.length === 2 && added.every((r) => !("course" in r)), JSON.stringify({ both, added: added.length }));
+}
+
+console.log("\n  each language checked and kept on its own (2026-12-01)");
+{
+  // Spanish fails partway: the French reports are kept all the same, and the
+  // run says which language failed.
+  const before = state.kept.length;
+  const check = async (db2, { course }) => {
+    if (course === "es") throw new Error("the Spanish decks couldn't be listed");
+    return checkEveryone(db2, { now, rulesFrom: { repeatsCount: "2026-09-27", oneWayADay: "2026-09-27" }, course });
+  };
+  const runs = await checkAndKeep(db, { check });
+  const fr = runs.find((r) => r.course === "fr");
+  const es = runs.find((r) => r.course === "es");
+  const added = state.kept.slice(before);
+  ck("when Spanish fails, the French reports are still kept", fr?.kept && fr.checked === 2 && added.length === 2 && added.every((r) => r.course === "fr"),
+     JSON.stringify({ fr, kept: added.length }));
+  ck("  and the run says Spanish failed, and why", es?.error === "the Spanish decks couldn't be listed" && es.kept === false, JSON.stringify(es));
+  const order = [];
+  await checkAndKeep(db, {
+    check: async (db2, { course }) => { order.push(`check ${course}`); return []; },
+    save: async (db2, reports) => { order.push("save"); return { ok: true }; },
+  });
+  ck("  French is checked and kept before Spanish is checked", order.join(", ") === "check fr, save, check es, save", order.join(", "));
 }
 
 console.log("\n  before migration_015");

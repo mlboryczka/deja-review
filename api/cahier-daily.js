@@ -44,7 +44,7 @@ import { createClient } from "@supabase/supabase-js";
 import Anthropic from "@anthropic-ai/sdk";
 import { syncUser } from "./cahier-sync.js";
 import { fetchGoogleDoc, sliceIntoBlocks, extractCardsFromBlock, cardsFromExtracted } from "./parse-cahier.js";
-import { STATUS_SCHEDULE, COURSES_CHECKED, checkEveryone, saveReports } from "./_lib/statusDaily.js";
+import { STATUS_SCHEDULE, checkAndKeep } from "./_lib/statusDaily.js";
 import { adminEmail } from "./_lib/auth.js";
 import { isDue } from "./_lib/evalRuns.js";
 import { ANSWER_PROMPT_VERSION, runAnswerTest, supabaseAnswerStore } from "./_lib/answerChecks.js";
@@ -160,28 +160,26 @@ export default async function handler(req, res) {
   }
 
   if (schedule === STATUS_SCHEDULE) {
-    try {
-      const started = Date.now();
-      // Every French deck, then every Spanish one (2026-12-01, the owner:
-      // "same evaluation frameworks"), each with Claude asked about its
-      // look-alikes. The times are the run's own, so Spanish gets what French
-      // leaves; what isn't asked waits for the next morning.
-      const judge = { apiKey: ANTHROPIC_API_KEY, startBy: started + JUDGE_START_UNTIL_MS, deadline: started + JUDGE_UNTIL_MS };
-      const reports = [];
-      for (const course of COURSES_CHECKED) reports.push(...await checkEveryone(admin, { judge, course }));
-      const saved = await saveReports(admin, reports);
-      const failing = reports.filter((r) => !r.ok).length;
-      const judged = reports.map((r) => r.report?.judging).filter(Boolean);
-      const answered = judged.reduce((n, j) => n + (j.answered || 0), 0);
-      const left = judged.reduce((n, j) => n + (j.left || 0), 0);
-      const decks = (c) => reports.filter((r) => r.course === c).length;
-      console.log(`[status-daily] ${decks("fr")} French and ${decks("es")} Spanish decks checked, ${failing} with a failing check; ${answered} look-alike pairs judged by Claude, ${left} left for tomorrow${saved.missing ? "; not kept: migration_015 not run" : ""}${saved.noCourse ? `; ${saved.noCourse} Spanish reports not kept: migration_040 not run` : ""}`);
-      if (saved.error) console.error("[status-daily] couldn't keep the reports:", saved.error);
-      return res.status(200).json({ ok: true, checked: reports.length, french: decks("fr"), spanish: decks("es"), failing, kept: !!saved.ok, spanishKept: !saved.noCourse, judged: answered, left });
-    } catch (e) {
-      console.error("[status-daily] failed:", e);
-      return res.status(500).json({ error: e.message });
+    const started = Date.now();
+    // Every French deck, then every Spanish one (2026-12-01, the owner:
+    // "same evaluation frameworks"), each with Claude asked about its
+    // look-alikes. The times are the run's own, so Spanish gets what French
+    // leaves; what isn't asked waits for the next morning. Each language is
+    // checked and kept before the next starts (checkAndKeep), so a Spanish
+    // failure can't lose the French reports.
+    const judge = { apiKey: ANTHROPIC_API_KEY, startBy: started + JUDGE_START_UNTIL_MS, deadline: started + JUDGE_UNTIL_MS };
+    const runs = await checkAndKeep(admin, { judge });
+    const LANGUAGE = { fr: "French", es: "Spanish" };
+    for (const r of runs) {
+      const name = LANGUAGE[r.course] || r.course;
+      if (r.error) { console.error(`[status-daily] ${name} failed:`, r.error); continue; }
+      console.log(`[status-daily] ${r.checked} ${name} decks checked, ${r.failing} with a failing check; ${r.judged} look-alike pairs judged by Claude, ${r.left} left for tomorrow${r.missing ? "; not kept: migration_015 not run" : ""}${r.noCourse ? `; ${r.noCourse} ${name} reports not kept: migration_040 not run` : ""}`);
+      if (r.saveError) console.error(`[status-daily] couldn't keep the ${name} reports:`, r.saveError);
     }
+    // Any language that failed makes the run an error in Vercel's log, as a
+    // failure always did; what the others checked is kept all the same.
+    const ok = runs.every((r) => !r.error);
+    return res.status(ok ? 200 : 500).json({ ok, languages: runs });
   }
 
   // The Spanish caderno first (2026-11-25, the owner: "make sure the caderno is
