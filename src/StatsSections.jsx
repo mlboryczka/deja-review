@@ -296,12 +296,15 @@ function AreaRow({ row, name, onClick, open }) {
       {/* The lesson's last test, which the badge comes from (owner, 2026-11-29). */}
       {row.test && <div style={S.testLine} data-stats-test={row.key}>{row.test}</div>}
       {row.parts?.sentences ? (
-        // A Spanish lesson's rows are its test's sections, over the same
-        // questions (lib/spanishMastery.js lessonRows).
+        // A lesson's rows are its test's sections, over the same questions
+        // (lib/courseMastery.js lessonRowsFor). A French lesson with nothing
+        // for a section has no row for it, as its test has no such section
+        // (owner, 2026-12-01: "Test the sections it has"): no Grammar for
+        // Leçon 8, no Vocab for Les démonstratifs.
         <div style={S.parts}>
           {/* The 7-day change is the word cards' ~N remembered, so it goes on Vocab. */}
-          <Part part="words" label="Vocab" summary={s} text={wordsText}>{delta && <span style={{ marginLeft: "auto" }}>{delta}</span>}</Part>
-          {row.parts.grammar && <Part part="grammar" label="Grammar" summary={asBands(row.parts.grammar)} text={partText(row.parts.grammar, "item", "items")} />}
+          {s.total > 0 && <Part part="words" label="Vocab" summary={s} text={wordsText}>{delta && <span style={{ marginLeft: "auto" }}>{delta}</span>}</Part>}
+          {row.parts.grammar?.total > 0 && <Part part="grammar" label="Grammar" summary={asBands(row.parts.grammar)} text={partText(row.parts.grammar, "item", "items")} />}
           <Part part="text" label="Sentences" summary={asBands(row.parts.sentences)} text={sentencesText(row.parts.sentences)} />
         </div>
       ) : row.parts ? (

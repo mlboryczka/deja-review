@@ -10,7 +10,7 @@
 // embeddings, no index. The question is short and the deck is a few thousand
 // rows, so a scan per question is far cheaper than the request it rides on.
 
-import { cleanFrenchPrompt, cleanEnglishPrompt, dropFinalPeriod, firstAnswer } from "./cardText.js";
+import { cleanFrenchPrompt, cleanEnglishPrompt, dropFinalPeriod, firstAnswer, numberedMeanings } from "./cardText.js";
 import { sideOf, directionsOf } from "./directions.js";
 
 // Function words carry no signal and match everything. English and French
@@ -455,9 +455,10 @@ export function buildTutorContext({ question, previousQuestion, cards, currentCa
 
   if (currentCard?.f) {
     ctx.currentCard = {
-      // A Spanish card shows only the first of its meanings, so that is what
-      // the tutor is told it shows; the full answer stays the expected one.
-      prompt: course === "es" ? firstAnswer(cardPrompt(currentCard)) : cardPrompt(currentCard),
+      // A Spanish card shows only the first wording of each meaning, and a
+      // card in either language shows its meanings on numbered lines, so that
+      // is what the tutor is told it shows; the full answer stays the expected one.
+      prompt: course === "es" ? firstAnswer(cardPrompt(currentCard)) : numberedMeanings(cardPrompt(currentCard)),
       answer: cardAnswer(currentCard),
       // The card as the deck stores it, so "change that card" names a card
       // the tutor can edit (edit_flashcard goes by the stored French).

@@ -1,12 +1,18 @@
-// The test of how the app marks the owner's Spanish answers (2026-11-26): the
-// first test of the evaluation harness for Spanish.
+// The test of how the app marks the owner's Exercises and Dialogues answers
+// (2026-11-26): the first test of the evaluation harness for Spanish, and
+// since 2026-12-01 for French too (the owner: "same evaluation frameworks").
+// French answers are kept in tables of their own (exercise_answers and
+// exercise_disputes, migration_036), Spanish ones in es_ tables; each case
+// says which language it is (`course`), and is marked with that language's
+// answer key and Claude instructions.
 //
 // The flashcard test (api/_lib/answerChecks.js) puts each disputed card answer
 // to Claude again and compares with what the owner did. This does the same for
-// the Spanish Exercises, Dialogues and class sentences, and re-marks each
+// the Exercises, Dialogues and class sentences, and re-marks each
 // answer the whole way the app marks one: the answer key first
-// (src/lib/exerciseMarking.js, free and the same every time), then Claude with
-// the app's own instructions (MARK_SYSTEM in api/_lib/exercises.js) for an
+// (src/lib/exerciseMarking.js for Spanish, src/lib/frenchMarking.js for
+// French: free and the same every time), then Claude with the app's own
+// instructions (MARK_SYSTEM or FR_MARK_SYSTEM in api/_lib/exercises.js) for an
 // answer the key can't settle, three times over, since Claude can answer
 // differently each time.
 //
@@ -14,21 +20,24 @@
 //
 //   exercises  an Exercises answer he pressed "My answer should be accepted" on
 //   dialogues  the same on a Dialogues sentence (es_exercise_disputes,
-//              migration_027). Accepted, by Claude or by his Accept anyway:
+//              migration_027; exercise_disputes for French, migration_036).
+//              Accepted, by Claude or by his Accept anyway:
 //              he counts it right. Refused, and he moved on without Accept
 //              anyway: he counts it wrong, as the flashcard test reads a
 //              refusal he left.
 //   class      a sentence from his class with Laura where he chose Count as
 //              Right or Count as Wrong on the morning review: kept in
-//              es_exercise_answers with marked_by 'class' and "the owner's
-//              call" in its note (scripts/class-check.mjs save).
+//              es_exercise_answers (exercise_answers for French) with
+//              marked_by 'class' and "the owner's call" in its note
+//              (scripts/class-check.mjs save).
 //
 // Only the owner's own answers count. Answers he accepted are left out of the
 // re-marking's answer key, so an answer is judged by the marking itself, not
 // by his having accepted it.
 //
 // A case agrees when the app marks Right what he counted right, and Wrong or
-// Almost what he counted wrong. Each run counts apart, for each of the three:
+// Almost what he counted wrong. Each run counts apart, for each language and
+// for each of the three:
 // answers he counted right that the app marks Wrong or Almost, and answers he
 // counted wrong that the app marks Right. The red dot follows the flashcard
 // test's rule (api/_lib/evalRuns.js): only a case that passed before a change
@@ -38,11 +47,10 @@
 // eval_runs with kind 'marks' (migration_037).
 
 import { createHash } from "node:crypto";
-import { EXERCISES_BY_ID } from "../../src/data/exercises/es/index.js";
-import { DIALOGUES_BY_ID } from "../../src/data/exercises/es/dialogues.js";
-import { findItem, kindOf, plain, makeMarking, SPANISH_RULES, SPANISH_MARKING } from "../../src/lib/exerciseMarking.js";
+import { findItem, kindOf, plain, makeMarking, SPANISH_RULES } from "../../src/lib/exerciseMarking.js";
+import { FRENCH_RULES } from "../../src/lib/frenchMarking.js";
 import { DIALOGUE_PREFIX } from "../../src/lib/dialogueRounds.js";
-import { MARK_MODEL, MARK_SYSTEM, MARK_VERSION, markPrompt, askMark, readMark } from "./exercises.js";
+import { MARK_MODEL, MARK_VERSION, FR_MARK_VERSION, markPrompt, askMark, readMark, courseOf } from "./exercises.js";
 import { missingTable } from "../../src/lib/dealLog.js";
 import { pooled, outcome, tally } from "./evalRuns.js";
 
@@ -51,24 +59,30 @@ export const ASKS_PER_CASE = 3;
 export const MAX_CASES = 120;
 const AT_ONCE = 8;
 export const SOURCES = ["exercises", "dialogues", "class"];
+export const COURSES = ["es", "fr"];
 
-// Seven characters that change when Claude's instructions or model change
-// (MARK_VERSION) or when the answer key's rules do, since both mark.
+// Seven characters that change when Claude's instructions or model change, in
+// either language (MARK_VERSION, FR_MARK_VERSION), or when an answer key's
+// rules do, since both mark.
 const ruleText = (k, v) => (v instanceof RegExp || typeof v === "function" ? String(v) : v instanceof Map ? [...v] : v);
 export const MARKS_VERSION = createHash("sha1")
   .update(MARK_VERSION)
+  .update(FR_MARK_VERSION)
   .update(makeMarking.toString())
   .update(JSON.stringify(SPANISH_RULES, ruleText))
+  .update(JSON.stringify(FRENCH_RULES, ruleText))
   .digest("hex")
   .slice(0, 7);
 
 const WAITING = "Waiting for the database update (migration_037).";
-const { markByKey, typedText, typedFromLine } = SPANISH_MARKING;
+const courseOfCase = (course) => (course === "fr" ? "fr" : "es");
 
 export const sourceOfKey = (key) => (String(key).startsWith(DIALOGUE_PREFIX) ? "dialogues" : "exercises");
 
-export function lookup(key) {
-  return findItem(String(key).startsWith(DIALOGUE_PREFIX) ? DIALOGUES_BY_ID : EXERCISES_BY_ID, key);
+// The item an answer was to, in its language's exercises or dialogues.
+export function lookup(key, course = "es") {
+  const C = courseOf(courseOfCase(course));
+  return findItem(String(key).startsWith(DIALOGUE_PREFIX) ? C.dialogues : C.exercises, key);
 }
 
 // What he said in class, as the key reads it (the same reading as
@@ -92,17 +106,20 @@ const noLabel = (a) => String(a).replace(/\s*\((?:informal|formal|tú|usted|uste
 const unlabelled = (item) => (kindOf(item) === "gaps" || kindOf(item) === "truth" ? item
   : { ...item, answer: noLabel(item.answer ?? ""), ...(item.also ? { also: item.also.map(noLabel) } : {}) });
 
-// The answer the way the app marks it: { by: "key", verdict } when the answer
-// key settles it, else { by: "claude", prompt } to put to Claude.
-export function remark({ key, typed, spoken }) {
-  const found = lookup(key);
+// The answer the way the app marks it, in its own language: { by: "key",
+// verdict } when the answer key settles it, else { by: "claude", prompt,
+// system } to put to Claude with that language's instructions.
+export function remark({ key, typed, spoken, course = "es" }) {
+  const C = courseOf(courseOfCase(course));
+  const found = lookup(key, C.id);
   if (!found) return null;
   const { lesson, exercise, item } = found;
+  const { markByKey, typedText, typedFromLine } = C.marking;
   const shaped = spoken ? typedFromSpoken(item, typed) : typedFromLine(item, typed);
   const byKey = shaped === null ? null : markByKey(spoken ? unlabelled(item) : item, shaped);
   if (byKey) return { by: "key", verdict: byKey.verdict };
   const line = shaped === null ? String(typed ?? "") : typedText(item, shaped);
-  return { by: "claude", prompt: markPrompt({ lesson, exercise, item, typed: line, course: "es" }) };
+  return { by: "claude", prompt: markPrompt({ lesson, exercise, item, typed: line, course: C.id }), system: C.markSystem };
 }
 
 // Whether the app's mark is the owner's: Right for right; Wrong or Almost for wrong.
@@ -113,16 +130,22 @@ export function marksJudge(c) {
   return outcome(asked.filter((v) => agrees(c.says, v)).length, asked.length);
 }
 
-// A run's cases counted, all together and for each of the three. `rightMarkedDown`:
-// counted right by him, marked Wrong or Almost by the app most of the time;
-// `wrongMarkedRight`: counted wrong, marked Right most of the time.
+// A run's cases counted, all together, for each of the three and for each
+// language. `rightMarkedDown`: counted right by him, marked Wrong or Almost by
+// the app most of the time; `wrongMarkedRight`: counted wrong, marked Right
+// most of the time. A case from before French was tested has no `course`: it
+// is Spanish.
 export function summarize(cases) {
   const count = (list) => ({
     ...tally(list, marksJudge),
     rightMarkedDown: list.filter((c) => c.says === "right" && marksJudge(c) === "fail").length,
     wrongMarkedRight: list.filter((c) => c.says === "wrong" && marksJudge(c) === "fail").length,
   });
-  return { ...count(cases), bySource: Object.fromEntries(SOURCES.map((s) => [s, count(cases.filter((c) => c.source === s))])) };
+  const split = (list) => ({ ...count(list), bySource: Object.fromEntries(SOURCES.map((s) => [s, count(list.filter((c) => c.source === s))])) });
+  return {
+    ...split(cases),
+    byCourse: Object.fromEntries(COURSES.map((k) => [k, split(cases.filter((c) => courseOfCase(c.course) === k))])),
+  };
 }
 
 // The owner's call on one press of "My answer should be accepted".
@@ -139,7 +162,7 @@ const STRENGTH = { "accept-anyway": 2, asked: 2, left: 1 };
 export function disputeCases(rows) {
   const groups = new Map();
   for (const r of rows) {
-    const k = [r.user_id, r.item_key, plain(r.typed)].join("|");
+    const k = [courseOfCase(r.course), r.user_id, r.item_key, plain(r.typed)].join("|");
     const call = disputeCall(r);
     const g = groups.get(k);
     if (!g) { groups.set(k, { first: r, call, latest: r.created_at }); continue; }
@@ -148,7 +171,7 @@ export function disputeCases(rows) {
     if (Date.parse(r.created_at) > Date.parse(g.latest)) g.latest = r.created_at;
   }
   return [...groups.values()].map((g) => ({
-    id: g.first.id, source: sourceOfKey(g.first.item_key), key: g.first.item_key, typed: g.first.typed,
+    id: g.first.id, course: courseOfCase(g.first.course), source: sourceOfKey(g.first.item_key), key: g.first.item_key, typed: g.first.typed,
     says: g.call.says, from: g.call.from, at: g.latest, spoken: false,
   }));
 }
@@ -157,7 +180,7 @@ export function disputeCases(rows) {
 export const isOwnersClassCall = (row) => row.marked_by === "class" && /the owner's call/.test(String(row.note || ""));
 export function classCases(rows) {
   return rows.filter(isOwnersClassCall).filter((r) => r.verdict === "right" || r.verdict === "wrong").map((r) => ({
-    id: r.id, source: "class", key: r.item_key, typed: r.typed, says: r.verdict, from: "class", at: r.answered_at, spoken: true,
+    id: r.id, course: courseOfCase(r.course), source: "class", key: r.item_key, typed: r.typed, says: r.verdict, from: "class", at: r.answered_at, spoken: true,
   }));
 }
 
@@ -174,12 +197,19 @@ export async function runMarksTest({ store, apiKey, adminEmail, deadline = Infin
   const owner = await store.ownerId(adminEmail);
   if (owner.error) return { skipped: `couldn't find the owner's account: ${owner.error}` };
   if (!owner.id) return { skipped: "No owner account to test." };
-  const disputes = await store.disputes(owner.id);
-  if (disputes.error) return { skipped: `couldn't read the disputed answers: ${disputes.error}` };
-  const classes = await store.classAnswers(owner.id);
-  if (classes.error) return { skipped: `couldn't read the class answers: ${classes.error}` };
+  // Both languages' answers, each row saying which it is.
+  const disputeRows = [];
+  const classRows = [];
+  for (const course of COURSES) {
+    const disputes = await store.disputes(owner.id, course);
+    if (disputes.error) return { skipped: `couldn't read the disputed answers: ${disputes.error}` };
+    disputeRows.push(...(disputes.rows || []).map((r) => ({ ...r, course })));
+    const classes = await store.classAnswers(owner.id, course);
+    if (classes.error) return { skipped: `couldn't read the class answers: ${classes.error}` };
+    classRows.push(...(classes.rows || []).map((r) => ({ ...r, course })));
+  }
 
-  const all = [...disputeCases(disputes.rows || []), ...classCases(classes.rows || [])]
+  const all = [...disputeCases(disputeRows), ...classCases(classRows)]
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   const marked = all.map((c) => ({ c, m: remark(c) }));
   const gone = marked.filter((x) => !x.m).length;
@@ -189,7 +219,7 @@ export async function runMarksTest({ store, apiKey, adminEmail, deadline = Infin
   const toClaude = chosen.filter((x) => x.m.by === "claude");
   const asks = await pooled(
     toClaude.flatMap(({ m }) => Array.from({ length: ASKS_PER_CASE }, () => async () => {
-      const mark = readMark(await ask({ apiKey, prompt: m.prompt, system: MARK_SYSTEM }));
+      const mark = readMark(await ask({ apiKey, prompt: m.prompt, system: m.system }));
       return mark ? mark.verdict : "error";
     })),
     AT_ONCE,
@@ -202,7 +232,7 @@ export async function runMarksTest({ store, apiKey, adminEmail, deadline = Infin
   const results = chosen.map(({ c, m }) => {
     const got = m.by === "key" ? [m.verdict]
       : asks.slice(toClaude.findIndex((x) => x.c === c) * ASKS_PER_CASE).slice(0, ASKS_PER_CASE).map((v) => (typeof v === "string" ? v : "error"));
-    return { id: c.id, source: c.source, key: c.key, typed: c.typed, says: c.says, from: c.from, by: m.by, got };
+    return { id: c.id, course: c.course, source: c.source, key: c.key, typed: c.typed, says: c.says, from: c.from, by: m.by, got };
   });
   const summary = { ...summarize(results), left_out: all.length - gone - chosen.length, gone };
   const saved = await store.saveRun({
@@ -217,10 +247,11 @@ export async function runMarksTest({ store, apiKey, adminEmail, deadline = Infin
 // One case the change made wrong, in plain words for the morning check.
 const VERDICT_WORD = { right: "Right", almost: "Almost", wrong: "Wrong" };
 const SOURCE_WORD = { exercises: "Exercises answer", dialogues: "Dialogues sentence", class: "class sentence" };
+const LANGUAGE_WORD = { es: "Spanish", fr: "French" };
 export function marksSlip(c) {
   const usable = (c.got || []).filter((v) => v !== "error");
   const most = ["right", "almost", "wrong"].map((v) => [v, usable.filter((x) => x === v).length]).sort((a, b) => b[1] - a[1])[0][0];
-  return `Since the last change to the marking, the app marks your ${SOURCE_WORD[c.source] || "answer"} “${c.typed}” (${c.key}) ${VERDICT_WORD[most]}, where you counted it ${c.says === "right" ? "Right" : "Wrong"}; it agreed with you before.`;
+  return `Since the last change to the marking, the app marks your ${LANGUAGE_WORD[courseOfCase(c.course)]} ${SOURCE_WORD[c.source] || "answer"} “${c.typed}” (${c.key}) ${VERDICT_WORD[most]}, where you counted it ${c.says === "right" ? "Right" : "Wrong"}; it agreed with you before.`;
 }
 
 // A check constraint refusing kind 'marks': migration_037 not run yet.
@@ -242,13 +273,15 @@ export function supabaseMarksStore(db) {
       }
       return { id: null };
     },
-    async disputes(userId) {
-      const r = out(await db.from("es_exercise_disputes").select("id, user_id, item_key, typed, marked, review, accepted, forced, created_at")
+    // One language's tables (`course` "es" or "fr"). A language whose tables
+    // aren't there yet (migration_027 or migration_036 not run) has none.
+    async disputes(userId, course = "es") {
+      const r = out(await db.from(courseOf(courseOfCase(course)).disputes).select("id, user_id, item_key, typed, marked, review, accepted, forced, created_at")
         .eq("user_id", userId).order("created_at", { ascending: false }).limit(2000));
       return r.missing ? { rows: [] } : r;
     },
-    async classAnswers(userId) {
-      const r = out(await db.from("es_exercise_answers").select("id, item_key, typed, verdict, marked_by, note, answered_at")
+    async classAnswers(userId, course = "es") {
+      const r = out(await db.from(courseOf(courseOfCase(course)).answers).select("id, item_key, typed, verdict, marked_by, note, answered_at")
         .eq("user_id", userId).eq("marked_by", "class").order("answered_at", { ascending: false }).limit(2000));
       return r.missing ? { rows: [] } : r;
     },

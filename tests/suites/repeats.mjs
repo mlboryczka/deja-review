@@ -440,9 +440,14 @@ console.log("\n  keep apart: words that look alike are never joined by the rule,
   const asked = new Set(claude.pairsAsked.map((p) => p.b));
   ck("the near ones were put to Claude", ["où", "le poste", "fin (adj)", "l'État", "voler", "planter (fam)", "mieux (adv)"].every((f) => asked.has(f)),
      [...asked].join(" | "));
-  ck("and every one of the 16 cards is in study", r.ok && live.length === 16, `${live.length}: ${live.map((c) => c.front).join(" | ")}`);
-  ck("only the card whose French was taken got a label, from its English", !!live.find((c) => c.front === "voler (to fly)") && !!live.find((c) => c.front === "voler"),
-     live.filter((c) => /voler/.test(c.front)).map((c) => c.front).join(" | "));
+  // "voler" = "to fly" has the French of a card the student has: since
+  // 2026-12-01 (French–Spanish parity) that meaning joins the card, on a
+  // numbered line, instead of becoming "voler (to fly)".
+  ck("and the other 15 cards are in study, one card each", r.ok && live.length === 15, `${live.length}: ${live.map((c) => c.front).join(" | ")}`);
+  const voler = live.filter((c) => /voler/.test(c.front));
+  ck("the card whose French was taken gained the meaning: one \"voler\", \"to steal // to fly\", and no labelled card",
+     voler.length === 1 && voler[0].front === "voler" && voler[0].back === "to steal // to fly",
+     voler.map((c) => `${c.front} = ${c.back}`).join(" | "));
 }
 
 console.log("\n  a card that is one item of another card's list is that card (the owner, 2026-10-07)");

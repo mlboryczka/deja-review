@@ -2,8 +2,9 @@
 // corrections (api/_lib/notesChecks.js): what each correction makes a case of,
 // finding its class in the cahier, judging a reading of the class, only the
 // admin seeing the list, and the test the server runs on its own: every
-// case's class read three times, counted and kept. With a stand-in store,
-// cahier and reading. No browser, nothing leaves the machine.
+// case's class read three times, counted and kept; and since 2026-12-01 the
+// Spanish caderno the same way, from the Spanish corrections. With a
+// stand-in store, cahier and reading. No browser, nothing leaves the machine.
 
 import { checker } from "../check.mjs";
 
@@ -83,6 +84,10 @@ console.log("\n  judging one reading of a class");
   ck("a deleted rule made again, worded a little differently: repeated",
      judge(c("c7"), [{ front: "Place de l'adverbe: les adverbes vont après le verbe", back: "x" }]).repeated);
   ck("a deletion is never 'made'", judge(c("c3"), []).made === null);
+  const cases = buildCases(corrections, new Map(cards.map((x) => [x.id, x])), blocks);
+  const naza = cases.find((x) => x.id === "c3");
+  ck("a deletion's case is judged as a deletion: another word starting with the same letters isn't it made again",
+     caseKind(naza) === "delete" && !judge(naza, [{ front: "nager", back: "to swim" }]).repeated && judge(naza, [{ front: "Naza", back: "x" }]).repeated);
 }
 
 console.log("\n  the test, as the server runs it on its own");
@@ -165,6 +170,79 @@ console.log("\n  code check 80, 86, 89, 90, 93");
   const failing = { async corrections() { return { error: "down" }; }, async cards() { return { rows: [] }; }, async link() { return {}; }, async runs() { return { rows: [] }; }, async saveRun() { return {}; } };
   const r = await runNotesTest({ store: failing, readDoc: async () => "", blocksOf: () => [], read: async () => [] });
   ck("a failed read of the corrections is said, not 'no corrections yet'", /couldn't read the corrections: down/.test(r.skipped || ""), JSON.stringify(r));
+}
+
+console.log("\n  the Spanish caderno, tested the same way (2026-12-01)");
+{
+  const { supabaseNotesStore, NOTES_MODELS } = await import("../../api/_lib/notesChecks.js");
+  const es = [
+    { id: "e1", course: "es", user_id: OWNER, card_id: 1, action: "edit", created_at: "2026-11-10T10:00:00Z",
+      original_front: "la viaje", original_back: "the trip", corrected_front: "el viaje", corrected_back: "the trip" },
+    { id: "e2", course: "es", user_id: OWNER, card_id: 50, action: "delete", created_at: "2026-11-12T10:00:00Z",
+      original_front: "trente", original_back: "thirty", corrected_front: null, corrected_back: null },
+  ];
+  // Card 1 is a French card and a Spanish one: each language's own deck.
+  const esCards = [{ id: 1, front: "el viaje", dates: ["2026-11-03"] }];
+  const esBlocks = [
+    { date: "2026-11-05", text: "30 = trente\nlos números" },
+    { date: "2026-11-03", text: "la viaje\nel boleto" },
+  ];
+  const asked = { cards: [], links: [], blocks: [], reads: [] };
+  const store = {
+    saved: [],
+    async corrections() { return { rows: [...corrections, ...es] }; },
+    async cards(ids, course) { asked.cards.push(course); return { rows: course === "es" ? esCards.filter((x) => ids.includes(x.id)) : cards.filter((x) => ids.includes(x.id)) }; },
+    async link(user, course) { asked.links.push(course); return { row: { doc_url: course === "es" ? "caderno" : "cahier" } }; },
+    async runs() { return { rows: this.saved }; },
+    async saveRun(row) { const run = { id: `run${this.saved.length + 1}`, ...row }; this.saved.push(run); return { row: run }; },
+  };
+  const read = async (block, course) => {
+    asked.reads.push(`${course} ${block.date}`);
+    if (course === "es" && block.date === "2026-11-03") return [{ front: "la viaje", back: "the trip" }];
+    if (course === "es") return [{ front: "treinta", back: "thirty" }];
+    return [{ front: "autre chose", back: "something else" }];
+  };
+  const env = {
+    store, read,
+    readDoc: async (url) => url,
+    blocksOf: (text, course) => { asked.blocks.push(`${text}:${course}`); return course === "es" ? esBlocks : blocks; },
+  };
+  const list = await handleNotesChecks({ body: { action: "list" }, isAdmin: true, ...env });
+  const byId = Object.fromEntries(list.json.cases.map((c) => [c.id, c]));
+  ck("a Spanish correction is a case, found in the caderno, and says it is Spanish",
+     byId.e1?.course === "es" && byId.e1.date === "2026-11-03" && byId.e2?.date === "2026-11-05" && byId.c1?.course === "fr", JSON.stringify(byId.e1));
+  ck("each language's cards, notebook and classes are its own",
+     asked.cards.join() === "fr,es" && asked.links.join() === "fr,es" && asked.blocks.includes("caderno:es") && asked.blocks.includes("cahier:fr"), JSON.stringify(asked));
+  ck("the list says which model reads each language", JSON.stringify(list.json.models) === JSON.stringify(NOTES_MODELS) && NOTES_MODELS.es !== NOTES_MODELS.fr);
+
+  asked.reads = [];
+  const done = await runNotesTest(env);
+  const run = store.saved[0];
+  const r = Object.fromEntries(run.results.map((x) => [x.id, x]));
+  ck("a Spanish class is read the Spanish way, three times",
+     asked.reads.filter((x) => x === "es 2026-11-03").length === NOTES_RUNS && !asked.reads.includes("fr 2026-11-03"), asked.reads.join());
+  ck("the Spanish mistake that came back is counted, and the deleted French word that didn't is not",
+     r.e1.course === "es" && r.e1.repeated.every(Boolean) && r.e2.repeated.every((v) => v === false), JSON.stringify([r.e1, r.e2]));
+  ck("each language is counted apart, and the run names both models",
+     done.summary.byCourse.es.cases === 2 && done.summary.byCourse.es.never === 1 && done.summary.byCourse.fr.cases === 6 &&
+     run.model === `${NOTES_MODELS.fr}, ${NOTES_MODELS.es}`, JSON.stringify(done.summary.byCourse) + run.model);
+
+  // The store reads each language's own tables, and a missing Spanish table
+  // leaves the French corrections.
+  const tables = [];
+  const db = {
+    from(table) {
+      tables.push(table);
+      const res = table === "es_parse_corrections" ? { data: null, error: { code: "42P01", message: "relation does not exist" } } : { data: [{ id: "x" }], error: null };
+      const q = { select: () => q, order: () => q, limit: async () => res, in: async () => res, eq: () => q, maybeSingle: async () => res };
+      return q;
+    },
+  };
+  const live = supabaseNotesStore(db);
+  const got = await live.corrections();
+  ck("before the Spanish table is there, the French corrections are still read", got.rows?.length === 1 && got.rows[0].course === "fr", JSON.stringify(got));
+  await live.cards([1], "es"); await live.link(OWNER, "es");
+  ck("Spanish cards and the caderno link come from the es_ tables", tables.includes("es_user_cards") && tables.includes("es_cahier_links"), tables.join());
 }
 
 console.log("\n  counting");

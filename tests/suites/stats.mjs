@@ -6,6 +6,7 @@
 import { openApp, finish, checker, gotoStats } from "../harness.mjs";
 import LESSON from "../../src/data/lessons/imperatif.js";
 import { lessonCardKey } from "../../src/lib/lessonSource.js";
+import { isSentenceCard } from "../../src/lib/lessonTest.js";
 
 const ck = checker();
 const DAY = 86400000;
@@ -104,6 +105,12 @@ const notes = rows.filter((r) => !r.source.startsWith("lesson:"));
 const recent = notes.filter((r) => r.dates[0] >= daysAgo(14));
 const earlier = notes.filter((r) => r.dates[0] < daysAgo(14));
 const lesson = rows.filter((r) => r.source.startsWith("lesson:"));
+// Since 2026-12-01 a French lesson's Stats rows are its test's sections, as a
+// Spanish lesson's are: its first row, Vocab, counts its word cards, every
+// card that isn't a sentence card (lib/lessonTest.js isSentenceCard: a
+// section of sentences, or 5 words or more).
+const sectionOfFront = new Map(LESSON.cards.map(([f, , , section]) => [f, section || ""]));
+const lessonWords = lesson.filter((r) => !isSentenceCard({ f: r.front }, (c) => sectionOfFront.get(c.f), "fr"));
 
 const { browser, page } = await openApp({
   width: 1400, height: 1000,
@@ -160,7 +167,9 @@ console.log("\n  over time");
   const studied = new Set(records.map((x) => localDay(x.answered_at))).size;
   ck(`days studied: ${studied} of 11, since the first answer ten days ago`,
      days.includes(`${studied} of 11 days`), days.slice(0, 120));
-  ck("the calendar says what its shades mean", /Didn't study.*Under 50 cards.*50 to 69 cards.*70 cards or more/.test(days), days);
+  // Answers, not cards: since 2026-12-01 a French day counts its Exercises
+  // and Dialogues answers too, as a Spanish day does.
+  ck("the calendar says what its shades mean", /Didn't study.*Under 50 answers.*50 to 69 answers.*70 answers or more/.test(days), days);
 }
 
 console.log("\n  all cards, and each area");
@@ -183,7 +192,7 @@ const areas = await within("[data-stats-areas]");
 const row = (label, list) =>
   ck(`${label}: ${list.filter(isSeen).length} seen of ${list.length}`,
      new RegExp(`${label.replace(/[()']/g, ".")}.*?${list.filter(isSeen).length} seen · ~\\d+ remembered · ${list.length} cards.*?(remembered in 7 days|no change in 7 days)`).test(areas), areas);
-row(LESSON.title, lesson);
+row(LESSON.title, lessonWords);
 row("Last two weeks of class", recent);
 row("Older classes", earlier);
 {

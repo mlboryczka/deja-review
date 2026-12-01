@@ -563,8 +563,15 @@ export const SPANISH_RULES = {
   nothing: "nada",
   // The tú form and the usted form of a verb that differ only by the tú
   // form's final s ("quieres" and "quiere", "estabas" and "estaba"): either is
-  // right where the English says "you" without saying which.
-  youForms: (a, b) => a === `${b}s` || b === `${a}s`,
+  // right where the English says "you" without saying which. And the tú form
+  // typed where the key has the ustedes form ("tienes" for "tienen"): "Do you
+  // have books about the history of Mexico?" asks a shop in the sheet ("¿Tienen
+  // libros…?"), but the English alone may ask one person, and the owner
+  // counted "tienes libros…" right (2026-11). Claude judges these rather than
+  // the key calling them another form. `a` is typed, `b` the key's. The
+  // ustedes form typed for a tú or usted one stays Wrong by the key: the owner's
+  // rule was "accept tú where the English doesn't say" (2026-11-26).
+  youForms: (a, b) => a === `${b}s` || b === `${a}s` || (/s$/.test(a) && /n$/.test(b) && a.slice(0, -1) === b.slice(0, -1)),
   accentChanges: "tense",
 };
 export const SPANISH_MARKING = makeMarking(SPANISH_RULES);

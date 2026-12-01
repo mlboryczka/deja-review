@@ -2,7 +2,7 @@
 // the cases that motivated them.
 import { classifyCard } from "../../src/lib/cardTypes.js";
 import { looksMultiSense } from "../../src/lib/multiSense.js";
-import { cleanFrenchPrompt, cleanEnglishPrompt, dropFinalPeriod, firstAnswer, spokenAnswer, withMeaning } from "../../src/lib/cardText.js";
+import { cleanFrenchPrompt, cleanEnglishPrompt, dropFinalPeriod, firstAnswer, numberedMeanings, spokenAnswer, withMeaning } from "../../src/lib/cardText.js";
 import { drillAlternates } from "../../src/lib/cardInstruction.js";
 import { findRelatedCards, relevantMisses, buildTutorContext, cardPrompt, exerciseAbout, exerciseLabel } from "../../src/lib/deckContext.js";
 import { buildRequestMessages, normalizeCards, normalizeEdits, tutorFor } from "../../api/chat.js";
@@ -621,7 +621,7 @@ console.log("\n  marking — Spanish articles and ¿ ¡, French unchanged");
   const { default: fs } = await import("node:fs");
   const { default: os } = await import("node:os");
   const { default: path } = await import("node:path");
-  const app = fs.readFileSync(new URL("../../src/FlashcardApp.jsx", import.meta.url), "utf8");
+  const app = readFileSync(new URL("../../src/FlashcardApp.jsx", import.meta.url), "utf8");
   const start = app.indexOf("function normalize(s)");
   const mStart = app.indexOf("function matchAnswer(");
   const end = app.indexOf("\n}\n", mStart) + 3;
@@ -991,6 +991,18 @@ console.log("\n  reconcileLessons — a corrected English side reaches existing 
   }
   ck("a copy the student edited is left alone", reconcileLessons([LESSON], [row("What have you got on Mexico?")]).retext.length === 0);
   ck("once rewritten, nothing more is written", reconcileLessons([LESSON], [row(card[1])]).retext.length === 0);
+
+  // French, 2026-12-01 (owner approved the 15 cards): "un avocat" shows its two
+  // meanings on numbered lines. A copy with the slash English takes the new
+  // English on its own row, so its schedule and answers stay with it.
+  const fr17 = FRENCH_LESSONS.find((l) => l.id === "lecon17");
+  const avocat = fr17.cards.find(([f]) => f === "un avocat");
+  ck("un avocat has two numbered meanings and keeps its old English", avocat[1] === "an avocado // a lawyer" && avocat[5] === "an avocado / a lawyer", JSON.stringify(avocat));
+  const frRow = { f: "un avocat", b: "an avocado / a lawyer", row_id: 12, source: lessonSource("lecon17", lessonCardKey("un avocat")), fsrs_state: 2, en_fsrs_state: 2 };
+  const fr = reconcileLessons([{ id: "lecon17", cards: [avocat] }], [frRow]);
+  ck("French: a copy with the slash English is rewritten on its own row, nothing archived or dealt again",
+     fr.retext.length === 1 && fr.retext[0].row_id === 12 && fr.retext[0].back === "an avocado // a lawyer" && fr.retext[0].front === "un avocat" &&
+     !fr.missing.length && !fr.stale.length && !fr.archive.length, JSON.stringify(fr));
 }
 
 // From feedback: grammar drills filed as vocab, and prompts that give the
@@ -1050,6 +1062,21 @@ console.log("\n  meanings — a card shows every meaning, one per numbered line"
   ck("Son profesores still accepts you all", they[1].split("/").map((p) => p.trim()).includes("You are teachers (ustedes)"), they[1]);
   const numberedTheyCards = SPANISH.LESSONS.flatMap((l) => l.cards).filter((c) => / \/\/ /.test(c[1]) && /ustedes|you all|you guys/i.test(c[1]));
   ck("no lesson card puts they and you all on numbered lines", numberedTheyCards.length === 0, numberedTheyCards.map((c) => c[0]).join(", "));
+
+  // French, 2026-12-01 (French–Spanish parity): the same numbered lines, but
+  // a French card shows every wording of each meaning, as it always has.
+  ck("French: two meanings, two numbered lines", numberedMeanings("an avocado // a lawyer") === "(1) an avocado\n(2) a lawyer", numberedMeanings("an avocado // a lawyer"));
+  ck("French: each meaning keeps all its wordings",
+     numberedMeanings("a starter / a first course // an entrance / an entry") === "(1) a starter / a first course\n(2) an entrance / an entry");
+  ck("French: a card with one meaning is shown as before",
+     numberedMeanings("the woman / the wife") === "the woman / the wife" && numberedMeanings("ser → él/ella") === "ser → él/ella" && numberedMeanings("") === "");
+  const app = readFileSync(new URL("../../src/FlashcardApp.jsx", import.meta.url), "utf8");
+  ck("French cards are shown through numberedMeanings on the card and the lesson test",
+     /const oneAnswer = spanish \? firstAnswer : numberedMeanings;/.test(app));
+  const frNumbered = FRENCH_LESSONS.flatMap((l) => l.cards).filter((c) => / \/\/ /.test(c[1]));
+  ck("French lesson cards with numbered meanings keep their old English as the sixth element, so students' copies change",
+     frNumbered.every((c) => c[5] && [].concat(c[5]).some((b) => !/ \/\/ /.test(b))), frNumbered.filter((c) => !c[5]).map((c) => c[0]).join(", "));
+  ck("and never for they or you all", frNumbered.every((c) => !/\b(they|you all|you guys)\b/i.test(c[1])), frNumbered.map((c) => c[0]).join(", "));
 }
 
 console.log("\n  archive — out of circulation, recoverable");
@@ -1198,9 +1225,27 @@ console.log("\n  archive — out of circulation, recoverable");
      JSON.stringify(one.inserts));
 
   const senses = [V("voler", "to steal", "2026-01-05"), V("voler", "to fly", "2026-02-05")];
-  const apart = plannedWrites((await matchNewCards({ incoming: senses, deck: [], ask: async (pairs) => pairs.map(() => "different") })).decisions);
-  ck("\"different\" makes two cards, and never two with one front", apart.inserts.map((c) => c.front).join(" | ") === "voler | voler (to fly)",
+  // French classes, 2026-12-01 (French–Spanish parity): two meanings of one
+  // word in a reading are one card with both, on numbered lines.
+  const frNew = plannedWrites((await matchNewCards({ incoming: senses, deck: [], ask: async (pairs) => pairs.map(() => "different") })).decisions);
+  ck("French: \"different\" in one reading makes one card with both meanings, never two with one front",
+     frNew.inserts.length === 1 && frNew.inserts[0].front === "voler" && frNew.inserts[0].back === "to steal // to fly" && frNew.inserts[0].dates.length === 2,
+     JSON.stringify(frNew.inserts));
+  const avocat = { id: 9, front: "un avocat", back: "an avocado", category: "V", dates: ["2026-11-01"], source: "cahier-upload" };
+  const frWrites = plannedWrites((await matchNewCards({ incoming: [V("un avocat", "a lawyer", "2026-11-20")], deck: [avocat], ask: async (pairs) => pairs.map(() => "different") })).decisions);
+  ck("French: a class's other meaning joins the card the student has, and gives it the class's date; no labelled card",
+     frWrites.inserts.length === 0 && frWrites.meanings.length === 1 && frWrites.meanings[0].id === 9 &&
+     frWrites.meanings[0].back === "an avocado // a lawyer" && frWrites.updates[0]?.dates.includes("2026-11-20"),
+     JSON.stringify(frWrites));
+  const frSame = plannedWrites((await matchNewCards({ incoming: [V("un avocat", "an avocado", "2026-11-20")], deck: [avocat], ask: async (pairs) => pairs.map(() => "same") })).decisions);
+  ck("French: the same meaning again only adds the date", frSame.meanings.length === 0 && frSame.inserts.length === 0 && frSame.updates[0]?.dates.includes("2026-11-20"),
+     JSON.stringify(frSame));
+  // The podcasts' "Add to my cards" adds new cards only, and keeps labels.
+  const apart = plannedWrites((await matchNewCards({ incoming: senses, deck: [], ask: async (pairs) => pairs.map(() => "different"), labelSenses: true })).decisions);
+  ck("labelSenses (podcasts): \"different\" makes two cards, and never two with one front", apart.inserts.map((c) => c.front).join(" | ") === "voler | voler (to fly)",
      apart.inserts.map((c) => c.front).join(" | "));
+  const podcasts = readFileSync(new URL("../../api/_lib/podcasts.js", import.meta.url), "utf8");
+  ck("the podcasts' add asks for labelSenses", /matchNewCards\(\{[^}]*labelSenses: true/.test(podcasts));
 
   // Spanish, owner 2026-11-30: a class's other meaning joins the card.
   const cuarto = { id: 7, front: "un cuarto", back: "a room", category: "V", dates: ["2026-11-01"], source: "cahier-upload" };

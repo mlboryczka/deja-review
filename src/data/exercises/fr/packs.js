@@ -7,6 +7,7 @@ import { LESSON_TEXTS } from "./texts.js";
 import { DIALOGUES, DIALOGUES_BY_ID, DIALOGUE_OF } from "./dialogues.js";
 import { DIALOGUE_GROUPS } from "./dialogueTitles.js";
 import { FRENCH_MARKING } from "../../../lib/frenchMarking.js";
+import { frenchLessonOf } from "../../../lib/lessonMastery.js";
 
 const common = {
   course: "fr",
@@ -19,6 +20,8 @@ const common = {
   headingKey: "headingFr",
   truth: { yes: "Vrai", no: "Faux" },
   migration: "migration_036_french_exercises.sql",
+  // The lesson a sheet or dialogue belongs to, for its Mastered badge.
+  lessonOf: frenchLessonOf,
   marking: FRENCH_MARKING,
 };
 

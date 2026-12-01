@@ -225,18 +225,54 @@ or "+12 remembered in 7 days", and figures shown side by side add up.
 
 ## Spanish
 
-Spanish flashcards, on the test app, are scheduled exactly as above, from a
-deck and a record of answers of their own. The daily fit of each student's
-own settings runs from the French side only, and Spanish uses the settings it
-gives. Only French cards are counted in the subtitles (`user_cards`), so no
-Spanish card has a "said" number.
+Spanish flashcards are scheduled exactly as above, from a deck and a record of
+answers of their own. Since 2026-12-01 (on the test app; `migration_041`) they
+also have settings of their own, kept in `es_fsrs_settings` and fitted from
+Spanish answers alone, the way French settings are fitted from French answers
+(the owner chose "Fit from Spanish only"). Until then Spanish was spaced with
+the settings fitted to the student's French answers.
 
-Exercises and Dialogues, Spanish's two other ways of practising a lesson,
-have no schedule. An answered exercise item stays answered unless the student
-starts the exercise again, and the app never asks for a dialogue again (the
-owner, 2026-11-07: "the app shouldn't ask me to do a dialogue again"). On
-Stats, a Spanish lesson also shows how much of its exercises and its dialogue
-was answered right, and a day of only those answers counts as a study day.
+A student's Spanish settings start from their French ones the first time
+Spanish is opened: the same 21 numbers and the same "How much to remember"
+choice, so nothing changes that day. From then on the server tries a Spanish
+fit once there are 350 Spanish answers that count, and again each week once
+there are 50 more, as for French. The French numbers never saw a Spanish
+answer, so the first try tests them, and the new fit, on the newest fifth of
+all the Spanish answers. A fit is used only if it predicts those answers
+better; then each Spanish card's memory estimate is worked out again, and no
+due date moves. The automatic target moves with Spanish study days, and a
+target chosen while studying Spanish is Spanish's alone. French settings are
+never changed by Spanish answers.
+
+On 2026-12-01 the owner had 1,584 Spanish answers that count and 994 French
+ones. His French settings were the starting numbers with his own first gaps,
+fitted on 2026-10-18, with the automatic target at 85%. Before `migration_041`
+is run, Spanish keeps the French settings, as before.
+
+Only French cards are counted in the subtitles (`user_cards`), so no Spanish
+card has a "said" number.
+
+## Exercises, Dialogues and lesson tests
+
+Exercises and Dialogues, the two other ways of practising a lesson in both
+languages, have no schedule. An answered exercise item stays answered unless
+the student starts the exercise again, and the app never asks for a dialogue
+again (the owner, 2026-11-07: "the app shouldn't ask me to do a dialogue
+again"). On Stats, each lesson shows its test's sections: Vocab (its word
+cards, seen and ~N remembered), Grammar (its grammar exercise items answered
+right) and Sentences (its dialogue's lines and its sheets' sentences answered
+right, plus its sentence cards' chance of being right). A day of only exercise
+and dialogue answers counts as a study day. French lessons are counted this
+way since 2026-12-01; before then, French Stats counted flashcards only.
+
+Each lesson has a test that asks up to 20 questions in each section the lesson
+has. A French lesson with nothing for a section, such as Leçon 8 with no
+grammar exercise, is tested on the sections it has. Passing needs 80% right in
+each section, and the lesson is then Mastered. Its cards leave the daily
+cards, and a card of it answered right afterwards is scheduled with a target
+of 80% instead of the student's own, so it comes back about 3.5 times later.
+A card answered wrong is scheduled as before. The full rules are in
+`src/lib/lessonTest.js`.
 
 ## Before FSRS
 
@@ -253,6 +289,9 @@ When the app switched to FSRS, each card's real history came with it.
   said
 - `src/lib/spacedRepetition.js`: scheduling an answer
 - `src/lib/studyDay.js`: the 4am day
-- `src/lib/fsrsSettings.js` and `api/fsrs-fit.js`: each student's own settings
+- `src/lib/fsrsSettings.js` and `api/fsrs-fit.js`: each student's own settings,
+  one set for each language (`fsrs_settings` and `es_fsrs_settings`,
+  `migrations/migration_041_spanish_fsrs_settings.sql`); `src/useFsrsSettings.js`
+  reads and saves them in the app
 - `src/lib/progress.js`: seen, remembered and not yet seen
 - `src/lib/studyPlace.js`: the set on screen, kept through a reload

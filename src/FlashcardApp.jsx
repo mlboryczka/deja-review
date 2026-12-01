@@ -12,8 +12,8 @@ import { reconcileLessons, ADOPTED_SOURCE } from "./lib/lessonSync";
 import { archivedSource, ARCHIVE_PREFIX } from "./lib/archive";
 import { readPlace, writePlace, dropSets, packSet, unpackEntries } from "./lib/studyPlace";
 import { CHOICE_KEY, choicesOf, startedLessons, lessonsInCards, onCards, setKeyOf, dealScopeOf } from "./lib/lessonChoice";
-import { TESTS_KEY, testsOf, masteredOf, withCardAnswer, PASSED_TARGET, partsOf, dailySwitches } from "./lib/lessonTest";
-import { lessonOfExercises } from "./lib/lessonMastery";
+import { testsKeyOf, testsOf, masteredOf, withCardAnswer, PASSED_TARGET, partsOf, dailySwitches } from "./lib/lessonTest";
+import { lessonOfExercises, lessonOfSheet as sheetLessonOf } from "./lib/lessonMastery";
 import { lazyPage } from "./lib/lazyPage";
 import MasteredBadge from "./MasteredBadge";
 import LessonPanel, { LESSON_PANEL_WIDTH } from "./LessonPanel";
@@ -21,7 +21,7 @@ import { hasLessonNotes } from "./lib/lessonPdfs";
 import Tour from "./Tour";
 import { tourSteps, TOUR_LESSON } from "./lib/tourSteps";
 import { useProgress } from "./useProgress";
-import { cleanFrenchPrompt, cleanEnglishPrompt, dropFinalPeriod, firstAnswer, spokenAnswer } from "./lib/cardText";
+import { cleanFrenchPrompt, cleanEnglishPrompt, dropFinalPeriod, firstAnswer, numberedMeanings, spokenAnswer } from "./lib/cardText";
 import { drillAlternates, isConjugationDrill } from "./lib/cardInstruction";
 import { PANEL_ANIM_MS, PANEL_EASING } from "./lib/motion";
 import { classifyCard, CARD_TYPES, TYPE_LABEL, TYPE_COLOR } from "./lib/cardTypes";
@@ -128,9 +128,13 @@ const EXERCISE_SIDES = {
   es: { titleOf: ES_EXERCISE_TITLE_OF, textOf: ES_EXERCISE_TEXT_OF, groups: ES_EXERCISE_GROUPS, dTitleOf: ES_DIALOGUE_TITLE_OF, dGroups: ES_DIALOGUE_GROUPS, Exercises: ExercisesPageEs, Dialogues: DialoguesPageEs, placePrefix: "es" },
   fr: { titleOf: FR_EXERCISE_TITLE_OF, textOf: FR_EXERCISE_TEXT_OF, groups: FR_EXERCISE_GROUPS, dTitleOf: FR_DIALOGUE_TITLE_OF, dGroups: FR_DIALOGUE_GROUPS, Exercises: ExercisesPageFr, Dialogues: DialoguesPageFr, placePrefix: "fr" },
 };
-// A Spanish lesson's test (lib/lessonTest.js, owner 2026-11-25), loaded only
-// when one is opened: it brings Exercises' and Dialogues' pages with it.
-const LessonTestPage = lazyPage(() => import("./LessonTestPage"));
+// A lesson's test (lib/lessonTest.js, owner 2026-11-25; French since
+// 2026-12-01), loaded only when one is opened: it brings Exercises' and
+// Dialogues' pages with it, and only its own course's sheets.
+const LESSON_TEST_PAGES = {
+  es: lazyPage(() => import("./LessonTestPageEs")),
+  fr: lazyPage(() => import("./LessonTestPageFr")),
+};
 import { stageOf } from "./data/lessons/es/stages.js";
 import { loadDecisions, cardAlternates } from "./lib/answerDecisions.js";
 
@@ -781,8 +785,9 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // (useCahierSync with "es", since 2026-11-02). Its tutor is the Spanish
   // one (owner, 2026-10-26), and card editing works on Spanish cards.
   const spanish = course.id === "es";
-  // A Spanish card shows one answer of the list it accepts (lib/cardText.js).
-  const oneAnswer = spanish ? firstAnswer : sameText;
+  // A Spanish card shows one answer of the list it accepts, a French card all
+  // of them; both show each meaning on its own numbered line (lib/cardText.js).
+  const oneAnswer = spanish ? firstAnswer : numberedMeanings;
   const sayAnswer = spanish ? spokenAnswer : sameText;
   // Which table each thing is in, and what this browser keeps it under.
   const tbl = course.table;
@@ -1092,7 +1097,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     setLessonFilter(id);
     setMode("study");
   }, []);
-  // A Spanish lesson's test page (lib/lessonTest.js), for this lesson.
+  // A lesson's test page (lib/lessonTest.js), for this lesson.
   const [testLesson, setTestLesson] = useState(() => keptPageRef.current?.testLesson ?? null);
   useEffect(() => {
     try { sessionStorage.setItem(pageKey, JSON.stringify({ mode, testLesson })); } catch { /* private window: a reload opens Cards */ }
@@ -1114,13 +1119,13 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // "How much to remember", and the student's own FSRS settings behind it:
   // applied to the scheduler, checked once a day (useFsrsSettings).
   const [showFsrsSettings, setShowFsrsSettings] = useState(false);
-  // The daily check is the French deck's: it fits the settings from French
-  // answers and writes their estimates to French cards. The Spanish deck uses
-  // the settings it gives.
+  // Each deck has settings of its own, fitted from its own answers and
+  // checked once a day (Spanish since 2026-12-01, migration_041; before that
+  // is run, the Spanish deck uses the French settings and has no daily check).
   // The cards a set is dealt from (candidatesFrom, below), so a lesson switched
   // off doesn't count as cards left undone.
   const dealtFromRef = useRef(null);
-  const fsrs = useFsrsSettings(user, { cards: userCards, freshSeq: deckFreshSeq, dir, dealtFromRef, onEstimatesChanged: reloadDeck, daily: !spanish });
+  const fsrs = useFsrsSettings(user, { cards: userCards, freshSeq: deckFreshSeq, dir, dealtFromRef, onEstimatesChanged: reloadDeck, course: spanish ? "es" : "fr" });
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const profileRef = useRef(null);
 
@@ -1466,13 +1471,13 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     if (choiceSavesRef.current > 0) return;
     setLessonChoices(JSON.parse(sessionChoices));
   }, [sessionChoices]);
-  // The student's Spanish lesson tests (lib/lessonTest.js), kept on their
-  // account as the lesson switches are, and read back the same way. A lesson
-  // whose last test was passed is Mastered.
-  const [lessonTests, setLessonTests] = useState(() => testsOf(user));
+  // The student's lesson tests (lib/lessonTest.js), kept on their account as
+  // the lesson switches are, and read back the same way, each course's under
+  // its own key (testsKeyOf). A lesson whose last test was passed is Mastered.
+  const [lessonTests, setLessonTests] = useState(() => testsOf(user, course.id));
   const lessonTestsRef = useRef(lessonTests);
   lessonTestsRef.current = lessonTests;
-  const sessionTests = JSON.stringify(testsOf(user));
+  const sessionTests = JSON.stringify(testsOf(user, course.id));
   const testSavesRef = useRef(0);
   useEffect(() => {
     if (testSavesRef.current > 0) return;
@@ -1484,20 +1489,24 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     lessonTestsRef.current = next;
     setLessonTests(next);
     testSavesRef.current += 1;
-    supabase.auth.updateUser({ data: { [TESTS_KEY]: next } })
+    supabase.auth.updateUser({ data: { [testsKeyOf(course.id)]: next } })
       .then(({ error }) => { if (error) console.error("Saving the lesson test failed:", error); })
       .finally(() => { testSavesRef.current -= 1; });
-  }, []);
-  const mastered = useMemo(() => (spanish ? masteredOf(lessonTests) : new Set()), [spanish, lessonTests]);
+  }, [course.id]);
+  const mastered = useMemo(() => masteredOf(lessonTests), [lessonTests]);
   const masteredRef = useRef(mastered);
   masteredRef.current = mastered;
   // For the sidebar's lists: a lesson's Exercises (Lesson 8's annex is Lesson
-  // 8), Dialogues and Cards ids all lead to the lesson.
-  const markedLesson = useMemo(() => (spanish ? (id) => mastered.has(lessonOfExercises(id)) : null), [spanish, mastered]);
-  // The test page with no lesson to show (French, or none chosen): the Lessons page.
+  // 8; French Leçon 6's three sheets are Leçon 6), Dialogues and Cards ids all
+  // lead to the lesson.
+  const markedLesson = useMemo(() => {
+    const lessonOf = sheetLessonOf(course.id);
+    return (id) => mastered.has(lessonOf(id));
+  }, [course.id, mastered]);
+  // The test page with no lesson to show (none chosen): the Lessons page.
   useEffect(() => {
-    if (mode === "lessontest" && !(spanish && lessonById(testLesson))) setMode("lessons");
-  }, [mode, spanish, testLesson, lessonById]);
+    if (mode === "lessontest" && !lessonById(testLesson)) setMode("lessons");
+  }, [mode, testLesson, lessonById]);
 
   // Whether the account says the first-visit tour has been shown, read at the
   // same time: null until the server has answered (see the tour, below).
@@ -1511,7 +1520,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
         setLessonChoices(choicesOf(data.user));
         // And the lesson tests, unless one is being saved: another computer,
         // or a correction to a result, may have changed them since.
-        if (testSavesRef.current === 0) setLessonTests(testsOf(data.user));
+        if (testSavesRef.current === 0) setLessonTests(testsOf(data.user, course.id));
         setAccountTourSeen(!!data.user.user_metadata?.tour_shown);
       })
       .catch(() => { /* the session's copy stands */ })
@@ -1948,16 +1957,19 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     () => (mode === "stats" && historyRows ? statsOverTime({ cards: userCards, rows: historyRows, now: Date.now() }) : null),
     [mode, userCards, historyRows],
   );
-  // Spanish Stats: each lesson's Grammar (Exercises) and Text (Dialogues),
-  // and the days of those answers (owner, 2026-11-25). Read when Stats opens,
-  // with the exercises loaded only then, so French never downloads them
-  // (lib/spanishMastery.js). null until read, or if it can't be.
+  // Stats: each lesson's Grammar (Exercises) and Sentences (Dialogues and the
+  // sheets), and the days of those answers (owner, 2026-11-25; French since
+  // 2026-12-01). Read when Stats opens, with the course's own exercises
+  // loaded only then, so neither course downloads the other's
+  // (lib/spanishMastery.js, lib/frenchMastery.js). null until read, or if it
+  // can't be.
   const [esMastery, setEsMastery] = useState(null);
   useEffect(() => {
-    if (mode !== "stats" || !spanish || !user?.id) return;
+    if (mode !== "stats" || !user?.id) return;
     let live = true;
-    import("./lib/spanishMastery.js")
-      .then(({ loadSpanishMastery }) => loadSpanishMastery({ supabase, userId: user.id }))
+    (spanish
+      ? import("./lib/spanishMastery.js").then(({ loadSpanishMastery }) => loadSpanishMastery({ supabase, userId: user.id }))
+      : import("./lib/frenchMastery.js").then(({ loadFrenchMastery }) => loadFrenchMastery({ supabase, userId: user.id })))
       .then((m) => { if (live) setEsMastery(m); })
       .catch(() => { if (live) setEsMastery(null); });
     return () => { live = false; };
@@ -2535,7 +2547,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     }
   };
 
-  // ── A Spanish lesson's test: its flashcards (lib/lessonTest.js) ──
+  // ── A lesson's test: its flashcards (lib/lessonTest.js) ──
   // Asked on the test page itself, marked as Cards marks them
   // (markTypedAnswer), and kept as practice, as the test's rules say: the
   // answer is recorded and changes no schedule. The status check wants every
@@ -2640,7 +2652,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
           const lastReview = Date.parse(side.last_review ?? "");
           const fromSeen = (side.fsrs_state ?? 0) !== 0 && Number.isFinite(seenAt) && (!Number.isFinite(lastReview) || seenAt > lastReview + 1000);
           const asSeen = fromSeen ? { ...card, ...sideColumns({ ...side, last_review: new Date(seenAt).toISOString() }, dir) } : card;
-          sched = spanish && got && masteredRef.current.has(lessonIdOf(card)) ? withTarget(PASSED_TARGET) : undefined;
+          sched = got && masteredRef.current.has(lessonIdOf(card)) ? withTarget(PASSED_TARGET) : undefined;
           sr = applyAnswer(asSeen, got, at, dir, sched);
           before = sideColumns(sideOf(asSeen, dir), dir);
           setDeck((prevDeck) => prevDeck.map((x) => (x.row_id === card.row_id ? { ...x, ...sr } : x)));
@@ -2725,7 +2737,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     const answeredAt = Date.now();
     // A Mastered lesson's card got right is scheduled at the lower target, so
     // it comes back later; one got wrong as always (lib/lessonTest.js).
-    const sched = spanish && got && masteredRef.current.has(lessonIdOf(card)) ? withTarget(PASSED_TARGET) : undefined;
+    const sched = got && masteredRef.current.has(lessonIdOf(card)) ? withTarget(PASSED_TARGET) : undefined;
     let recordsReview = false;
     let sr = null;
     if (isCorrection) {
@@ -2861,7 +2873,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // Submit typed answer
   // The verdict on `typed`, an answer to card `card` shown `card.shownDir` up:
   // "correct", "close", "wrongAccent", "wrongArticle" or "wrong". Cards and a
-  // Spanish lesson's test (LessonTestPage) mark with it, so both mark alike.
+  // lesson's test (LessonTestPage) mark with it, so both mark alike.
   const markTypedAnswer = (card, typedAnswer) => {
     const correctText = card.shownDir === "fr" ? card.b : card.f;
     const altKey = `${card.id}:${card.shownDir}`;
@@ -4607,10 +4619,11 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     );
   }
 
-  // ── A LESSON'S TEST (Spanish, 2026-11-25) ───────────────────────────
+  // ── A LESSON'S TEST (Spanish, 2026-11-25; French, 2026-12-01) ────────
   // lib/lessonTest.js. Everything is answered on the page, flashcards too.
   if (mode === "lessontest") {
-    const lesson = spanish ? lessonById(testLesson) : null;
+    const lesson = lessonById(testLesson);
+    const LessonTestPage = LESSON_TEST_PAGES[course.id] || LESSON_TEST_PAGES.fr;
     if (lesson) {
       const sectionOfFront = new Map((lesson.cards || []).map(([f, , , section]) => [f, section || ""]));
       return modulePage(
@@ -4685,9 +4698,9 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                     {/* A Mastered lesson's name is grey: done, moving on (owner,
                         2026-11-28: "grey the lesson 1 text in lessons to
                         indicate it's mastered"). */}
-                    <div style={spanish && mastered.has(lesson.id) ? { ...S.lessonRowTitle, color: "rgba(3,22,50,0.42)" } : S.lessonRowTitle} data-lesson-title-mastered={spanish && mastered.has(lesson.id) ? "1" : undefined}>
+                    <div style={mastered.has(lesson.id) ? { ...S.lessonRowTitle, color: "rgba(3,22,50,0.42)" } : S.lessonRowTitle} data-lesson-title-mastered={mastered.has(lesson.id) ? "1" : undefined}>
                       {lesson.title}
-                      {spanish && mastered.has(lesson.id) && <MasteredBadge small style={{ marginLeft: 8, position: "relative", top: -2 }} />}
+                      {mastered.has(lesson.id) && <MasteredBadge small style={{ marginLeft: 8, position: "relative", top: -2 }} />}
                     </div>
                     {choiceFailed === lesson.id && (
                       <div style={{ ...S.lessonCount, ...S.lessonSwitchFailed }} data-lesson-include-note>That didn't save. Try again.</div>
@@ -4709,19 +4722,18 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                       Daily
                     </button>
                   </div>
-                  <div style={{ ...S.lessonActs, minWidth: spanish ? 104 : 44 }}>
-                    {/* Spanish lessons have a test (lib/lessonTest.js). */}
-                    {spanish && (
-                      <button
-                        data-lesson-test-open={lesson.id}
-                        style={S.lessonLink}
-                        disabled={!added}
-                        onClick={() => openLessonTest(lesson.id)}
-                        title={lessonTests[lesson.id]?.test ? "Carry on with this lesson's test" : "Test this lesson"}
-                      >
-                        {lessonTests[lesson.id]?.test ? "Carry on test" : "Test"}
-                      </button>
-                    )}
+                  <div style={{ ...S.lessonActs, minWidth: 104 }}>
+                    {/* Every lesson has a test (lib/lessonTest.js): Spanish's
+                        since 2026-11-25, French's since 2026-12-01. */}
+                    <button
+                      data-lesson-test-open={lesson.id}
+                      style={S.lessonLink}
+                      disabled={!added}
+                      onClick={() => openLessonTest(lesson.id)}
+                      title={lessonTests[lesson.id]?.test ? "Carry on with this lesson's test" : "Test this lesson"}
+                    >
+                      {lessonTests[lesson.id]?.test ? "Carry on test" : "Test"}
+                    </button>
                     <button
                       data-tour-study={lesson.id}
                       style={S.lessonLink}
@@ -4750,9 +4762,10 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     const now = Date.now();
     const todayISO = localISODate();
 
-    // Spanish: the days of Exercises and Dialogues answers count as studied
-    // too (owner, 2026-11-25), { [YYYY-MM-DD]: { items, sentences } }.
-    const answerDays = spanish ? esMastery?.days ?? null : null;
+    // The days of Exercises and Dialogues answers count as studied too
+    // (owner, 2026-11-25; French since 2026-12-01), { [YYYY-MM-DD]: { items,
+    // sentences } }.
+    const answerDays = esMastery?.days ?? null;
     const todayAnswers = answerDays?.[todayISO] ?? null;
 
     // Streak: based on actual review days stored in Supabase
@@ -4831,11 +4844,12 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     // Progress by Lesson: a group that folds (Basic Lessons) as one row, its
     // lessons added together, then every other lesson, then the two class
     // groups. Each with its change over the last 7 days.
-    // In Spanish each lesson's rows are its test's sections, Vocab, Grammar
-    // and Sentences, over the same questions, with every test answer counting
-    // (owner, 2026-11-29; lib/spanishMastery.js lessonRows), a rating from its
-    // lowest part (lib/lessonMastery.js), and a line with its last test.
-    const esRows = spanish && esMastery ? esMastery.rowsFor({ tests: lessonTests, lessons: LESSONS, cards: userCards, now }) : null;
+    // Each lesson's rows are its test's sections, Vocab, Grammar and
+    // Sentences, over the same questions, with every test answer counting
+    // (owner, 2026-11-29; French since 2026-12-01; lib/courseMastery.js
+    // lessonRowsFor), a rating from its lowest part (lib/lessonMastery.js),
+    // and a line with its last test.
+    const esRows = esMastery ? esMastery.rowsFor({ tests: lessonTests, lessons: LESSONS, cards: userCards, now }) : null;
     const testLine = (r) => {
       if (!r?.parts) return null;
       const day = new Date(r.at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -4986,7 +5000,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
 
             {/* Each lesson, Basic Lessons folded together, and the class groups */}
             {(lessonGroups.length > 0 || lessonRows.length > 0 || classRows.length > 0) && (
-              <ProgressByLesson groups={lessonGroups} rows={[...lessonRows, ...classRows]} parts={!!(spanish && esMastery)} />
+              <ProgressByLesson groups={lessonGroups} rows={[...lessonRows, ...classRows]} parts={!!esMastery} />
             )}
 
             <button style={S.resetBtn} onClick={resetAll}>{spanish ? "Reset all Spanish progress" : "Reset all progress"}</button>
@@ -5113,7 +5127,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
           {lessonFilter !== "all" && (
             <div style={S.lessonName}>
               {LESSONS.find((l) => l.id === lessonFilter)?.title || lessonFilter}
-              {spanish && mastered.has(lessonFilter) && <MasteredBadge small style={{ marginLeft: 8 }} />}
+              {mastered.has(lessonFilter) && <MasteredBadge small style={{ marginLeft: 8 }} />}
             </div>
           )}
 

@@ -5,7 +5,7 @@ import { supabase } from "./supabase";
 import { T } from "./theme";
 import { CAT_UI_TO_DB } from "./lib/cardCategories";
 import { keyHeaders, BYOK_REQUIRED, BAD_KEY, BILLING } from "./lib/anthropicKey";
-import { cleanFrenchPrompt, firstAnswer } from "./lib/cardText";
+import { cleanFrenchPrompt, firstAnswer, numberedMeanings } from "./lib/cardText";
 import { cardIndex } from "./lib/sameCard";
 import { isArchived } from "./lib/archive";
 import { buildTutorContext, cardPrompt, cardAnswer, podcastAbout, podcastLabel, questionNumber, exerciseAbout, exerciseFocus, exerciseLabel } from "./lib/deckContext";
@@ -424,9 +424,10 @@ export default function ChatPanel({
 }) {
   const lang = courseOf(course);
   const spanish = lang.id === "es";
-  // On a Spanish card only the first of its answers is shown (lib/cardText.js),
-  // and the header shows the card as the card does.
-  const oneAnswer = spanish ? firstAnswer : (text) => text;
+  // On a Spanish card only the first of its answers is shown, and on either
+  // language's card each meaning has its own numbered line (lib/cardText.js);
+  // the header shows the card as the card does.
+  const oneAnswer = spanish ? firstAnswer : numberedMeanings;
   const threadKey = lang.store(user?.id) || "";
   const [messages, setMessages] = useState(() => readThread(threadKey));
   useEffect(() => { writeThread(threadKey, messages); }, [threadKey, messages]);

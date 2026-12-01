@@ -75,12 +75,12 @@ const resetClaude = () => Object.assign(claude, { calls: 0, pairsAsked: [], judg
 
 const { checkEveryone, judgeLookalikes, loadStudent } = await import("../../api/_lib/statusDaily.js");
 const { lookalikes, LOOKALIKES_PER_DAY } = await import("../../src/lib/statusChecks.js");
-const { SAME_CARD_VERSION, SAME_CARD_MODEL, PAIRS_PER_CALL } = await import("../../api/_lib/sameCardQuestion.js");
+const { SAME_CARD_VERSION, SAME_CARD_MODEL, PAIRS_PER_CALL, SAME_CARD_SYSTEM_ES } = await import("../../api/_lib/sameCardQuestion.js");
 const { cardIndex } = await import("../../src/lib/sameCard.js");
 const {
-  repeatsCases, repeatsJudge, runRepeatsTest, supabaseRepeatsStore, REPEATS_RUNS, REPEATS_PROMPT_VERSION, summarize,
+  repeatsCases, repeatsJudge, repeatsSlip, runRepeatsTest, supabaseRepeatsStore, REPEATS_RUNS, REPEATS_PROMPT_VERSION, summarize,
 } = await import("../../api/_lib/repeatsChecks.js");
-const { KEEP_APART, LIST_ITEMS } = await import("../../api/_lib/keepApart.js");
+const { KEEP_APART, LIST_ITEMS, KEEP_APART_ES, LIST_ITEMS_ES } = await import("../../api/_lib/keepApart.js");
 const { isDue } = await import("../../api/_lib/evalRuns.js");
 const { evalStatus } = await import("../../api/_lib/evalStatus.js");
 process.env.ANTHROPIC_API_KEY = "sk-test";
@@ -381,6 +381,30 @@ console.log("\n  judgeLookalikes on its own");
   ck("the daily cap is a few hundred a student", LOOKALIKES_PER_DAY === 200);
 }
 
+console.log("\n  Spanish decks, judged as French ones are (2026-12-01)");
+{
+  // "el cuarto" beside "un cuarto": a Spanish article only the Spanish rule
+  // reads as one, so only the Spanish search finds the pair.
+  const cuartos = [{ id: 1, front: "el cuarto", back: "the room" }, { id: 2, front: "un cuarto", back: "a room" }];
+  ck("the Spanish rule finds look-alikes the French rule misses", lookalikes({ cards: cuartos, language: "es" }).unjudged.length === 1 && lookalikes({ cards: cuartos }).unjudged.length === 0);
+  const writes = [];
+  const fake = {
+    from: (table) => ({
+      insert: async (rows) => { writes.push({ table, op: "insert", rows }); return { error: null }; },
+      update: (patch) => ({ eq: () => ({ eq: async () => { writes.push({ table, op: "update", patch }); return { error: null }; } }) }),
+    }),
+  };
+  let language = null;
+  const r = { student: { id: "es1" }, course: "es", pairsTable: true, pairs: [], answers: [], cards: cuartos.map((c) => ({ ...c, source: "caderno", fsrs_state: 0, en_fsrs_state: 0 })) };
+  await judgeLookalikes(fake, [r], { apiKey: "k", ask: async ({ pairs, language: l }) => { language = l; return pairs.map(() => "same"); } });
+  ck("Claude is asked in Spanish", language === "es", String(language));
+  ck("and its verdicts are kept in es_card_pairs, not card_pairs", writes.length === 1 && writes[0].table === "es_card_pairs" && writes[0].rows[0].verdict === "same", JSON.stringify(writes.map((w) => w.table)));
+  const { putAwayRepeats } = await import("../../api/_lib/statusDaily.js");
+  await putAwayRepeats(fake, [r]);
+  const put = writes.filter((w) => w.op === "update");
+  ck("the copy put away is a Spanish card, in es_user_cards", put.length >= 1 && put.every((w) => w.table === "es_user_cards") && put[0].patch.archived_reason === "duplicate", JSON.stringify(put.map((w) => w.table)));
+}
+
 console.log("\n  the test of Claude's same-or-different question");
 {
   const duplicates = [
@@ -422,12 +446,16 @@ console.log("\n  the test of Claude's same-or-different question");
   const nearOnes = KEEP_APART.filter((p) => cardIndex([{ ...p.a, id: 1 }]).near({ ...p.b, id: 2 }).length > 0);
   ck("  no keep-apart pair is surely one card by the rule, and most are put to Claude in real use", KEEP_APART.every((p) => !cardIndex([p.a]).sure(p.b)) && nearOnes.length >= KEEP_APART.length - 3, `${nearOnes.length} of ${KEEP_APART.length} near`);
 
+  // Spanish cards of the owner's put away as repeats (2026-11-07), each with
+  // the card it repeats: Spanish cases of their own.
+  const esDuplicates = [{ id: 22253, front: "ver tv", back: "to watch TV", merged_into: 19832 }];
+  const esKept = [{ id: 19832, front: "ver la tele", back: "to watch TV / to watch television" }];
   const memory = ({ missing = false } = {}) => {
-    const s = { saved: [] };
+    const s = { saved: [], asked: [] };
     const gone = { missing: true };
     return Object.assign(s, {
-      async duplicates() { return missing ? gone : { rows: duplicates }; },
-      async cards(ids) { return { rows: kept.filter((k) => ids.includes(k.id)) }; },
+      async duplicates(course = "fr") { s.asked.push(course); return missing ? gone : { rows: course === "es" ? esDuplicates : duplicates }; },
+      async cards(ids, course = "fr") { return { rows: (course === "es" ? esKept : kept).filter((k) => ids.includes(k.id)) }; },
       async runs() { return missing ? gone : { rows: [...s.saved].reverse() }; },
       async saveRun(row) { const run = { id: `run${s.saved.length + 1}`, ran_at: new Date().toISOString(), ...row }; s.saved.push(run); return { row: run }; },
     });
@@ -445,15 +473,16 @@ console.log("\n  the test of Claude's same-or-different question");
   const store = memory();
   const out = await runRepeatsTest({ store, apiKey: "sk-test", deadline: Date.now() + 60000 });
   const run = store.saved[0];
-  ck(`every case is asked ${REPEATS_RUNS} times, the way the app asks (rounds of one question each)`,
-     run && run.results.every((c) => c.got.length === REPEATS_RUNS && c.got.every((v) => v === "same" || v === "different")) && claude.calls === REPEATS_RUNS, `${claude.calls} calls`);
-  ck("the run is kept as kind “repeats”, with the question's version and model",
-     run.kind === "repeats" && run.version === SAME_CARD_VERSION && run.version === REPEATS_PROMPT_VERSION && run.model === SAME_CARD_MODEL);
+  ck(`every case is asked ${REPEATS_RUNS} times, the way the app asks (rounds of one question each, for each language)`,
+     run && run.results.every((c) => c.got.length === REPEATS_RUNS && c.got.every((v) => v === "same" || v === "different")) && claude.calls === REPEATS_RUNS * 2, `${claude.calls} calls`);
+  ck("the run is kept as kind “repeats”, with a version that changes with either language's question, and the model",
+     run.kind === "repeats" && run.version === REPEATS_PROMPT_VERSION && REPEATS_PROMPT_VERSION !== SAME_CARD_VERSION && /^[0-9a-f]{7}$/.test(run.version) && run.model === SAME_CARD_MODEL);
   const o = (id) => repeatsJudge(run.results.find((c) => c.id === id));
   ck("a case Claude gets right every time passes, wrong every time fails, and one in between is mixed",
      o("dup:2670") === "pass" && o("dup:17643") === "fail" && o("apart:voler") === "mixed", [o("dup:2670"), o("dup:17643"), o("apart:voler")].join(", "));
-  ck("and the run is counted", out.summary.cases === cases.length && out.summary.never === 1 && out.summary.sometimes === 1 && out.summary.every === cases.length - 2 &&
-     run.passed === out.summary.every && out.summary.same_cases === 3 + LIST_ITEMS.length, JSON.stringify(out.summary));
+  const fr = out.summary.byCourse.fr;
+  ck("and the run is counted, French apart", fr.cases === cases.length && fr.never === 1 && fr.sometimes === 1 && fr.every === cases.length - 2 &&
+     run.passed === out.summary.every && fr.same_cases === 3 + LIST_ITEMS.length, JSON.stringify(out.summary));
   ck("each case keeps both cards' text, for naming it later", run.results.every((c) => c.a?.front && c.b?.front));
 
   resetClaude();
@@ -491,6 +520,60 @@ console.log("\n  the test of Claude's same-or-different question");
   const real = await runRepeatsTest({ store: st, apiKey: "sk-test", deadline: Date.now() + 60000 });
   ck("and a run is kept in eval_runs", real.run?.kind === "repeats" && fresh.tables.eval_runs.length === 1 && fresh.tables.eval_runs[0].results.some((c) => c.id === "dup:1"), JSON.stringify(real.summary));
   resetClaude();
+}
+
+console.log("\n  the Spanish question, tested the same way (2026-12-01)");
+{
+  const es = repeatsCases({ duplicates: [{ id: 22253, front: "ver tv", back: "to watch TV", merged_into: 19832 }], kept: [{ id: 19832, front: "ver la tele", back: "to watch TV" }], course: "es" });
+  ck("Spanish cases: the Spanish put-away, the Spanish list items and keep-apart pairs, with ids of their own",
+     es.some((c) => c.id === "es-dup:22253" && c.says === "same" && c.a.front === "ver la tele") &&
+     LIST_ITEMS_ES.every((p) => es.some((c) => c.id === `es-item:${p.id}` && c.says === "same")) &&
+     KEEP_APART_ES.every((p) => es.some((c) => c.id === `es-apart:${p.id}` && c.says === "different")) &&
+     es.every((c) => c.id.startsWith("es-")), es.map((c) => c.id).join());
+  ck("  none of the French fixed pairs is among them", !es.some((c) => /apart:ou$|item:apres$/.test(c.id)));
+  ck("  both kinds of answer, mixed", es.slice(0, 6).some((c) => c.says === "same") && es.slice(0, 6).some((c) => c.says === "different"));
+  ck("  no Spanish pair copies one of the Spanish question's own examples",
+     [...KEEP_APART_ES, ...LIST_ITEMS_ES].every((p) => !SAME_CARD_SYSTEM_ES.includes(`"${p.a.front}" and "${p.b.front}"`) && !SAME_CARD_SYSTEM_ES.includes(`"${p.b.front}"`)));
+  ck("a Spanish card the daily run put away isn't a right answer; one from before it is",
+     repeatsCases({ duplicates: [{ id: 1, front: "x", back: "y", merged_into: 2, archived_by: "daily-run" }], kept: [{ id: 2, front: "x!", back: "y" }], course: "es" }).every((c) => !c.id.includes("dup:")) &&
+     repeatsCases({ duplicates: [{ id: 1, front: "x", back: "y", merged_into: 2, archived_at: "2026-11-07T19:26:11Z" }], kept: [{ id: 2, front: "x!", back: "y" }], course: "es" }).some((c) => c.id === "es-dup:1"));
+
+  // Each language put to Claude with its own question.
+  const languages = [];
+  const store = {
+    saved: [],
+    async duplicates(course) { return { rows: course === "es" ? [{ id: 22253, front: "ver tv", back: "to watch TV", merged_into: 19832 }] : [] }; },
+    async cards(ids, course) { return { rows: course === "es" ? [{ id: 19832, front: "ver la tele", back: "to watch TV" }] : [] }; },
+    async runs() { return { rows: [] }; },
+    async saveRun(row) { const run = { id: "r1", ...row }; this.saved.push(run); return { row: run }; },
+  };
+  const ask = async ({ pairs, language }) => { languages.push(language); return pairs.map((p) => (p.b.front === "sí" ? "same" : "different")); };
+  const out = await runRepeatsTest({ store, apiKey: "k", ask });
+  const run = store.saved[0];
+  ck(`French pairs asked the French question and Spanish ones the Spanish question, ${REPEATS_RUNS} rounds each`,
+     languages.filter((l) => l === "es").length === REPEATS_RUNS && languages.filter((l) => l === "fr").length === REPEATS_RUNS, languages.join());
+  const esOut = out.summary.byCourse.es;
+  ck("each case says its language, and Spanish is counted apart",
+     run.results.filter((c) => c.course === "es").length === esOut.cases && esOut.cases === 1 + LIST_ITEMS_ES.length + KEEP_APART_ES.length &&
+     esOut.same_cases === 1 + LIST_ITEMS_ES.length, JSON.stringify(esOut));
+  const si = run.results.find((c) => c.id === "es-apart:si");
+  ck("a Spanish pair Claude joins every time fails, and is named as Spanish cards",
+     repeatsJudge(si) === "fail" && /“si” and “sí” \(Spanish cards\)/.test(repeatsSlip(si)), repeatsSlip(si));
+
+  // On Supabase: Spanish put-aways from es_user_cards, only one into a card of the same account.
+  const db = fakeSupabase({ tables: {
+    user_cards: [],
+    es_user_cards: [
+      { id: 10, user_id: USER_ID, front: "ver tv", back: "to watch TV", source: "archived:cahier-upload", archived_reason: "duplicate", merged_into: 11, archived_by: null },
+      { id: 11, user_id: USER_ID, front: "ver la tele", back: "to watch TV", source: "lesson:leccion4#x" },
+    ],
+    eval_runs: [],
+  } });
+  const st = supabaseRepeatsStore(db);
+  const d = await st.duplicates("es");
+  const k = await st.cards([11], "es");
+  ck("the Spanish put-aways and the cards they repeat come from es_user_cards",
+     d.rows?.length === 1 && d.rows[0].id === 10 && k.rows?.[0]?.front === "ver la tele", JSON.stringify([d, k]));
 }
 
 console.log("\n  the red dot, as for the other tests");

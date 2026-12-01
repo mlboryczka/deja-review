@@ -623,6 +623,11 @@ console.log("\n  your own settings, tried when due");
   const few = result(runStatusChecks({ answers: rows.slice(0, 100), cards: [], settings: { weights: null }, timeZone: TIME_ZONE, now: lastDay }), "own-settings");
   ck("50 words answered twice are too few: waits, saying how many count", few.status === "wait" && /first tried at 350 answers that count; you have 100/.test(few.summary), few.summary);
   ck("no settings on record: waits", judge(null).status === "wait");
+  // Spanish settings of their own (migration_041, 2026-12-01): judged from
+  // Spanish answers the same way.
+  const es = (settings) => result(runStatusChecks({ answers: rows, cards: [], settings, settingsFrom: "own", course: "es", timeZone: TIME_ZONE, now: lastDay + 3600000 }), "own-settings");
+  ck("a Spanish deck with settings of its own, never tried: fails, as French does", es({ weights: null, target: 0.9 }).status === "fail");
+  ck("and tried that day: passes", es({ weights: null, target: 0.9, fit_checked_at: new Date(lastDay - 600000).toISOString(), fit_checked_answers: 400, fit_result: { adopted: false, inUse: "start" } }).status === "pass");
 }
 
 // ── The records the app writes ─────────────────────────────────────────
@@ -930,8 +935,11 @@ console.log("\n  code check 81, 82, 87, 91");
   const r = check({ ...rec, answers: bad }).results.find((x) => x.id === "scheduling" || /scheduled the way FSRS/.test(x.title));
   ck("an FSRS mismatch in difficulty names the difficulty, not the same stability twice",
      r.status === "fail" && r.details.some((d) => /its difficulty came out as/.test(d)) && !r.details.some((d) => /memory estimate came out as ([\d.]+) days, where FSRS gives \1 days/.test(d)), r.details?.[0]);
-  const es = check(rec, { course: "es" }).results.find((x) => x.id === "own-settings");
-  ck("on the Spanish deck, own settings aren't judged, and it says why", es.status === "wait" && /French/.test(es.summary), es.summary);
+  const es = check(rec, { course: "es", settingsFrom: "shared" }).results.find((x) => x.id === "own-settings");
+  ck("on the Spanish deck before migration_041, own settings aren't judged, and it says why", es.status === "wait" && /French/.test(es.summary), es.summary);
+  const start = check(rec, { course: "es", settingsFrom: "start" }).results.find((x) => x.id === "own-settings");
+  ck("on a Spanish deck whose own settings haven't been written yet: waits for the next time Spanish is opened",
+     start.status === "wait" && /next time Spanish is opened/.test(start.summary), start.summary);
   const { latestZoneOf } = await import("../../api/_lib/statusDaily.js");
   ck("the latest zone is that of the answer answered last, whatever the id order",
      latestZoneOf([{ answered_at: "2026-11-02T10:00:00Z", time_zone: "Europe/Paris" }, { answered_at: "2026-11-01T10:00:00Z", time_zone: "America/Los_Angeles" }, { answered_at: "2026-11-03T10:00:00Z", time_zone: null }]) === "Europe/Paris");

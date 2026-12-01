@@ -44,7 +44,11 @@ ck("25 the settings read is retried after a failure", /setReadTry/.test(settings
 // 26: the study day is recorded on a page left open, from fresh settings.
 ck("26 the day check runs again when a new day is seen",
    /dayTick/.test(settings) && /dailyRan\.current !== localISODate\(\)/.test(settings));
-ck("26 the days list is read fresh before it is written back", /from\("fsrs_settings"\)\.select\("\*"\)\.eq\("user_id", userId\)\.maybeSingle\(\);\s*if \(error\) \{\s*\/\/ Not recorded/.test(settings));
+// Since 2026-12-01 each deck's settings are read by readSettings (French from
+// fsrs_settings, Spanish from es_fsrs_settings), fresh from the database.
+ck("26 the days list is read fresh before it is written back",
+   /await readSettings\(userId, course\);\s*if \(error\) \{\s*\/\/ Not recorded/.test(settings) &&
+   /const read = \(table\) => supabase\.from\(table\)\.select\("\*"\)\.eq\("user_id", userId\)\.maybeSingle\(\);/.test(settings));
 
 // 27: the try is judged on answers neither set was made from.
 {

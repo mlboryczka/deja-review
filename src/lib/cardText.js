@@ -139,6 +139,17 @@ export function spokenAnswer(text) {
   return meaningsOf(text).map(oneMeaning).join(", ");
 }
 
+// The same rule on a French card (2026-12-01, French–Spanish parity). A
+// French card shows every wording it accepts, not only the first, so each
+// meaning is shown whole on its own numbered line: "a starter / a first
+// course // an entrance" shows "(1) a starter / a first course" and "(2) an
+// entrance". A card with one meaning is shown as it always was.
+export function numberedMeanings(text) {
+  if (!text || !String(text).includes("//")) return text;
+  const meanings = meaningsOf(text);
+  return meanings.length > 1 ? meanings.map((m, i) => `(${i + 1}) ${m}`).join("\n") : meanings[0] ?? text;
+}
+
 // A card's meaning with a new one added, unless it already has it.
 export function withMeaning(back, meaning) {
   const have = meaningsOf(back);

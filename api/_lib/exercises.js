@@ -556,7 +556,7 @@ export function supabaseExerciseStore(db, course = "es") {
 
 // What differs by course: the sheets, the marking, Claude's instructions and
 // the tables. A request that names no course is Spanish.
-const FR_MARK_VERSION = createHash("sha1")
+export const FR_MARK_VERSION = createHash("sha1")
   .update(MARK_MODEL)
   .update(FR_MARK_SYSTEM)
   .update(JSON.stringify(KIND_LINE))

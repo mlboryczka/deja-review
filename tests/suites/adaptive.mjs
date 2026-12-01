@@ -189,11 +189,17 @@ function simulate({ days = 120, newPerDay = 12, seed = 7, memory = HIDDEN } = {}
   return { cards, reviews };
 }
 
-// The database, as fitUser reads and writes it.
-function standIn({ cards, reviews, settings = [], noTable = false }) {
-  const tables = { user_cards: cards, card_reviews: reviews, fsrs_settings: settings };
-  const calls = { rpc: 0, upserts: [] };
+// The database, as fitUser reads and writes it. `es`: the Spanish deck's
+// tables (migration_020) and settings (migration_041), `noTable` there
+// being the database before migration_041.
+function standIn({ cards, reviews, settings = [], noTable = false, es = null }) {
+  const tables = {
+    user_cards: cards, card_reviews: reviews, fsrs_settings: settings,
+    es_user_cards: es?.cards || [], es_card_reviews: es?.reviews || [], es_fsrs_settings: es?.settings || [],
+  };
+  const calls = { rpc: 0, upserts: [], fns: [], tables: new Set() };
   const query = (name) => {
+    calls.tables.add(name);
     const filters = [];
     let order = [];
     const run = () => {
@@ -206,11 +212,11 @@ function standIn({ cards, reviews, settings = [], noTable = false }) {
       eq: (k, v) => { filters.push([k, v]); return q; },
       order: (k, o = {}) => { order.push([k, o.ascending !== false]); return q; },
       range: async (a, b) => ({ data: run().slice(a, b + 1).map((r) => ({ ...r })), error: null }),
-      maybeSingle: async () => noTable && name === "fsrs_settings"
+      maybeSingle: async () => (noTable && name === "fsrs_settings") || (es?.noTable && name === "es_fsrs_settings")
         ? { data: null, error: { code: "PGRST205", message: "Could not find the table" } }
         : { data: run()[0] ? { ...run()[0] } : null, error: null },
       upsert: async (row) => {
-        calls.upserts.push(row);
+        calls.upserts.push({ table: name, ...row });
         const i = tables[name].findIndex((r) => r.user_id === row.user_id);
         if (i >= 0) tables[name][i] = { ...tables[name][i], ...row }; else tables[name].push({ ...row });
         return { error: null };
@@ -225,9 +231,12 @@ function standIn({ cards, reviews, settings = [], noTable = false }) {
     // where the card's last answer is still the one the estimate came from.
     rpc: async (fn, { p_user_id, p_rows }) => {
       calls.rpc++;
+      calls.fns.push(fn);
+      // migration_041's function writes to the Spanish cards.
+      const deck = fn === "apply_es_memory_estimates" ? tables.es_user_cards : cards;
       let n = 0;
       for (const x of p_rows) {
-        const c = cards.find((r) => r.id === x.id && r.user_id === p_user_id);
+        const c = deck.find((r) => r.id === x.id && r.user_id === p_user_id);
         if (!c) continue;
         const last = x.direction === "en" ? c.en_last_review : c.last_review;
         if (!last || Date.parse(last) !== Date.parse(x.last_review)) continue;
@@ -350,6 +359,64 @@ console.log("\n  the server: waiting, fitting, keeping, and never moving a due d
 
   const none = await fitUser({ admin: standIn({ ...small, noTable: true }), userId: "u1", timeZone: TZ, optimizer: binding });
   ck("before migration_012 is run, nothing is done", none.status === "not-set-up", JSON.stringify(none));
+}
+
+console.log("\n  Spanish settings of their own, fitted from Spanish answers (2026-12-01)");
+{
+  applySettings({});
+  const { spanishStart, SETTINGS_TABLE } = await import("../../src/lib/fsrsSettings.js");
+  // The French settings in use: a first-gaps fit, Automatic eased to 85%,
+  // French study days on record.
+  const frWeights = withFirstGaps(STARTING_WEIGHTS.map((x, i) => (i === 2 ? 8 : x)));
+  const fitted = new Date(Date.now() - 40 * DAY).toISOString();
+  const french = { user_id: "u1", weights: frWeights, fitted_at: fitted, fitted_answers: 800, fit_checked_at: fitted, fit_checked_answers: 800,
+    fit_result: { adopted: true, kind: "first-gaps", inUse: "first-gaps" }, computed_with: `fit:${fitted}`, target_mode: "auto", target: 0.85,
+    target_changed_at: fitted, days: [{ date: "2026-11-30", behind: true }] };
+  const start = spanishStart(french);
+  ck("Spanish starts on the French settings as they are: their numbers, what they are, and the target",
+     JSON.stringify(start.weights) === JSON.stringify(frWeights) && settingsKind(start) === "first-gaps" && start.computed_with === french.computed_with &&
+     start.target_mode === "auto" && start.target === 0.85 && start.fitted_at === fitted, JSON.stringify(start));
+  ck("but not the French fit's record or the French study days",
+     start.fit_checked_at === undefined && start.fit_checked_answers === undefined && start.days === undefined);
+  ck("no French settings: no start", spanishStart(null) === null);
+  ck("each language's settings are in a table of its own", SETTINGS_TABLE.fr === "fsrs_settings" && SETTINGS_TABLE.es === "es_fsrs_settings");
+
+  // A student with plenty of Spanish answers and only a few French ones.
+  const esSim = simulate({ days: 120, newPerDay: 12, seed: 5 });
+  const frSim = simulate({ days: 3, newPerDay: 5, seed: 2 });
+  const esDues = new Map(esSim.cards.map((c) => [c.id, c.next_due_at]));
+  const frBefore = JSON.stringify(frSim.cards);
+  const db = standIn({ ...frSim, settings: [{ ...french }], es: { cards: esSim.cards, reviews: esSim.reviews } });
+  const out = await fitUser({ admin: db, userId: "u1", timeZone: TZ, optimizer: binding, course: "es" });
+  const esRow = db.tables.es_fsrs_settings[0];
+  ck(`fitted from the Spanish answers (${FIRST_FIT}+), not the French ones`,
+     out.answers >= FIRST_FIT && out.answers === fittingSequences(buildHistories(esSim.reviews.filter((r) => r.counted)), TZ).reduce((n, q) => n + q.length, 0) && !!out.fit, JSON.stringify(out.fit));
+  ck("tested on the newest fifth of all the Spanish answers, against the French numbers Spanish was spaced with, though they were fitted later",
+     out.fit.testAnswers > 0 && out.fit.trainAnswers === Math.floor((out.fit.trainAnswers + out.fit.testAnswers) * 0.8) && Number.isFinite(out.fit.lossInUse), JSON.stringify(out.fit));
+  ck("kept in es_fsrs_settings, with the start it was worked out from",
+     !!esRow && esRow.target === 0.85 && esRow.target_mode === "auto" && !!esRow.fit_checked_at && esRow.fit_checked_answers === out.answers && !("days" in esRow && esRow.days?.length), JSON.stringify(esRow).slice(0, 300));
+  ck("Spanish estimates are written to the Spanish cards only, and no due date moves",
+     (out.recomputed === 0 || db.calls.fns.every((f) => f === "apply_es_memory_estimates")) && esSim.cards.every((c) => c.next_due_at === esDues.get(c.id)), db.calls.fns.join());
+  ck("the French settings, cards and answers are untouched",
+     JSON.stringify(db.tables.fsrs_settings[0]) === JSON.stringify(french) && JSON.stringify(frSim.cards) === frBefore && !db.calls.upserts.some((u) => u.table === "fsrs_settings"));
+  ck("read from the Spanish tables", ["es_card_reviews", "es_fsrs_settings"].every((t) => db.calls.tables.has(t)), [...db.calls.tables].join());
+
+  // Kept: Spanish answers the French settings already predict well.
+  const worse = { ...binding, computeParameters: async () => { const w = [...STARTING_WEIGHTS]; w[0] = w[1] = w[2] = w[3] = 90; return w; } };
+  const db2 = standIn({ ...frSim, settings: [{ ...french }], es: { cards: esSim.cards, reviews: esSim.reviews } });
+  const kept = await fitUser({ admin: db2, userId: "u1", timeZone: TZ, optimizer: worse, course: "es" });
+  const row2 = db2.tables.es_fsrs_settings[0];
+  ck("a Spanish fit that predicts worse isn't used: Spanish stays on the French numbers, and says what they are and where from",
+     kept.status === "kept" && JSON.stringify(row2.weights) === JSON.stringify(frWeights) && settingsKind(row2) === "first-gaps" &&
+     row2.fit_result.inUse === "first-gaps" && row2.fit_result.from === "fr" && kept.fit.testAnswers > 0, JSON.stringify(row2.fit_result));
+  ck("and no estimate is worked out again, since the numbers in use didn't change", kept.recomputed === 0 && db2.calls.rpc === 0, `${kept.recomputed}`);
+  const again = await fitUser({ admin: db2, userId: "u1", timeZone: TZ, optimizer: worse, course: "es", now: Date.now() + DAY });
+  ck("a day later nothing is tried again: Spanish waits a week and 50 answers, as French does", again.status === "up-to-date" && !again.fit, JSON.stringify(again));
+
+  const before = await fitUser({ admin: standIn({ ...frSim, settings: [{ ...french }], es: { cards: esSim.cards, reviews: esSim.reviews, noTable: true } }), userId: "u1", timeZone: TZ, optimizer: binding, course: "es" });
+  ck("before migration_041, Spanish does nothing and keeps the French settings", before.status === "not-set-up", JSON.stringify(before));
+  const frOnly = await fitUser({ admin: standIn({ ...frSim, settings: [{ ...french }], es: { cards: esSim.cards, reviews: esSim.reviews } }), userId: "u1", timeZone: TZ, optimizer: binding });
+  ck("French is still fitted from French answers alone", frOnly.answers < FIRST_FIT && frOnly.answers > 0, JSON.stringify(frOnly));
 }
 
 applySettings({});

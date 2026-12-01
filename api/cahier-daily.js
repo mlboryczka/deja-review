@@ -20,8 +20,9 @@
 //                     yet, up to a cap a student a day (since 2026-10-06)
 //   ANSWERS_SCHEDULE  the test of Claude's verdicts on disputed answers
 //                     (api/_lib/answerChecks.js), when it is due
-//   NOTES_SCHEDULE    the test of Claude reading class notes, against the
-//                     owner's corrections (api/_lib/notesChecks.js), when due
+//   NOTES_SCHEDULE    the test of Claude reading class notes, the French
+//                     cahier and the Spanish caderno, against the owner's
+//                     corrections (api/_lib/notesChecks.js), when due
 //
 // A third test, of Claude's same-or-different question about look-alike
 // cards (api/_lib/repeatsChecks.js, 2026-10-06), has no schedule of its own:
@@ -44,11 +45,12 @@ import { createClient } from "@supabase/supabase-js";
 import Anthropic from "@anthropic-ai/sdk";
 import { syncUser } from "./cahier-sync.js";
 import { fetchGoogleDoc, sliceIntoBlocks, extractCardsFromBlock, cardsFromExtracted } from "./parse-cahier.js";
-import { STATUS_SCHEDULE, checkEveryone, saveReports } from "./_lib/statusDaily.js";
+import { STATUS_SCHEDULE, checkAndKeep } from "./_lib/statusDaily.js";
 import { adminEmail } from "./_lib/auth.js";
 import { isDue } from "./_lib/evalRuns.js";
 import { ANSWER_PROMPT_VERSION, runAnswerTest, supabaseAnswerStore } from "./_lib/answerChecks.js";
 import { NOTES_PROMPT_VERSION, runNotesTest, supabaseNotesStore } from "./_lib/notesChecks.js";
+import { sliceCaderno, extractCadernoCards, cadernoCardsFromExtracted } from "./_lib/caderno.js";
 import { REPEATS_PROMPT_VERSION, runRepeatsTest, supabaseRepeatsStore } from "./_lib/repeatsChecks.js";
 import { MARKS_VERSION, runMarksTest, supabaseMarksStore } from "./_lib/markingChecks.js";
 
@@ -116,9 +118,14 @@ function testFor(kind, admin, apiKey) {
     const anthropic = new Anthropic({ apiKey });
     return {
       store, version: NOTES_PROMPT_VERSION,
+      // Each language's notebook cut into classes and read the way the sync
+      // reads it (api/cahier-sync.js READERS).
       run: (deadline) => runNotesTest({
-        store, readDoc: fetchGoogleDoc, blocksOf: sliceIntoBlocks, deadline,
-        read: async (block) => cardsFromExtracted(await extractCardsFromBlock(anthropic, block)),
+        store, readDoc: fetchGoogleDoc, deadline,
+        blocksOf: (text, course) => (course === "es" ? sliceCaderno(text) : sliceIntoBlocks(text)),
+        read: async (block, course) => (course === "es"
+          ? cadernoCardsFromExtracted(await extractCadernoCards(anthropic, block))
+          : cardsFromExtracted(await extractCardsFromBlock(anthropic, block))),
       }),
     };
   }
@@ -160,23 +167,26 @@ export default async function handler(req, res) {
   }
 
   if (schedule === STATUS_SCHEDULE) {
-    try {
-      const started = Date.now();
-      const reports = await checkEveryone(admin, {
-        judge: { apiKey: ANTHROPIC_API_KEY, startBy: started + JUDGE_START_UNTIL_MS, deadline: started + JUDGE_UNTIL_MS },
-      });
-      const saved = await saveReports(admin, reports);
-      const failing = reports.filter((r) => !r.ok).length;
-      const judged = reports.map((r) => r.report?.judging).filter(Boolean);
-      const answered = judged.reduce((n, j) => n + (j.answered || 0), 0);
-      const left = judged.reduce((n, j) => n + (j.left || 0), 0);
-      console.log(`[status-daily] ${reports.length} students checked, ${failing} with a failing check; ${answered} look-alike pairs judged by Claude, ${left} left for tomorrow${saved.missing ? "; not kept: migration_015 not run" : ""}`);
-      if (saved.error) console.error("[status-daily] couldn't keep the reports:", saved.error);
-      return res.status(200).json({ ok: true, checked: reports.length, failing, kept: !!saved.ok, judged: answered, left });
-    } catch (e) {
-      console.error("[status-daily] failed:", e);
-      return res.status(500).json({ error: e.message });
+    const started = Date.now();
+    // Every French deck, then every Spanish one (2026-12-01, the owner:
+    // "same evaluation frameworks"), each with Claude asked about its
+    // look-alikes. The times are the run's own, so Spanish gets what French
+    // leaves; what isn't asked waits for the next morning. Each language is
+    // checked and kept before the next starts (checkAndKeep), so a Spanish
+    // failure can't lose the French reports.
+    const judge = { apiKey: ANTHROPIC_API_KEY, startBy: started + JUDGE_START_UNTIL_MS, deadline: started + JUDGE_UNTIL_MS };
+    const runs = await checkAndKeep(admin, { judge });
+    const LANGUAGE = { fr: "French", es: "Spanish" };
+    for (const r of runs) {
+      const name = LANGUAGE[r.course] || r.course;
+      if (r.error) { console.error(`[status-daily] ${name} failed:`, r.error); continue; }
+      console.log(`[status-daily] ${r.checked} ${name} decks checked, ${r.failing} with a failing check; ${r.judged} look-alike pairs judged by Claude, ${r.left} left for tomorrow${r.missing ? "; not kept: migration_015 not run" : ""}${r.noCourse ? `; ${r.noCourse} ${name} reports not kept: migration_040 not run` : ""}`);
+      if (r.saveError) console.error(`[status-daily] couldn't keep the ${name} reports:`, r.saveError);
     }
+    // Any language that failed makes the run an error in Vercel's log, as a
+    // failure always did; what the others checked is kept all the same.
+    const ok = runs.every((r) => !r.error);
+    return res.status(ok ? 200 : 500).json({ ok, languages: runs });
   }
 
   // The Spanish caderno first (2026-11-25, the owner: "make sure the caderno is

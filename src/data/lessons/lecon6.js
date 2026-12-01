@@ -270,7 +270,7 @@ export const CARDS = [
   // ── Part 1: her word list (ex. 6)
   ["rigoler", "to laugh / to have a laugh (informal)", "V", "words1"],
   ["châtain", "light brown / brown (hair)", "V", "words1"],
-  ["toujours", "always / still", "V", "words1"],
+  ["toujours", "always // still", "V", "words1", null, "always / still"],
   ["le froid", "the cold", "V", "words1"],
   ["voyager", "to travel", "V", "words1"],
   ["découvrir", "to discover", "V", "words1"],

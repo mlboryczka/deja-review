@@ -102,9 +102,14 @@ first reached every group of repeats it put away.
 
 The checks are one file, used in these places:
 
-- **On the server, every morning**, for every student who has answered a card.
-  The reports are kept (the in-app Status window, which used to show them, was
-  removed on 2026-10-06).
+- **On the server, every morning**, for every student who has answered a card:
+  their French deck, and since 2026-12-01 their Spanish deck the same way,
+  Claude's verdicts on look-alike cards included (Spanish ones are kept in
+  `es_card_pairs`, migration_040). The reports are kept, each saying which
+  deck it is about (the in-app Status window, which used to show them, was
+  removed on 2026-10-06). The morning check on the owner's Mac runs the same
+  checks on every student's decks, naming a Spanish problem "(Spanish)"
+  after the student.
 - **In the terminal**, as a script that runs the checks on any student's live
   record and only reads.
 - **On the owner's test app, every morning** (added 2026-10-14). Vercel runs
@@ -114,8 +119,7 @@ The checks are one file, used in these places:
   the owner's record, since the owner is the only one using the test app. Its
   problems are named "Test app:" and remembered separately. It also runs the
   same checks on the owner's Spanish deck, with problems named "Test app
-  (Spanish):". Claude isn't asked about Spanish look-alike cards, so for
-  Spanish, "No card is in your deck twice" uses the fixed rule alone.
+  (Spanish):".
 
 The checks were tuned on real data so that they don't raise false alarms. When
 they first ran on the owner's own record, three failed, and none of the
@@ -143,10 +147,19 @@ a passage, so there are no right answers to test against. Their code is
 tested with a stand-in for Claude: a passage that isn't word for word in the
 transcript is dropped, and "Got it" needs every idea caught.
 
-Claude's marking of the Spanish Exercises and Dialogues, on the test app, isn't
-tested against the owner's decisions either. Its code is tested with a
-stand-in for Claude (`tests/suites/es-exercises.mjs` and
-`tests/suites/es-dialogues.mjs`).
+The app's marking of the owner's Spanish Exercises, Dialogues and class
+sentences has been tested against his decisions since 2026-11-26
+(`api/_lib/markingChecks.js`): each answer is marked again the whole way the
+app marks one, the answer key first and then Claude. Since 2026-12-01 the same
+test takes his French Exercises and Dialogues answers too, from the French
+tables (`exercise_disputes` and `exercise_answers`), each marked with the
+French answer key (`src/lib/frenchMarking.js`) and Claude's French
+instructions. Nobody had answered a French exercise by that day, so French
+cases come as he disputes French answers. The run counts each language apart,
+and the morning check shows Spanish and French on lines of their own. The
+code is also tested with a stand-in for Claude (`tests/suites/marking-checks.mjs`,
+`tests/suites/es-exercises.mjs`, `tests/suites/es-dialogues.mjs` and
+`tests/suites/fr-exercises.mjs`).
 
 ### Marking disputed answers
 
@@ -176,6 +189,19 @@ back of a card, or a deleted card made again in other words. When the test was
 first built, the owner's 48 corrections made 46 cases (two edits had changed
 nothing), and the class behind every one of them was found.
 
+Since 2026-12-01 the same test covers the Spanish caderno. A Spanish card the
+owner fixes or deletes is logged in `es_parse_corrections`; its class is found
+in the linked caderno and read again three times the way the caderno is read
+every morning, with Sonnet and the Spanish instructions (`api/_lib/caderno.js`).
+The run counts each language apart. The owner had corrected no Spanish card by
+that day, so Spanish cases come as he corrects Spanish cards.
+
+Until 2026-12-01 a deleted card's case was judged wrongly: any card the
+reading made that started with the same two letters as the deleted card
+counted as the deleted card made again. In the run of 2026-12-01, 17 of the 32
+deletion cases counted a repeat at least once; some of those were this mistake,
+and the next run shows how many were real.
+
 ### Judging look-alike cards
 
 A word is often written a little differently from one class to the next: "le
@@ -200,6 +226,22 @@ putting away as repeats, each with the card it repeats, should come out
 out "different": "ou" and "où", "la poste" and "le poste", "voler" to steal
 and "voler" to fly, what a list only seems to hold ("amener" beside "se lever,
 acheter, amener", "en fait" beside "En fait, ça veut dire que"), and more.
+
+Since 2026-12-01 the Spanish question, which the caderno sync and the daily
+run ask about Spanish cards, is tested in the same run. Its cases are the
+Spanish cards put away as repeats by hand (on 2026-12-01 there were two, "ver
+tv" put away into "ver la tele" and "al lado" into "al lado de", both on
+2026-11-07), and fixed Spanish pairs in `api/_lib/keepApart.js` of the kinds
+the Spanish question names, in words of their own rather than its examples.
+Five should come out "same": "la mesa" and "una mesa", "¿Cómo estás?" and
+"Como estas?", "Trabajo en casa" and "Yo trabajo en casa", "quince" and "15",
+and "mi madre" beside "mi mamá / mi madre". Seven should come out "different":
+"si" (if) and "sí" (yes), "el" (the) and "él" (he), "trabajo" (I work) and
+"trabajó" (he worked), "fui" (I went) and "fue" (he went), "le gusta" and "le
+gustan", "tener" and "tener hambre", and "Hace frío" and "Hace frío en la
+mañana". A Spanish card the daily run put away is Claude's own verdict, so it
+is no right answer, as in French. Spanish cases are asked the Spanish question,
+and the run counts each language apart.
 
 ### When the tests run, and when they warn
 
@@ -275,8 +317,11 @@ failed.
 - `api/_lib/statusDaily.js`: the morning run for every student
 - `api/_lib/answerChecks.js`, `api/_lib/notesChecks.js` and
   `api/_lib/repeatsChecks.js`: the tests of Claude's marking, note reading and
-  judging of look-alike cards (the pairs that must stay apart, and the cards
-  that are one item of another card's list, are in `api/_lib/keepApart.js`);
+  judging of look-alike cards, each in French and Spanish (the pairs that
+  must stay apart, and the cards that are one item of another card's list,
+  are in `api/_lib/keepApart.js`, French and Spanish lists apart);
+  `api/_lib/markingChecks.js`: the test of the Exercises and Dialogues
+  marking, in both languages;
   `api/_lib/evalRuns.js` decides when they are due,
   and `api/_lib/evalStatus.js` which cases the morning check raises
 - `scripts/status-check.mjs`: the checks from the terminal

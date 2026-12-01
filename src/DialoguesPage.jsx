@@ -208,7 +208,7 @@ export default function DialoguesPage({ pack, user, view, setView, onNeedKey, on
             dialogue={dialogue}
             store={store}
             scrollRef={scrollRef}
-            mastered={!!mastered?.has(dialogue.lesson)}
+            mastered={!!mastered?.has(P.lessonOf(dialogue.lesson))}
             onBack={() => setView({ lesson: null })}
             onNeedKey={onNeedKey}
             onTutorContext={onTutorContext}
@@ -318,7 +318,7 @@ function DialogueList({ store, mastered, onPick }) {
         <span style={S.rowMain}>
           <span style={S.rowTitle}>
             {d.title}
-            {mastered?.has(d.lesson) && <MasteredBadge small style={{ marginLeft: 8 }} />}
+            {mastered?.has(P.lessonOf(d.lesson)) && <MasteredBadge small style={{ marginLeft: 8 }} />}
           </span>
           <span style={S.rowCount}>{store.loading ? `${count} sentences` : statusLine(count, st, today)}</span>
         </span>

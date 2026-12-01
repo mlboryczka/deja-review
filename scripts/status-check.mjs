@@ -249,67 +249,89 @@ if (args.includes("--everyone")) {
 
   // Every line of every check, not the first few: a problem past the few
   // shown was never raised (2026-10-09: 19 of the owner's 25 repeats).
-  const reports = await checkEveryone(db, { examples: Infinity, rulesFrom: RULES_FROM });
-  console.log(`Every student who has answered (${reports.length}), checked now:`);
-  for (const r of [...reports].sort((a, b) => Number(a.ok) - Number(b.ok))) {
-    if (r.error) { unreadable = true; console.log(`\n  ${r.user_email}: couldn't be checked: ${r.error}`); continue; }
-    if (r.ok) { console.log(`  ${r.user_email}: ${r.answers} answers, every check passes or waits.`); continue; }
-    console.log(`\n  ${r.user_email}: ${r.answers} answers, ${r.failing} check${r.failing === 1 ? "" : "s"} failing.`);
-    console.log(statusText(r.report).split("\n").map((l) => `    ${l}`).join("\n"));
-    for (const c of r.report.results.filter((x) => x.status === "fail")) {
-      await raise(r.user_email, c, problems, detail);
-    }
-  }
-
-  // The server's daily run asks Claude about look-alike cards before it
-  // checks; its last report for each student says how that went. A question
-  // Claude couldn't answer leaves those cards unjudged, which the check
-  // above shows only as waiting, so it is said here.
-  const kept = await latestReports(db);
-  if (kept.error) {
-    unreadable = true;
-    console.log(`\nThe daily run's kept reports couldn't be read: ${kept.error}`);
-  }
+  // Every French deck, then every Spanish one (2026-12-01, the owner: "same
+  // evaluation frameworks"). A French problem keeps its line as it always
+  // was, so one raised before isn't raised again as new; a Spanish one says
+  // "(Spanish)" after the student.
+  const tag = (email, course) => (course === "es" ? `${email} (Spanish)` : email);
+  // Whether the kept reports say which deck they are about (migration_040).
+  const courseColumn = await db.from("status_reports").select("course").limit(1);
+  const noCourse = courseColumn.error && (courseColumn.error.code === "42703" || courseColumn.error.code === "PGRST204");
   const judged = [];
-  const keptBy = new Map((kept.reports || []).map((k) => [String(k.user_email || "").toLowerCase(), k]));
-  const STALE_MS = 30 * 3600 * 1000;
-  const staleLine = (email) => `${email}: the daily run hasn't checked them since its last kept report`;
-  if (!kept.error && !kept.missing && (kept.reports || []).length) {
-    // A daily run that didn't happen leaves an old report that reads as
-    // this morning's: raise it, and say which day it is from.
-    for (const r of reports) {
-      if (r.error) continue;
-      const k = keptBy.get(String(r.user_email || "").toLowerCase());
-      if (!k) {
-        const line = staleLine(r.user_email);
-        problems.push(line);
-        detail.set(line, "No report from the daily run is kept for them at all.");
-      } else if (Date.now() - Date.parse(k.checked_at) > STALE_MS) {
-        const line = staleLine(r.user_email);
-        problems.push(line);
-        detail.set(line, `The last kept report is from ${String(k.checked_at).slice(0, 10)}.`);
+  for (const course of ["fr", "es"]) {
+    const language = course === "es" ? "Spanish" : "French";
+    const reports = await checkEveryone(db, { examples: Infinity, rulesFrom: RULES_FROM, course });
+    console.log(`${course === "es" ? "\n" : ""}Every student who has answered ${language} cards (${reports.length}), checked now:`);
+    for (const r of [...reports].sort((a, b) => Number(a.ok) - Number(b.ok))) {
+      if (r.error && course === "es" && /es_card_reviews|es_user_cards|schema cache|does not exist/i.test(r.error)) { console.log(`  ${r.user_email}: waiting for the Spanish tables (migration_020).`); continue; }
+      if (r.error) { unreadable = true; console.log(`\n  ${r.user_email}: couldn't be checked: ${r.error}`); continue; }
+      if (r.ok) { console.log(`  ${r.user_email}: ${r.answers} answers, every check passes or waits.`); continue; }
+      console.log(`\n  ${r.user_email}: ${r.answers} answers, ${r.failing} check${r.failing === 1 ? "" : "s"} failing.`);
+      console.log(statusText(r.report).split("\n").map((l) => `    ${l}`).join("\n"));
+      for (const c of r.report.results.filter((x) => x.status === "fail")) {
+        await raise(tag(r.user_email, course), c, problems, detail);
       }
     }
-  }
-  for (const k of kept.reports || []) {
-    const j = k.report?.judging;
-    if (!j || (!j.asked && !j.left && !j.error && !j.putAway && !j.keptBoth && !j.putAwayError)) continue;
-    if (j.putAwayError) {
-      const line = `${k.user_email}: the daily run couldn't put away a repeated card`;
-      problems.push(line);
-      detail.set(line, j.putAwayError);
+
+    // The server's daily run asks Claude about look-alike cards before it
+    // checks; its last report for each student says how that went. A question
+    // Claude couldn't answer leaves those cards unjudged, which the check
+    // above shows only as waiting, so it is said here.
+    if (course === "es" && noCourse) {
+      if (reports.length) {
+        const line = "The daily run's Spanish checks wait for the database update (migration_040)";
+        problems.push(line);
+        detail.set(line, "Until it is run, the daily run checks every French deck but keeps no report on any Spanish one, and asks Claude about no Spanish look-alike cards.");
+      }
+      continue;
     }
-    // The error itself goes beneath the line, not in it: it carries a count
-    // of pairs, or an API error's request id, that is different every
-    // morning, and a key that changes daily is raised as new every day.
-    if (j.error) {
-      const line = `${k.user_email}: the daily run couldn't ask Claude about look-alike cards`;
-      problems.push(line);
-      detail.set(line, j.error);
+    const kept = await latestReports(db, { course });
+    if (kept.error) {
+      unreadable = true;
+      console.log(`\nThe daily run's kept ${language} reports couldn't be read: ${kept.error}`);
     }
-    const old = Date.now() - Date.parse(k.checked_at) > STALE_MS;
-    const said = judgingText(j).replace(/^Look-alike cards: /, "");
-    judged.push(`  ${k.user_email}, ${String(k.checked_at).slice(0, 10)}: ${old ? said.replace(" this morning", ` on ${String(k.checked_at).slice(0, 10)}`) : said}`);
+    const keptBy = new Map((kept.reports || []).map((k) => [String(k.user_email || "").toLowerCase(), k]));
+    const STALE_MS = 30 * 3600 * 1000;
+    const staleLine = (email) => `${tag(email, course)}: the daily run hasn't checked them since its last kept report`;
+    // Spanish reports are new on 2026-12-01: until the daily run has kept any,
+    // their absence is the run not having happened yet, not a failure.
+    if (!kept.error && !kept.missing && (kept.reports || []).length) {
+      // A daily run that didn't happen leaves an old report that reads as
+      // this morning's: raise it, and say which day it is from.
+      for (const r of reports) {
+        if (r.error) continue;
+        const k = keptBy.get(String(r.user_email || "").toLowerCase());
+        if (!k) {
+          const line = staleLine(r.user_email);
+          problems.push(line);
+          detail.set(line, `No report from the daily run is kept for their ${language} deck at all.`);
+        } else if (Date.now() - Date.parse(k.checked_at) > STALE_MS) {
+          const line = staleLine(r.user_email);
+          problems.push(line);
+          detail.set(line, `The last kept report is from ${String(k.checked_at).slice(0, 10)}.`);
+        }
+      }
+    }
+    for (const k of kept.reports || []) {
+      const j = k.report?.judging;
+      if (!j || (!j.asked && !j.left && !j.error && !j.putAway && !j.keptBoth && !j.putAwayError)) continue;
+      if (j.putAwayError) {
+        const line = `${tag(k.user_email, course)}: the daily run couldn't put away a repeated card`;
+        problems.push(line);
+        detail.set(line, j.putAwayError);
+      }
+      // The error itself goes beneath the line, not in it: it carries a count
+      // of pairs, or an API error's request id, that is different every
+      // morning, and a key that changes daily is raised as new every day.
+      if (j.error) {
+        const line = `${tag(k.user_email, course)}: the daily run couldn't ask Claude about look-alike cards`;
+        problems.push(line);
+        detail.set(line, j.error);
+      }
+      const old = Date.now() - Date.parse(k.checked_at) > STALE_MS;
+      const said = judgingText(j).replace(/^Look-alike cards: /, "");
+      judged.push(`  ${tag(k.user_email, course)}, ${String(k.checked_at).slice(0, 10)}: ${old ? said.replace(" this morning", ` on ${String(k.checked_at).slice(0, 10)}`) : said}`);
+    }
   }
   if (judged.length) console.log(`\nLook-alike cards put to Claude by the daily run:\n${judged.join("\n")}`);
 
@@ -323,7 +345,8 @@ if (args.includes("--everyone")) {
     const e = evals[kind] || {};
     const last = e.latest ? `last tested ${e.latest.ran_at.slice(0, 10)} (version ${e.latest.version}, ${e.latest.passed} of ${e.latest.cases} right every time)` : "not tested yet";
     console.log(`\n${label}: ${last}.`);
-    if (kind === "marks" && e.latest?.summary?.bySource) console.log(marksLines(e.latest.summary.bySource));
+    if (kind === "marks" && e.latest?.summary?.byCourse) console.log(marksByLanguage(e.latest.summary.byCourse));
+    else if (kind === "marks" && e.latest?.summary?.bySource) console.log(marksLines(e.latest.summary.bySource));
     if (e.error) { unreadable = true; console.log(`  Couldn't read its tests: ${e.error}`); }
     for (const line of e.regressions || []) { console.log(`  - ${line}`); problems.push(`${label}: ${line}`); }
     if (!e.error && !(e.regressions || []).length) console.log("  Nothing it got right before is wrong now.");
@@ -493,6 +516,15 @@ console.log(settings
 console.log("");
 console.log(statusText(report));
 process.exit(report.ok ? 0 : 1);
+
+// The marking test's counts for each language (since 2026-12-01 it tests
+// French answers too), then for each of the three.
+function marksByLanguage(byCourse) {
+  return [["es", "Spanish"], ["fr", "French"]].map(([k, name]) => {
+    const c = byCourse[k] || {};
+    return c.cases ? `  ${name}:\n${marksLines(c.bySource || {}).replace(/^/gm, "  ")}` : `  ${name}: none to test.`;
+  }).join("\n");
+}
 
 // The marking test's counts for each of the three, in words
 // (api/_lib/markingChecks.js).

@@ -297,7 +297,7 @@ export const CARDS = [
   ["comme", "like (not the verb) / as", "V", "words"],
   ["avoir de la chance", "to be lucky", "V", "words"],
   ["magnifique", "wonderful / magnificent", "V", "words"],
-  ["un chef", "a boss / a chef", "V", "words"],
+  ["un chef", "a boss // a chef", "V", "words", null, "a boss / a chef"],
   ["arrêter", "to stop", "V", "words"],
   ["parce que", "because", "V", "words"],
   ["plus", "more", "V", "words"],

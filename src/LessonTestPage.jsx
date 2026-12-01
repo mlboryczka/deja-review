@@ -1,6 +1,7 @@
-// A Spanish lesson's test (owner, 2026-11-25): a sample of its flashcards,
-// exercise items and dialogue sentences, answered in one sitting. Passing
-// makes the lesson Mastered. The rules are in lib/lessonTest.js.
+// A lesson's test (Spanish, owner 2026-11-25; French since 2026-12-01): a
+// sample of its flashcards, exercise items and dialogue sentences, answered
+// in one sitting. Passing makes the lesson Mastered. The rules are in
+// lib/lessonTest.js.
 //
 // Everything is answered on this page (owner, 2026-11-26: "the test should be
 // self-contained"). The exercise items and sentences in the same boxes as on
@@ -11,16 +12,23 @@
 // Nothing takes the cursor when the page opens: a box that did scrolled the
 // page down to the dialogue (owner, 2026-11-26: "it took me to part 4
 // first"). Once you are answering, the next box takes it.
+//
+// Which course's sheets and dialogues it draws on is its `side`, handed in by
+// LessonTestPageEs.jsx or LessonTestPageFr.jsx, so a course's test downloads
+// only that course's sheets (as ExercisesPageEs and ExercisesPageFr do):
+//   course          "es" or "fr"
+//   exercisesById   the course's sheets by id
+//   sheetsOf(id)    a lesson's sheets: Spanish's own and its annex (Lesson
+//                   8's); French's every sheet named after it (Leçon 6's three)
+//   dialoguesOf(id) a lesson's dialogues, in order
+//   exercisesPack, dialoguesPack  the Exercises and Dialogues pages' packs
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { T } from "./theme";
-import { EXERCISES_BY_ID } from "./data/exercises/es/index.js";
-import { DIALOGUE_OF } from "./data/exercises/es/dialogues.js";
 import { DIALOGUE_PREFIX } from "./lib/dialogueRounds.js";
-import { PER_PART, newTest, scoreTest, toAsk, needed, withoutTextItems, allAsked, partsOf, inSection, BY_KIND, attemptsOf, withAttemptStarted, withFinish } from "./lib/lessonTest.js";
+import { PER_PART, newTest, scoreTest, toAsk, needed, withoutTextItems, allAsked, partsOf, inSection, BY_KIND, attemptsOf, withAttemptStarted, withFinish, sectionPools } from "./lib/lessonTest.js";
 import { useExerciseAnswers, testAnswer, TestExerciseItems, setExercisesPack } from "./ExercisesPage";
 import { useDialogueRows, testSentenceAnswer, latestSentenceAnswer, TestSentences, setDialoguesPack } from "./DialoguesPage";
-import { SPANISH_EXERCISES_PACK, SPANISH_DIALOGUES_PACK } from "./data/exercises/es/packs.js";
 import MasteredBadge from "./MasteredBadge";
 
 const LINE = "rgba(3,22,50,0.07)";
@@ -29,21 +37,17 @@ const RED = "#a3412e";
 const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const dayOf = (iso) => new Date(iso).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
 
-// The lesson's exercise sheets: its own and any annex (Lesson 8's).
-export const sheetsOf = (lessonId) =>
-  [EXERCISES_BY_ID[lessonId], EXERCISES_BY_ID[`${lessonId}-anexo`]].filter(Boolean);
-
-export default function LessonTestPage({ user, lesson, tests, saveTests, cards, sectionOf, direction, testCards, onBack, onNeedKey }) {
-  // A lesson's test is Spanish only: the pages' pieces it draws use that course.
-  setExercisesPack(SPANISH_EXERCISES_PACK);
-  setDialoguesPack(SPANISH_DIALOGUES_PACK);
+export default function LessonTestPage({ side, user, lesson, tests, saveTests, cards, sectionOf, direction, testCards, onBack, onNeedKey }) {
+  // The pages' pieces it draws use this course.
+  setExercisesPack(side.exercisesPack);
+  setDialoguesPack(side.dialoguesPack);
   const exStore = useExerciseAnswers(user?.id);
   const dgStore = useDialogueRows(user?.id);
   const kept = tests?.[lesson.id] || {};
   // Without exercises that need the lesson's text (lib/lessonTest.js), for a
   // test begun before they were left out.
   // And with every question asked, for a test begun when some weren't.
-  const test = useMemo(() => allAsked(withoutTextItems(kept.test || null, EXERCISES_BY_ID)), [kept.test]);
+  const test = useMemo(() => allAsked(withoutTextItems(kept.test || null, side.exercisesById, side.course)), [kept.test, side]);
   const result = kept.result || null;
   const loading = exStore.loading || dgStore.loading;
 
@@ -72,8 +76,9 @@ export default function LessonTestPage({ user, lesson, tests, saveTests, cards, 
       lessonId: lesson.id,
       cards,
       sectionOf,
-      sheets: sheetsOf(lesson.id),
-      dialogue: DIALOGUE_OF[lesson.id] || null,
+      sheets: side.sheetsOf(lesson.id),
+      dialogues: side.dialoguesOf(lesson.id),
+      course: side.course,
       latest: (k) => (String(k).startsWith(DIALOGUE_PREFIX) ? latestSentenceAnswer(dgStore, k) : exStore.latest[k] || null),
       direction,
     });
@@ -135,6 +140,16 @@ export default function LessonTestPage({ user, lesson, tests, saveTests, cards, 
     try { sessionStorage.setItem(scrollKey, JSON.stringify({ attr, anchor: first.getAttribute(attr), offset: Math.round(first.getBoundingClientRect().top - top) })); } catch { /* private window */ }
   };
 
+  // What the lesson has for each section, for the words before Start: a
+  // French lesson can lack one (Leçon 8 has no grammar exercise). Worked out
+  // only while that is showing.
+  const pools = useMemo(
+    () => (test ? null : sectionPools({ cards, sectionOf, sheets: side.sheetsOf(lesson.id), dialogues: side.dialoguesOf(lesson.id), course: side.course })),
+    // sectionOf is the same lookup for the same lesson, whatever its identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [!test, cards, lesson.id, side],
+  );
+
   const mastered = result?.passed === true;
   // A test by kind (lib/lessonTest.js) keeps its Sentences' sheet sentences
   // and sentence cards with Grammar's items and Vocab's cards, marked `s`.
@@ -161,7 +176,7 @@ export default function LessonTestPage({ user, lesson, tests, saveTests, cards, 
           <section style={S.card} data-lesson-test-intro>
             {BY_KIND.has(lesson.id) ? (
               <p style={S.para} data-lesson-test-by-kind>
-                {`This test has three sections. Vocab asks ${PER_PART} of the lesson's words and short phrases, one card at a time. Grammar asks up to ${PER_PART} questions from the lesson's grammar exercises, each a blank to fill or one thing to change. Sentences asks ${PER_PART} whole sentences to translate, from the dialogue, the exercise sheet and the lesson's sentence cards. Nothing is asked twice. You pass with 80% or more right in each section, and the lesson is then Mastered.`}
+                {introByKind(pools, side.sheetsOf(lesson.id).length)}
               </p>
             ) : (
               <p style={S.para}>
@@ -224,6 +239,38 @@ export default function LessonTestPage({ user, lesson, tests, saveTests, cards, 
       </div>
     </div>
   );
+}
+
+// The words before Start, for a test by kind: each section the lesson has,
+// what it asks, and where a French lesson has nothing for a section, that it
+// has none (owner, 2026-12-01: a test asks "the sections it has"). `pools` is
+// lib/lessonTest.js sectionPools for the lesson, `sheetCount` how many
+// exercise sheets it has. A Spanish lesson with all three sections reads as
+// it did before French had tests.
+const SECTION_COUNT = ["no sections", "one section", "two sections", "three sections"];
+export function introByKind(pools, sheetCount = 1) {
+  if (!pools) return "";
+  const vocab = pools.vocab.length;
+  const grammar = pools.rules.reduce((s, g) => s + g.length, 0);
+  const sheets = pools.sheetSentences.reduce((s, g) => s + g.length, 0);
+  const sentences = pools.lines.length + sheets + pools.sentenceCards.length;
+  const from = [
+    pools.lines.length && "the dialogue",
+    sheets && (sheetCount > 1 ? "the exercise sheets" : "the exercise sheet"),
+    pools.sentenceCards.length && "the lesson's sentence cards",
+  ].filter(Boolean);
+  const list = from.length > 1 ? `${from.slice(0, -1).join(", ")} and ${from[from.length - 1]}` : from[0];
+  const out = [`This test has ${SECTION_COUNT[[vocab, grammar, sentences].filter((n) => n > 0).length]}.`];
+  if (vocab > PER_PART) out.push(`Vocab asks ${PER_PART} of the lesson's words and short phrases, one card at a time.`);
+  else if (vocab > 1) out.push(`Vocab asks all ${vocab} of the lesson's words and short phrases, one card at a time.`);
+  else if (vocab === 1) out.push("Vocab asks the lesson's one word card.");
+  else out.push("This lesson has no word cards, only sentence cards, so there is no Vocab section.");
+  if (grammar) out.push(`Grammar asks up to ${PER_PART} questions from the lesson's grammar exercises, each a blank to fill or one thing to change.`);
+  else out.push("This lesson has no grammar exercise with a blank to fill or one thing to change, so there is no Grammar section.");
+  if (sentences > PER_PART) out.push(`Sentences asks ${PER_PART} whole sentences to translate, from ${list}.`);
+  else if (sentences > 0) out.push(`Sentences asks all ${sentences} of the lesson's whole sentences to translate, from ${list}.`);
+  out.push("Nothing is asked twice. You pass with 80% or more right in each section, and the lesson is then Mastered.");
+  return out.join(" ");
 }
 
 // The flashcards still to ask, one at a time: type the answer, Check (or

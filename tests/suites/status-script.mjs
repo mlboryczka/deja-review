@@ -74,6 +74,10 @@ const server = http.createServer((req, res) => {
   if (!m || !(m[1] in tables)) return missing(m?.[1]);
   if (m[1] === "dealt_sets" && !state.migrated) return missing("dealt_sets");
   if (m[1] === "card_pairs" && !state.m16) return missing("card_pairs");
+  // The kept reports before migration_040: no course column.
+  if (m[1] === "status_reports" && state.noCourse && url.searchParams.get("select") === "course") {
+    return send(400, { code: "42703", message: "column status_reports.course does not exist" });
+  }
   let rows = tables[m[1]];
   for (const [k, v] of url.searchParams) {
     if (["select", "order", "offset", "limit"].includes(k)) continue;
@@ -255,7 +259,7 @@ console.log("\n  the morning check: --everyone");
   state.reports = [{ id: "k1", user_id: USER_ID, user_email: STUDENT, checked_at: new Date(Date.now() - 3600000).toISOString(), ok: true, failing: 0, answers: 10,
     report: { results: [], judging: { asked: 200, answered: 200, same: 1, left: 675, error: null } } }];
   const r = await run(["--everyone"]);
-  ck("it checks every student who has answered, now", /Every student who has answered \(1\), checked now:/.test(r.out) && r.out.includes(STUDENT), r.out.split("\n")[0]);
+  ck("it checks every student who has answered, now", /Every student who has answered French cards \(1\), checked now:/.test(r.out) && r.out.includes(STUDENT), r.out.split("\n")[0]);
   ck("it reads what the daily run last asked Claude about look-alikes, and what is left for tomorrow",
      /Look-alike cards put to Claude by the daily run:\n {2}student@example\.com, \d{4}-\d{2}-\d{2}: 200 pairs put to Claude this morning\. Claude judged 1 pair the same card and 199 different\. 675 pairs left for tomorrow\./.test(r.out),
      r.out.match(/Look-alike cards put to Claude[^\n]*\n[^\n]*/)?.[0]);
@@ -422,6 +426,30 @@ console.log("\n  the test app's Spanish deck");
   ck("  and a fault in it is kept as 'Test app (Spanish): …'", kept.some((k) => k.startsWith("Test app (Spanish): student@example.com: Every answer was scheduled")), kept.join(" | "));
   ck("  and every kept problem's name starts 'Test app: ' or 'Test app (Spanish): '", kept.length > 0 && kept.every((k) => /^Test app( \(Spanish\))?: /.test(k)));
   if (before === null) rmSync(RAISED_TEST, { force: true }); else writeFileSync(RAISED_TEST, before);
+}
+
+console.log("\n  every student's Spanish deck, in the morning check (2026-12-01)");
+{
+  // The same fault as on the test app's Spanish deck, now found by --everyone
+  // for every student, as their French decks are.
+  const bad = rec.answers.filter((a) => a.counted && a.state_before === 2).slice(0, 10);
+  state.es = {
+    answers: rec.answers.map((a) => (bad.includes(a) ? { ...a, due_after: new Date(Date.parse(a.due_after) + 10 * 86400000).toISOString() } : a)),
+    cards: rec.cards, deals: rec.deals,
+  };
+  const before = existsSync(RAISED) ? readFileSync(RAISED, "utf8") : null;
+  const e = await run(["--everyone", "--record"]);
+  const kept = existsSync(RAISED) ? Object.keys(JSON.parse(readFileSync(RAISED, "utf8"))) : [];
+  ck("it checks every student's Spanish deck after the French ones", /Every student who has answered French cards[\s\S]*Every student who has answered Spanish cards \(1\), checked now:/.test(e.out), e.out.match(/Every student who has answered Spanish[^\n]*/)?.[0]);
+  ck("  and a Spanish fault is raised as '<student> (Spanish): …'", kept.some((k) => k.startsWith("student@example.com (Spanish): Every answer was scheduled")), kept.filter((k) => /Spanish/.test(k)).slice(0, 2).join(" | "));
+  ck("  and no French problem is named Spanish", !kept.some((k) => k.startsWith("student@example.com: ") && /\(Spanish\)/.test(k)));
+  state.noCourse = true;
+  const n = await run(["--everyone", "--record"]);
+  state.noCourse = false;
+  const keptN = existsSync(RAISED) ? Object.keys(JSON.parse(readFileSync(RAISED, "utf8"))) : [];
+  ck("before migration_040, it says the daily run's Spanish checks wait for it", keptN.includes("The daily run's Spanish checks wait for the database update (migration_040)"), keptN.filter((k) => /migration/.test(k)).join(" | ") || "(none kept)");
+  state.es = null;
+  if (before === null) rmSync(RAISED, { force: true }); else writeFileSync(RAISED, before);
 }
 
 server.close();

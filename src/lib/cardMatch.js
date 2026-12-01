@@ -71,7 +71,7 @@ export function senseLabel(back) {
 //   { card, action: "wait" }           undecided; its classes stay unread
 // A list card decided item by item gives one decision for each item, and
 // each item's `card` has the list card as `from`.
-export async function matchNewCards({ incoming, deck, ask, language = "fr" }) {
+export async function matchNewCards({ incoming, deck, ask, language = "fr", labelSenses = false }) {
   const index = cardIndex(deck || [], { language });
   // Items are told apart the course's way: a Spanish item with another
   // article ("una niña" in "la niña / la chica") is that item, as a French one
@@ -245,19 +245,25 @@ export async function matchNewCards({ incoming, deck, ask, language = "fr" }) {
     return out.action === "insert" ? { action: "join-new", insert: out.insert } : out;
   };
   // A new card. Its French has to be free: the deck holds one card per front.
-  // When a different card has it, this one is labelled with its English.
   //
-  // In Spanish a different meaning joins the card with that front instead,
-  // as a meaning of its own (owner, 2026-11-30: "add meaning to card i
-  // already have"): "un cuarto" = "a quarter" beside "un cuarto" = "a room"
-  // makes one card, "a room // a quarter", not "un cuarto (a quarter)".
+  // A different meaning joins the card with that front, as a meaning of its
+  // own (owner, 2026-11-30: "add meaning to card i already have"): "un
+  // cuarto" = "a quarter" beside "un cuarto" = "a room" makes one card, "a
+  // room // a quarter", not "un cuarto (a quarter)". Spanish since
+  // 2026-11-30; French classes too since 2026-12-01 (French–Spanish parity):
+  // "un avocat" = "a lawyer" beside "un avocat" = "an avocado" is "an avocado
+  // // a lawyer".
+  //
+  // `labelSenses` keeps the older way, for the podcasts' "Add to my cards"
+  // (api/_lib/podcasts.js), which adds new cards only: there a different card
+  // with the same French is labelled with its English, "voler (to fly)".
   const place = (d, judgedDifferent = false) => {
     const taken = (f) => deckFronts.has(f) || newFronts.has(f);
     let front = d.card.front;
     if (taken(front)) {
       const holder = (deck || []).find((r) => r.front === front);
       if (!judgedDifferent && holder) return { action: "join", row: holder };
-      if (language === "es") {
+      if (!labelSenses) {
         if (holder) return { action: "join", row: holder, meaning: d.card.back };
         const pending = [...settled.values()].find((o) => o.action === "insert" && o.insert.front === front);
         if (pending) {
@@ -335,7 +341,7 @@ export function plannedWrites(decisions, waiting = new Set()) {
   const inserts = [];
   const seen = new Set();
   const addDates = new Map();
-  // Spanish cards that gain a meaning (see place in matchNewCards).
+  // Cards that gain a meaning (see place in matchNewCards).
   const meanings = new Map();
   for (const d of decisions || []) {
     if (d.action === "insert" || d.action === "join-new") {

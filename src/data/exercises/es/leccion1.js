@@ -134,7 +134,11 @@ export default {
         { prompt: "James and Jessica are American.", answer: "James y Jessica son estadounidenses." },
         { prompt: "I am Mexican, but I live in Los Angeles.", answer: "Soy mexicano, pero vivo en Los Ángeles.",
           also: ["Soy mexicana, pero vivo en Los Ángeles.", "Yo soy mexicano, pero vivo en Los Ángeles.",
-            "Yo soy mexicana, pero vivo en Los Ángeles."] },
+            "Yo soy mexicana, pero vivo en Los Ángeles.",
+            // "LA" for Los Ángeles, as it is said in the US: the owner's
+            // Accept anyway on "soy mexicano, pero vivo en la" (2026-11).
+            "Soy mexicano, pero vivo en LA.", "Soy mexicana, pero vivo en LA.",
+            "Soy mexicano, pero vivo en L.A.", "Soy mexicana, pero vivo en L.A."] },
         { prompt: "My wife's name is Linda.", answer: "Mi esposa se llama Linda.",
           also: ["El nombre de mi esposa es Linda."] },
         { prompt: "What's your name? (tú)", answer: "¿Cómo te llamas?",

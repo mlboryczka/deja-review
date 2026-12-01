@@ -155,7 +155,7 @@ export const CARDS = [
   ["des journaux", "newspapers", "V", "words"],
   // "(of a town)" so that une carte, also "a map", isn't typed and marked
   // wrong; "a plan" because un plan is that too.
-  ["un plan", "a map (of a town) / a plan", "V", "words"],
+  ["un plan", "a map (of a town) // a plan", "V", "words", null, "a map (of a town) / a plan"],
   ["une station de métro", "a metro station / a subway station / an underground station", "V", "words"],
   ["une ligne", "a line (metro)", "V", "words"],
   ["Je ne sais pas", "I don't know", "E", "words"],
