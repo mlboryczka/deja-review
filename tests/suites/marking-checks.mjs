@@ -82,6 +82,12 @@ console.log("\n  re-marked the way the app marks");
   ck("the tú form where the English says only 'you' goes to Claude, not Wrong by the key (owner, 2026-11-26)", tu.by === "claude");
   const form = remark({ key: "dialogo-leccion13/1/3", typed: "Y quieren comprar, verdad?", spoken: true });
   ck("another form of the verb is still Wrong by the key", form.by === "key" && form.verdict === "wrong");
+  // The marking test of 2026-11-30: two of the owner's right answers the key
+  // called Wrong, and one Claude did.
+  const tienes = remark({ key: "dialogo-leccion3/1/3", typed: "tienes libros sobre la historia de mexico", spoken: false });
+  ck("the tú form typed where the key has the ustedes form goes to Claude, not Wrong by the key", tienes.by === "claude", JSON.stringify(tienes).slice(0, 80));
+  const la = remark({ key: "leccion1/4/9", typed: "soy mexicano, pero vivo en la", spoken: false });
+  ck("'LA' for Los Ángeles is Right by the key (the owner's Accept anyway)", la.by === "key" && la.verdict === "right", JSON.stringify(la).slice(0, 80));
   const toClaude = remark({ key: "leccion1/4/1", typed: "Soy Nicolás.", spoken: false });
   ck("an answer the key doesn't have goes to Claude, with the app's own prompt",
      toClaude?.by === "claude" && toClaude.prompt.includes("<answer>\nSoy Nicolás.\n</answer>"), toClaude?.by);
