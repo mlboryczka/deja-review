@@ -4,7 +4,8 @@
 // service role by the morning check (scripts/status-check.mjs --everyone).
 //
 //   answers  Claude's marking of typed answers
-//   notes    Claude reading class notes into cards
+//   notes    Claude reading class notes into cards, French and (since
+//            2026-12-01) Spanish
 //   repeats  Claude judging whether two look-alike cards are the same card
 //            (since 2026-10-06; api/_lib/repeatsChecks.js)
 //   marks    the app's marking of the owner's Spanish exercises, dialogues
@@ -54,19 +55,30 @@ export async function evalStatus(db) {
     if (!out.answers) out.answers = { latest: brief(a.latest), regressions: named };
   }
 
+  // A case says which language it is (since 2026-12-01): a Spanish one is in
+  // es_parse_corrections and was read from the caderno.
   const n = await lastTwo(db, "notes");
   if (n.missing || n.error) out.notes = { error: n.error || null, regressions: [] };
   else {
     const ids = regressions(n.latest, n.previous, notesJudge, (c) => c.date || "");
     let named = [];
     if (ids.length) {
-      const { data, error } = await db.from("parse_corrections").select("id, action, original_front, corrected_front, original_back, corrected_back").in("id", ids);
-      if (error) out.notes = { error: `couldn't read the corrections it got wrong: ${error.message}`, regressions: [] };
-      named = (data || []).map((c) => (c.action === "delete"
-        ? `Since the last change to how your cahier is read, Claude is making “${c.original_front}” into a card again, which you deleted.`
+      const spanish = new Set((n.latest?.results || []).filter((c) => c.course === "es").map((c) => c.id));
+      const cols = "id, action, original_front, corrected_front, original_back, corrected_back";
+      const fr = ids.filter((id) => !spanish.has(id));
+      const es = ids.filter((id) => spanish.has(id));
+      const reads = await Promise.all([
+        fr.length ? db.from("parse_corrections").select(cols).in("id", fr) : { data: [] },
+        es.length ? db.from("es_parse_corrections").select(cols).in("id", es) : { data: [] },
+      ]);
+      const failed = reads.find((r) => r.error);
+      if (failed) out.notes = { error: `couldn't read the corrections it got wrong: ${failed.error.message}`, regressions: [] };
+      const line = (c, notebook) => (c.action === "delete"
+        ? `Since the last change to how your ${notebook} is read, Claude is making “${c.original_front}” into a card again, which you deleted.`
         : c.original_front === c.corrected_front
-          ? `Since the last change to how your cahier is read, Claude is writing “${c.original_back}” on “${c.corrected_front}” again, which you corrected to “${c.corrected_back}”.`
-          : `Since the last change to how your cahier is read, Claude is making “${c.original_front}” again, which you corrected to “${c.corrected_front}”.`));
+          ? `Since the last change to how your ${notebook} is read, Claude is writing “${c.original_back}” on “${c.corrected_front}” again, which you corrected to “${c.corrected_back}”.`
+          : `Since the last change to how your ${notebook} is read, Claude is making “${c.original_front}” again, which you corrected to “${c.corrected_front}”.`);
+      named = [...(reads[0].data || []).map((c) => line(c, "cahier")), ...(reads[1].data || []).map((c) => line(c, "Spanish caderno"))];
     }
     if (!out.notes) out.notes = { latest: brief(n.latest), regressions: named };
   }

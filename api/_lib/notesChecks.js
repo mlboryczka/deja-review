@@ -1,13 +1,18 @@
 // Claude turning class notes into cards, tested against the owner's own
-// corrections (2026-10-06).
+// corrections (2026-10-06): the French cahier, and since 2026-12-01 the
+// Spanish caderno (the owner: "same evaluation frameworks").
 //
 // Every card the owner fixes or deletes in the app is logged to
-// parse_corrections (src/lib/parseCorrections.js): what the card was, and what
+// parse_corrections, or es_parse_corrections for a Spanish card
+// (src/lib/parseCorrections.js): what the card was, and what
 // it became, or that it went. Each one is a mistake Claude made reading a
 // class, so each one is a case: read that class again the way the linked
 // notebook is read every morning (api/cahier-sync.js: extractCardsFromBlock,
-// then cardsFromExtracted), three times, and see whether the mistake comes
-// back. New corrections become cases by themselves.
+// then cardsFromExtracted, for French; extractCadernoCards, then
+// cadernoCardsFromExtracted, for Spanish, api/_lib/caderno.js), three times,
+// and see whether the mistake comes back. New corrections become cases by
+// themselves. Each case says which language it is (`course`), and its class
+// is found in that language's notebook (cahier_links or es_cahier_links).
 //
 // The correction doesn't keep the class's text, so the class is found in the
 // student's linked notebook as it is now: by the card's own class dates while
@@ -30,12 +35,17 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import * as cardMaking from "../parse-cahier.js";
+import * as cadernoReading from "./caderno.js";
 import { missingTable } from "../../src/lib/dealLog.js";
 import { lessonIdOf } from "../../src/lib/lessonSource.js";
 import { addedByStudent } from "../../src/lib/sessionQueue.js";
 import { pooled, outcome, tally } from "./evalRuns.js";
 
 const { EXTRACTION_PROMPT, EXTRACTION_MODEL } = cardMaking;
+const { CADERNO_PROMPT, CADERNO_MODEL } = cadernoReading;
+// The model each language's notes are read with.
+export const NOTES_MODELS = { fr: EXTRACTION_MODEL, es: CADERNO_MODEL };
+const courseOfCase = (course) => (course === "es" ? "es" : "fr");
 
 export const NOTES_RUNS = 3;
 const AT_ONCE = 20;
@@ -45,7 +55,8 @@ const AT_ONCE = 20;
 // and everything from cutting the cahier into classes to the last step that
 // tidies Claude's reply, cardsFromExtracted included, but not the request
 // handlers, the sign-in or the saving), and the app files it leans on,
-// including sameCard.js, which decides which repeated cards are one. Read as
+// including sameCard.js, which decides which repeated cards are one; and
+// the whole of api/_lib/caderno.js, which is all of the Spanish reading. Read as
 // text so that a change to any helper counts. An edit to the handlers (the
 // iPhone-app lines of 2026-11) is not a change to how a class is read, so it
 // doesn't give the test a new version.
@@ -63,17 +74,20 @@ export function readingPathOf(text) {
 function sourceText() {
   try {
     const cahier = readingPathOf(readFileSync(new URL("../parse-cahier.js", import.meta.url), "utf8"));
-    return [cahier, ...SOURCES.map((p) => readFileSync(new URL(p, import.meta.url), "utf8"))].join("\n");
+    const caderno = readFileSync(new URL("./caderno.js", import.meta.url), "utf8");
+    return [cahier, caderno, ...SOURCES.map((p) => readFileSync(new URL(p, import.meta.url), "utf8"))].join("\n");
   } catch {
     // Wherever the files can't be read, the exported functions' own text.
-    return Object.values(cardMaking).map((v) => (typeof v === "function" ? v.toString() : String(v))).join("\n");
+    return [cardMaking, cadernoReading].flatMap((m) => Object.values(m)).map((v) => (typeof v === "function" ? v.toString() : String(v))).join("\n");
   }
 }
 
 // Seven characters that change whenever the way a class becomes cards does.
 // A change makes the test due again the next morning.
 export const NOTES_PROMPT_VERSION = createHash("sha1")
-  .update(EXTRACTION_MODEL).update(EXTRACTION_PROMPT).update(sourceText())
+  .update(EXTRACTION_MODEL).update(EXTRACTION_PROMPT)
+  .update(CADERNO_MODEL).update(CADERNO_PROMPT)
+  .update(sourceText())
   .digest("hex").slice(0, 7);
 
 const tidy = (s) => String(s ?? "").normalize("NFC").replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
@@ -82,9 +96,13 @@ const tidy = (s) => String(s ?? "").normalize("NFC").replace(/[’‘]/g, "'").r
 const loose = (s) => tidy(s).toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu, " ").replace(/\s+/g, " ").trim();
 
 // What kind of mistake a correction undid. Null when it changed nothing (an
-// edit saved as it was, then deleted: the deletion is the case).
+// edit saved as it was, then deleted: the deletion is the case). A case made
+// by buildCases carries no `action`, only its `kind`: until 2026-12-01 a
+// deletion's case was judged as a changed front with an empty corrected
+// front, so any card starting with the deleted card's first two letters
+// counted as the deleted card made again.
 export function caseKind(c) {
-  if (c.action === "delete") return "delete";
+  if (c.action === "delete" || c.kind === "delete") return "delete";
   if (tidy(c.original_front) !== tidy(c.corrected_front)) return "front";
   if (tidy(c.original_back) !== tidy(c.corrected_back)) return "back";
   return null;
@@ -195,34 +213,42 @@ export const summarize = (cases) => tally(cases, notesJudge);
 const reply = (status, json) => ({ status, json });
 const WAITING = "Waiting for the database update (migration_015).";
 
-// `store`: corrections(), cards(ids), link(userId), runs(), saveRun(row).
-// `readDoc(url)`: the notebook's text. `blocksOf(text)`: its classes.
+// `store`: corrections() (both languages, each row's `course` "es" for a
+// Spanish one, French when it has none), cards(ids, course), link(userId,
+// course), runs(), saveRun(row). `readDoc(url)`: the notebook's text.
+// `blocksOf(text, course)`: its classes.
+const LANGUAGES = ["fr", "es"];
+const NOTEBOOK = { fr: "notebook", es: "Spanish caderno" };
 async function loadCases({ store, readDoc, blocksOf }) {
     const got = await store.corrections();
     if (got.error) throw new Error(`couldn't read the corrections: ${got.error}`);
-    const corrections = got.rows || [];
-    const users = [...new Set(corrections.map((c) => c.user_id))];
-    const found = await store.cards(corrections.map((c) => c.card_id).filter(Boolean));
-    if (found.error) throw new Error(`couldn't read the corrected cards: ${found.error}`);
-    const cards = found.rows || [];
-    const cardsById = new Map(cards.map((c) => [c.id, c]));
+    const all = (got.rows || []).map((c) => ({ ...c, course: courseOfCase(c.course) }));
     const cases = [];
+    // Keyed `${course}|${user}`: a student's cahier and caderno are two notebooks.
     const blocksByUser = new Map();
     const problems = [];
-    for (const user of users) {
-      const got = await store.link(user);
-      if (got.error) { problems.push(`Couldn't read a student's linked notebook: ${got.error}`); continue; }
-      const link = got.row;
-      if (!link?.doc_url) { problems.push("A student whose corrections these are has no linked notebook."); continue; }
-      try {
-        blocksByUser.set(user, blocksOf(await readDoc(link.doc_url)));
-      } catch (e) {
-        problems.push(`Couldn't read the notebook: ${e.message}`);
+    for (const course of LANGUAGES) {
+      const corrections = all.filter((c) => c.course === course);
+      if (!corrections.length) continue;
+      const users = [...new Set(corrections.map((c) => c.user_id))];
+      const found = await store.cards(corrections.map((c) => c.card_id).filter(Boolean), course);
+      if (found.error) throw new Error(`couldn't read the corrected cards: ${found.error}`);
+      const cardsById = new Map((found.rows || []).map((c) => [c.id, c]));
+      for (const user of users) {
+        const got = await store.link(user, course);
+        if (got.error) { problems.push(`Couldn't read a student's linked ${NOTEBOOK[course]}: ${got.error}`); continue; }
+        const link = got.row;
+        if (!link?.doc_url) { problems.push(`A student whose corrections these are has no linked ${NOTEBOOK[course]}.`); continue; }
+        try {
+          blocksByUser.set(`${course}|${user}`, blocksOf(await readDoc(link.doc_url), course));
+        } catch (e) {
+          problems.push(`Couldn't read the ${NOTEBOOK[course]}: ${e.message}`);
+        }
       }
-    }
-    for (const user of users) {
-      const blocks = blocksByUser.get(user) || [];
-      for (const c of buildCases(corrections.filter((x) => x.user_id === user), cardsById, blocks)) cases.push({ ...c, user_id: user });
+      for (const user of users) {
+        const blocks = blocksByUser.get(`${course}|${user}`) || [];
+        for (const c of buildCases(corrections.filter((x) => x.user_id === user), cardsById, blocks)) cases.push({ ...c, course, user_id: user });
+      }
     }
     return { cases, blocksByUser, problems };
 }
@@ -241,6 +267,7 @@ export async function handleNotesChecks({ body, isAdmin, store, readDoc, blocksO
       problems,
       version: NOTES_PROMPT_VERSION,
       model: EXTRACTION_MODEL,
+      models: NOTES_MODELS,
     });
   }
 
@@ -252,37 +279,46 @@ export const notesPass = (c) => notesJudge(c) === "pass";
 // The whole test, as the server runs it on its own: every case's class read
 // NOTES_RUNS times (classes shared by several cases are read once for all of
 // them), judged, and the run saved. Readings not started by `deadline` count
-// for nothing; a case with none is counted apart as untried. `read(block)` is
-// one reading of a class, as cards.
+// for nothing; a case with none is counted apart as untried. `read(block,
+// course)` is one reading of a class, as cards, the way that language's
+// notebook is read.
 export async function runNotesTest({ store, readDoc, blocksOf, read, deadline = Infinity }) {
   let loaded;
   try { loaded = await loadCases({ store, readDoc, blocksOf }); } catch (e) { return { skipped: e.message }; }
   const { cases, blocksByUser, problems } = loaded;
   const testable = cases.filter((c) => c.date);
   if (!testable.length) return { skipped: problems[0] || "No corrections to test yet." };
-  const keys = [...new Set(testable.map((c) => `${c.user_id}|${c.date}`))];
+  const keyOf = (c) => `${c.course}|${c.user_id}|${c.date}`;
+  const keys = [...new Set(testable.map(keyOf))];
   const blockOf = (key) => {
-    const [user, date] = key.split("|");
-    return (blocksByUser.get(user) || []).find((b) => b.date === date);
+    const [course, user, date] = key.split("|");
+    return (blocksByUser.get(`${course}|${user}`) || []).find((b) => b.date === date);
   };
   const reads = await pooled(
-    keys.flatMap((key) => Array.from({ length: NOTES_RUNS }, () => () => read(blockOf(key)))),
+    keys.flatMap((key) => Array.from({ length: NOTES_RUNS }, () => () => read(blockOf(key), key.split("|")[0]))),
     AT_ONCE,
     deadline,
   );
   const readingsOf = new Map(keys.map((key, i) => [key, reads.slice(i * NOTES_RUNS, (i + 1) * NOTES_RUNS)
     .map((r) => (Array.isArray(r) ? r : null))]));
   const results = testable.map((c) => {
-    const judged = readingsOf.get(`${c.user_id}|${c.date}`).map((cards) => (cards ? judge(c, cards) : null));
-    return { id: c.id, date: c.date, repeated: judged.map((j) => (j ? j.repeated : null)), made: judged.map((j) => (j ? j.made : null)) };
+    const judged = readingsOf.get(keyOf(c)).map((cards) => (cards ? judge(c, cards) : null));
+    return { id: c.id, course: c.course, date: c.date, repeated: judged.map((j) => (j ? j.repeated : null)), made: judged.map((j) => (j ? j.made : null)) };
   });
-  const summary = { ...summarize(results), no_class: cases.length - testable.length };
+  const byCourse = Object.fromEntries(LANGUAGES.map((k) => [k, {
+    ...summarize(results.filter((c) => c.course === k)),
+    no_class: cases.filter((c) => c.course === k && !c.date).length,
+  }]));
+  const summary = { ...summarize(results), no_class: cases.length - testable.length, byCourse };
   if (!summary.cases) {
     const reason = reads.find((r) => r && r.error)?.error?.message || "no reading";
     return { skipped: `Claude couldn't read the classes: ${reason}` };
   }
+  // The model each language read here was read with: French's alone, as
+  // before, when only French was read.
+  const model = LANGUAGES.filter((k) => testable.some((c) => c.course === k)).map((k) => NOTES_MODELS[k]).join(", ");
   const saved = await store.saveRun({
-    kind: "notes", version: NOTES_PROMPT_VERSION, model: EXTRACTION_MODEL,
+    kind: "notes", version: NOTES_PROMPT_VERSION, model,
     cases: summary.cases, passed: summary.every, summary, results,
   });
   if (saved.missing) return { skipped: WAITING };
@@ -293,15 +329,21 @@ export async function runNotesTest({ store, readDoc, blocksOf, read, deadline = 
 export function supabaseNotesStore(db) {
   const out = ({ data, error }) => (missingTable(error) ? { missing: true } : error ? { error: error.message } : { rows: data });
   return {
+    // Both languages' corrections, each saying which it is. The Spanish table
+    // missing (before migration_021) leaves the French ones.
     async corrections() {
-      return out(await db.from("parse_corrections").select("*").order("created_at", { ascending: true }).limit(2000));
+      const fr = out(await db.from("parse_corrections").select("*").order("created_at", { ascending: true }).limit(2000));
+      if (!fr.rows) return fr;
+      const es = out(await db.from("es_parse_corrections").select("*").order("created_at", { ascending: true }).limit(2000));
+      if (es.error) return es;
+      return { rows: [...fr.rows.map((r) => ({ ...r, course: "fr" })), ...(es.rows || []).map((r) => ({ ...r, course: "es" }))] };
     },
-    async cards(ids) {
+    async cards(ids, course = "fr") {
       if (!ids.length) return { rows: [] };
-      return out(await db.from("user_cards").select("id, front, back, dates, source").in("id", [...new Set(ids)]));
+      return out(await db.from(course === "es" ? "es_user_cards" : "user_cards").select("id, front, back, dates, source").in("id", [...new Set(ids)]));
     },
-    async link(userId) {
-      const { data, error } = await db.from("cahier_links").select("doc_url").eq("user_id", userId).maybeSingle();
+    async link(userId, course = "fr") {
+      const { data, error } = await db.from(course === "es" ? "es_cahier_links" : "cahier_links").select("doc_url").eq("user_id", userId).maybeSingle();
       return error ? { error: error.message } : { row: data };
     },
     async runs() {

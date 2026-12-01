@@ -219,6 +219,11 @@ Sonnet 5.5 reads the caderno instead of Haiku 4.5, because nobody looks over
 the cards it adds
 ([details](claude-jobs-models-and-costs.md#reading-spanish-class-notes)).
 
+Every Spanish card the owner fixes or deletes is logged, as French ones are,
+and since 2026-12-01 each fix is a case in the test of how class notes are
+read: the class is read again three times and the test checks whether the
+mistake comes back ([details](evaluation-harness.md#reading-class-notes)).
+
 ## In the code
 
 - `api/parse-cahier.js`: what becomes a card, shared by every path

@@ -20,8 +20,9 @@
 //                     yet, up to a cap a student a day (since 2026-10-06)
 //   ANSWERS_SCHEDULE  the test of Claude's verdicts on disputed answers
 //                     (api/_lib/answerChecks.js), when it is due
-//   NOTES_SCHEDULE    the test of Claude reading class notes, against the
-//                     owner's corrections (api/_lib/notesChecks.js), when due
+//   NOTES_SCHEDULE    the test of Claude reading class notes, the French
+//                     cahier and the Spanish caderno, against the owner's
+//                     corrections (api/_lib/notesChecks.js), when due
 //
 // A third test, of Claude's same-or-different question about look-alike
 // cards (api/_lib/repeatsChecks.js, 2026-10-06), has no schedule of its own:
@@ -49,6 +50,7 @@ import { adminEmail } from "./_lib/auth.js";
 import { isDue } from "./_lib/evalRuns.js";
 import { ANSWER_PROMPT_VERSION, runAnswerTest, supabaseAnswerStore } from "./_lib/answerChecks.js";
 import { NOTES_PROMPT_VERSION, runNotesTest, supabaseNotesStore } from "./_lib/notesChecks.js";
+import { sliceCaderno, extractCadernoCards, cadernoCardsFromExtracted } from "./_lib/caderno.js";
 import { REPEATS_PROMPT_VERSION, runRepeatsTest, supabaseRepeatsStore } from "./_lib/repeatsChecks.js";
 import { MARKS_VERSION, runMarksTest, supabaseMarksStore } from "./_lib/markingChecks.js";
 
@@ -116,9 +118,14 @@ function testFor(kind, admin, apiKey) {
     const anthropic = new Anthropic({ apiKey });
     return {
       store, version: NOTES_PROMPT_VERSION,
+      // Each language's notebook cut into classes and read the way the sync
+      // reads it (api/cahier-sync.js READERS).
       run: (deadline) => runNotesTest({
-        store, readDoc: fetchGoogleDoc, blocksOf: sliceIntoBlocks, deadline,
-        read: async (block) => cardsFromExtracted(await extractCardsFromBlock(anthropic, block)),
+        store, readDoc: fetchGoogleDoc, deadline,
+        blocksOf: (text, course) => (course === "es" ? sliceCaderno(text) : sliceIntoBlocks(text)),
+        read: async (block, course) => (course === "es"
+          ? cadernoCardsFromExtracted(await extractCadernoCards(anthropic, block))
+          : cardsFromExtracted(await extractCardsFromBlock(anthropic, block))),
       }),
     };
   }

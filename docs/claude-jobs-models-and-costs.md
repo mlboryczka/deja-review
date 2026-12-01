@@ -1,9 +1,10 @@
 # Claude's jobs, models and costs
 
 Claude is only ever called from the server, never from the browser. It does
-nine jobs in the app, and is called again each week to test three of them
-(the marking of typed answers, the reading of class notes, and the judging of
-look-alike cards):
+nine jobs in the app, and is called again each week to test four of them
+(the marking of typed answers, the marking of Exercises and Dialogues
+answers, the reading of class notes, and the judging of look-alike cards), in
+French and in Spanish since 2026-12-01:
 
 | Job | Model | Paid for by |
 |---|---|---|
@@ -233,6 +234,12 @@ No estimate has been worked out for the Spanish jobs. Marking a Spanish
 answer is one Opus 5.5 call at low effort, with the reply capped at 2,000
 tokens, made only for answers the answer key can't mark. Reading a Spanish
 class is one Sonnet 5.5 call, with the reply capped at 4,000 tokens.
+
+The weekly test of how class notes are read (since 2026-12-01 Spanish ones
+too) reads each class behind a correction three times. A Spanish class is
+read with Sonnet 5.5, as the caderno is, so a Spanish case costs more than a
+French one, which Haiku 4.5 reads. No Spanish card had been corrected by
+2026-12-01, so the Spanish part of the test cost nothing yet.
 
 ## In the code
 

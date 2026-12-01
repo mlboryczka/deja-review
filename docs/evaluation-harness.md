@@ -189,6 +189,19 @@ back of a card, or a deleted card made again in other words. When the test was
 first built, the owner's 48 corrections made 46 cases (two edits had changed
 nothing), and the class behind every one of them was found.
 
+Since 2026-12-01 the same test covers the Spanish caderno. A Spanish card the
+owner fixes or deletes is logged in `es_parse_corrections`; its class is found
+in the linked caderno and read again three times the way the caderno is read
+every morning, with Sonnet and the Spanish instructions (`api/_lib/caderno.js`).
+The run counts each language apart. The owner had corrected no Spanish card by
+that day, so Spanish cases come as he corrects Spanish cards.
+
+Until 2026-12-01 a deleted card's case was judged wrongly: any card the
+reading made that started with the same two letters as the deleted card
+counted as the deleted card made again. In the run of 2026-12-01, 17 of the 32
+deletion cases counted a repeat at least once; some of those were this mistake,
+and the next run shows how many were real.
+
 ### Judging look-alike cards
 
 A word is often written a little differently from one class to the next: "le
