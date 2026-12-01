@@ -1118,13 +1118,13 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // "How much to remember", and the student's own FSRS settings behind it:
   // applied to the scheduler, checked once a day (useFsrsSettings).
   const [showFsrsSettings, setShowFsrsSettings] = useState(false);
-  // The daily check is the French deck's: it fits the settings from French
-  // answers and writes their estimates to French cards. The Spanish deck uses
-  // the settings it gives.
+  // Each deck has settings of its own, fitted from its own answers and
+  // checked once a day (Spanish since 2026-12-01, migration_041; before that
+  // is run, the Spanish deck uses the French settings and has no daily check).
   // The cards a set is dealt from (candidatesFrom, below), so a lesson switched
   // off doesn't count as cards left undone.
   const dealtFromRef = useRef(null);
-  const fsrs = useFsrsSettings(user, { cards: userCards, freshSeq: deckFreshSeq, dir, dealtFromRef, onEstimatesChanged: reloadDeck, daily: !spanish });
+  const fsrs = useFsrsSettings(user, { cards: userCards, freshSeq: deckFreshSeq, dir, dealtFromRef, onEstimatesChanged: reloadDeck, course: spanish ? "es" : "fr" });
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const profileRef = useRef(null);
 

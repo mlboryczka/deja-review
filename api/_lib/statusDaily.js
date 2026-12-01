@@ -52,6 +52,7 @@ const TABLES = {
 export const tablesFor = (course) => TABLES[course] || TABLES.fr;
 export const COURSES_CHECKED = ["fr", "es"];
 import { missingTable } from "../../src/lib/dealLog.js";
+import { SETTINGS_TABLE, spanishStart } from "../../src/lib/fsrsSettings.js";
 import { archivedSource, isArchived } from "../../src/lib/archive.js";
 import { DIRECTIONS, sideOf } from "../../src/lib/directions.js";
 import { listParts } from "../../src/lib/sameCard.js";
@@ -95,13 +96,29 @@ export async function listStudents(db) {
 // that needs it waiting rather than failing the student's whole report, and
 // card_pairs missing is the database before migration_016, es_card_pairs
 // missing the database before migration_040.
+// The settings a deck is spaced with (lib/fsrsSettings.js): French ones from
+// fsrs_settings; Spanish ones from es_fsrs_settings (migration_041), or the
+// start they take from the French row before their first is written
+// (`settingsFrom` "start"), or the French row itself before migration_041
+// ("shared").
+async function settingsOf(db, userId, course) {
+  const read = (table) => db.from(table).select("*").eq("user_id", userId).maybeSingle();
+  const fr = await read(SETTINGS_TABLE.fr);
+  const french = fr.error ? null : fr.data;
+  if (course !== "es") return { settings: french, settingsFrom: "own" };
+  const es = await read(SETTINGS_TABLE.es);
+  if (es.error) return missingTable(es.error) ? { settings: french, settingsFrom: "shared" } : { settings: null, settingsFrom: "own" };
+  if (es.data) return { settings: es.data, settingsFrom: "own" };
+  return { settings: spanishStart(french), settingsFrom: "start" };
+}
+
 export async function loadStudent(db, student, { course = "fr" } = {}) {
   const t = tablesFor(course);
   const [answers, cards, deals, settings, pairs, corrections] = await Promise.all([
     readAll(db, t.answers, student.id),
     readAll(db, t.cards, student.id),
     readAll(db, t.deals, student.id),
-    db.from("fsrs_settings").select("*").eq("user_id", student.id).maybeSingle(),
+    settingsOf(db, student.id, course),
     readAll(db, t.pairs, student.id),
     readAll(db, t.corrections, student.id),
   ]);
@@ -114,7 +131,8 @@ export async function loadStudent(db, student, { course = "fr" } = {}) {
     cards: cards.data,
     deals: deals.error ? [] : deals.data,
     dealsTable: !deals.error,
-    settings: settings.error ? null : settings.data,
+    settings: settings.settings,
+    settingsFrom: settings.settingsFrom,
     pairs: pairs.error ? null : pairs.data,
     pairsTable: !missingTable(pairs.error),
     corrections: corrections.error ? null : corrections.data,
@@ -144,6 +162,7 @@ export function reportFor(rec, { now = Date.now(), examples, rulesFrom } = {}) {
     deals: rec.deals,
     dealsTable: rec.dealsTable,
     settings: rec.settings,
+    settingsFrom: rec.settingsFrom,
     pairs: rec.pairs,
     pairsTable: rec.pairsTable,
     corrections: rec.corrections,

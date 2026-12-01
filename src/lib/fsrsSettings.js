@@ -151,3 +151,33 @@ export function settingsKind(row) {
 export function usableWeights(w) {
   return Array.isArray(w) && w.length === 21 && w.every((x) => Number.isFinite(x)) ? w.map(Number) : null;
 }
+
+// ── Spanish settings of their own (migration_041, 2026-12-01) ───────────
+// Each language is spaced with settings of its own, fitted from its own
+// answers (the owner, 2026-12-01: "Fit from Spanish only"): French in
+// fsrs_settings, Spanish in es_fsrs_settings.
+export const SETTINGS_TABLE = Object.freeze({ fr: "fsrs_settings", es: "es_fsrs_settings" });
+
+// What a student's Spanish settings start as, before they have a row of
+// their own: the French settings as they are, which the Spanish deck was
+// spaced with until then, so nothing a student sees changes on the day.
+// That is the spacing numbers in use, with what they are (the kind, and the
+// settings the stored estimates were worked out with), and the "How much to
+// remember" choice. Not the French fit's record, so a Spanish fit is tried
+// from the Spanish answers as soon as there are FIRST_FIT of them; and not
+// the French study days, so the automatic target moves with Spanish days from
+// then on. Null when there are no French settings either.
+export function spanishStart(french) {
+  if (!french) return null;
+  const weights = usableWeights(french.weights);
+  return {
+    weights: weights || null,
+    fitted_at: weights ? french.fitted_at ?? null : null,
+    fitted_answers: weights ? french.fitted_answers ?? null : null,
+    fit_result: weights ? { inUse: settingsKind(french), from: "fr" } : null,
+    computed_with: french.computed_with ?? null,
+    target_mode: french.target_mode ?? "auto",
+    target: french.target ?? DEFAULT_TARGET,
+    target_changed_at: french.target_changed_at ?? null,
+  };
+}

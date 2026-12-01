@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "./supabase";
 import { applySettings } from "./lib/spacedRepetition";
 import {
-  TARGET_CHOICES, DEFAULT_TARGET, targetOf, recordStudyDay, nextAutoTarget, settingsKind,
+  TARGET_CHOICES, DEFAULT_TARGET, targetOf, recordStudyDay, nextAutoTarget, settingsKind, SETTINGS_TABLE, spanishStart,
 } from "./lib/fsrsSettings";
 import { leftDueCards } from "./lib/sessionQueue";
 import { localISODate, browserTimeZone } from "./lib/studyDay";
@@ -20,8 +20,36 @@ import { missingTable } from "./lib/dealLog";
 //
 // Without migration_012 the table isn't there: the starting settings are used
 // and nothing is written.
+//
+// `course` "es" is the Spanish deck's settings (2026-12-01, the owner: "Fit
+// from Spanish only"): es_fsrs_settings (migration_041), fitted from Spanish
+// answers, with its own target and study days. Until a student's Spanish row
+// is first written it starts from their French settings (spanishStart), which
+// the Spanish deck was spaced with until then, and the first save writes that
+// start with it. Without migration_041 the Spanish deck is spaced with the
+// French settings, as before: read from fsrs_settings, with no daily check
+// (that is the French deck's), and a target chosen there is the French one.
 
 const DAILY_KEY = "fsrs-daily:";
+// The French key is the one used before Spanish had settings of its own, so a
+// French study day already recorded today isn't recorded again.
+const dailyKey = (course, userId) => (course === "es" ? `${DAILY_KEY}es:${userId}` : DAILY_KEY + userId);
+
+// The row the deck is spaced with. For French, fsrs_settings. For Spanish:
+// its own row; or the start from the French row (`seeded`) when it has none
+// yet; or the French row itself (`shared`) before migration_041. Returns
+// { data, error, seeded, shared } like a Supabase read.
+async function readSettings(userId, course) {
+  const read = (table) => supabase.from(table).select("*").eq("user_id", userId).maybeSingle();
+  if (course !== "es") return read(SETTINGS_TABLE.fr);
+  const own = await read(SETTINGS_TABLE.es);
+  if (own.error && !missingTable(own.error)) return own;
+  if (!own.error && own.data) return own;
+  const fr = await read(SETTINGS_TABLE.fr);
+  if (fr.error) return fr;
+  if (own.error) return { ...fr, shared: true };
+  return { data: spanishStart(fr.data), error: null, seeded: true };
+}
 
 // The choice a row stands for: "auto", or the fixed target's name.
 export function choiceOf(row) {
@@ -32,9 +60,15 @@ export function choiceOf(row) {
 
 // `dealtFromRef.current`, once set, picks the cards a set is dealt from out of
 // the deck (the Cards page's candidatesFrom: lessons switched off left out).
-export function useFsrsSettings(user, { cards, freshSeq, dir, dealtFromRef, onEstimatesChanged, daily = true }) {
+export function useFsrsSettings(user, { cards, freshSeq, dir, dealtFromRef, onEstimatesChanged, daily = true, course = "fr" }) {
   const userId = user?.id ?? null;
   const [row, setRow] = useState(null);
+  // Spanish only: the row is still the start from the French settings
+  // (written with the first save), or is the French row itself (before
+  // migration_041).
+  const seeded = useRef(false);
+  const [shared, setShared] = useState(false);
+  const table = course === "es" && !shared ? SETTINGS_TABLE.es : SETTINGS_TABLE.fr;
   const [setUp, setSetUp] = useState(false);
   const [readSeq, setReadSeq] = useState(0);
   const [lastFit, setLastFit] = useState(null);
@@ -54,8 +88,7 @@ export function useFsrsSettings(user, { cards, freshSeq, dir, dealtFromRef, onEs
     setSetUp(false);
     if (!userId) return;
     (async () => {
-      const { data, error } = await supabase
-        .from("fsrs_settings").select("*").eq("user_id", userId).maybeSingle();
+      const { data, error, seeded: start, shared: french } = await readSettings(userId, course);
       if (cancelled) return;
       if (error) {
         if (!missingTable(error)) {
@@ -70,12 +103,14 @@ export function useFsrsSettings(user, { cards, freshSeq, dir, dealtFromRef, onEs
       }
       failedRead.current = false;
       readFailures.current = 0;
+      seeded.current = !!start;
+      setShared(!!french);
       setRow(data || null);
       setSetUp(true);
       setReadSeq((n) => n + 1);
     })();
     return () => { cancelled = true; clearTimeout(retryTimer); };
-  }, [userId, readTry]);
+  }, [userId, readTry, course]);
 
   // Coming back to the page: read the settings again if the last read failed,
   // and look at whether a new study day has begun while it stood open.
@@ -95,54 +130,59 @@ export function useFsrsSettings(user, { cards, freshSeq, dir, dealtFromRef, onEs
 
   const reread = useCallback(async () => {
     if (!userId) return;
-    const { data, error } = await supabase
-      .from("fsrs_settings").select("*").eq("user_id", userId).maybeSingle();
-    if (!error) setRow(data || null);
-  }, [userId]);
+    const { data, error, seeded: start } = await readSettings(userId, course);
+    if (!error) { seeded.current = !!start; setRow(data || null); }
+  }, [userId, course]);
 
   // Every answer from here on is scheduled with these.
   useEffect(() => {
     applySettings({ weights: row?.weights, retention: targetOf(row) });
   }, [row]);
 
-  const save = useCallback(async (fields) => {
+  const save = useCallback(async (fields, base = null) => {
     if (!userId) return null;
+    // A Spanish row's first save writes the start it was spaced with.
+    const start = seeded.current ? (base || row || {}) : {};
     const { data, error } = await supabase
-      .from("fsrs_settings")
-      .upsert({ user_id: userId, ...fields, updated_at: new Date().toISOString() }, { onConflict: "user_id" })
+      .from(table)
+      .upsert({ ...start, user_id: userId, ...fields, updated_at: new Date().toISOString() }, { onConflict: "user_id" })
       .select()
       .maybeSingle();
     if (error) { console.error("Save FSRS settings failed:", error); return null; }
+    seeded.current = false;
     // The row as saved; or, if the database didn't send it back, what was sent.
-    setRow((prev) => data || { ...(prev || {}), user_id: userId, ...fields });
+    setRow((prev) => data || { ...(prev || {}), ...start, user_id: userId, ...fields });
     return data;
-  }, [userId]);
+  }, [userId, table, row]);
 
   // Once a study day, once the deck has come fresh from the server — a copy
   // saved in the browser can be a day old and show yesterday's work as undone.
   useEffect(() => {
-    if (!daily || !userId || !setUp || !readSeq || !freshSeq) return;
+    // Spanish before migration_041 shares the French settings: their daily
+    // check is the French deck's.
+    if (!daily || shared || !userId || !setUp || !readSeq || !freshSeq) return;
+    const key = dailyKey(course, userId);
     const today = localISODate();
     let stored = null;
-    try { stored = localStorage.getItem(DAILY_KEY + userId); } catch {}
+    try { stored = localStorage.getItem(key); } catch {}
     if (dailyRan.current === today || stored === today) return;
     dailyRan.current = today;
-    try { localStorage.setItem(DAILY_KEY + userId, today); } catch {}
+    try { localStorage.setItem(key, today); } catch {}
 
     (async () => {
       // The settings as they are now: another device may have recorded days
       // since this page read them, and the whole list is written back.
       let current = row;
       {
-        const { data, error } = await supabase
-          .from("fsrs_settings").select("*").eq("user_id", userId).maybeSingle();
+        const { data, error, seeded: start } = await readSettings(userId, course);
         if (error) {
           // Not recorded: let the next look at the day try again.
           dailyRan.current = null;
-          try { localStorage.removeItem(DAILY_KEY + userId); } catch {}
+          try { localStorage.removeItem(key); } catch {}
           return;
         }
         current = data || null;
+        seeded.current = !!start;
         setRow(current);
       }
       // Due cards left over from earlier days that the app would have dealt
@@ -161,7 +201,7 @@ export function useFsrsSettings(user, { cards, freshSeq, dir, dealtFromRef, onEs
         const next = nextAutoTarget({ target, days, changedAt, today });
         if (next !== target) Object.assign(fields, { target: next, target_changed_at: new Date().toISOString() });
       }
-      await save(fields);
+      await save(fields, current);
 
       try {
         const { data: { session } } = await supabase.auth.getSession();
@@ -169,7 +209,7 @@ export function useFsrsSettings(user, { cards, freshSeq, dir, dealtFromRef, onEs
         const res = await fetch("/api/fsrs-fit", {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-          body: JSON.stringify({ timeZone: browserTimeZone() || undefined }),
+          body: JSON.stringify({ timeZone: browserTimeZone() || undefined, ...(course === "es" ? { course } : {}) }),
         });
         const result = await res.json().catch(() => null);
         if (!res.ok || !result?.ok) return;
@@ -184,7 +224,7 @@ export function useFsrsSettings(user, { cards, freshSeq, dir, dealtFromRef, onEs
       }
     })();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, setUp, readSeq, freshSeq, daily, dayTick]);
+  }, [userId, setUp, readSeq, freshSeq, daily, dayTick, shared, course]);
 
   // The student's own choice. Automatic starts again from 90%.
   const setChoice = useCallback((choice) => {

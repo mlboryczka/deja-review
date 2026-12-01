@@ -1027,12 +1027,18 @@ function checkFirstGaps(idx, ctx) {
 // are REFIT_ANSWERS more and REFIT_DAYS have passed (fitDue). Only the last
 // try is on record, so this judges the student's last study day: if a try was
 // due when they started, one should have happened that day.
+//
+// Spanish settings are their own since 2026-12-01 (migration_041), tried from
+// Spanish answers when the Spanish deck is opened, and judged here the same
+// way. Before migration_041 (`settingsFrom` "shared") the Spanish deck is
+// spaced with the French settings, which are judged in the French report; and
+// before a student's Spanish row is first written ("start") no try can have
+// happened on a version of the app without Spanish settings.
 function checkOwnSettings(idx, ctx) {
   const out = { id: "own-settings", title: "Your own settings were tried when due" };
   const s = ctx.settings;
-  // The Spanish deck never asks for a try: settings are fitted from French
-  // answers only (api/fsrs-fit.js), so Spanish answers can't be judged here.
-  if (ctx.course === "es") return { ...out, status: "wait", summary: "The Spanish deck uses the French deck's settings, which are tried from French answers and judged in the French report.", details: [] };
+  if (ctx.course === "es" && ctx.settingsFrom === "shared") return { ...out, status: "wait", summary: "The Spanish deck uses the French deck's settings, which are tried from French answers and judged in the French report.", details: [] };
+  if (ctx.course === "es" && ctx.settingsFrom === "start") return { ...out, status: "wait", summary: "The Spanish deck still uses the French deck's settings: its own are first tried from Spanish answers the next time Spanish is opened.", details: [] };
   const counted = idx.rows.filter((r) => r.counted);
   if (!s) return { ...out, status: "wait", summary: "No settings on record yet.", details: [] };
   if (!counted.length) return { ...out, status: "wait", summary: "No answers yet.", details: [] };
@@ -1318,7 +1324,7 @@ function checkNothingBack(cards, ctx) {
 export function runStatusChecks({
   answers = [], deals = [], cards = [], settings = null, timeZone = null,
   now = Date.now(), dealsTable = true, lessonRank = null, from = CHECKS_START, examples = EXAMPLES,
-  pairs = null, pairsTable = true, corrections = null, rulesFrom = null, course = "fr",
+  pairs = null, pairsTable = true, corrections = null, rulesFrom = null, course = "fr", settingsFrom = "own",
 } = {}) {
   const idx = indexRecord({ answers, cards, deals, timeZone });
   const startDay = labelNo(from);
@@ -1334,7 +1340,7 @@ export function runStatusChecks({
   // from their first day, so their tests pass that day instead.
   const rules = { repeatsCount: REPEATS_COUNT_FROM, oneWayADay: ONE_WAY_A_DAY_FROM, ...(rulesFrom || {}) };
   const ctx = {
-    now, settings, lessonRank, inWindow, dealsOn, timeZone, pairs, pairsTable, corrections, rulesFrom: rules, course,
+    now, settings, settingsFrom, lessonRank, inWindow, dealsOn, timeZone, pairs, pairsTable, corrections, rulesFrom: rules, course,
     dealsWaiting: !dealsTable
       ? "Waiting for the database update."
       : "Starts the day after the first set is recorded.",

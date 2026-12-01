@@ -1,8 +1,16 @@
-// POST /api/fsrs-fit  { timeZone }
+// POST /api/fsrs-fit  { timeZone, course }
 //
 // Fits FSRS to one student's own answers, and keeps every card's memory
 // estimate in step with the settings in use. The app calls it once a day, in
 // the background; this decides whether there is anything to do.
+//
+// `course` "es" does all of this for the Spanish deck (2026-12-01, the owner:
+// "Fit from Spanish only"): its settings in es_fsrs_settings (migration_041),
+// fitted from es_card_reviews alone, with estimates written to es_user_cards.
+// A student's Spanish settings start from their French ones
+// (lib/fsrsSettings.js spanishStart), which Spanish was spaced with until
+// then. Without migration_041 Spanish answers { status: "not-set-up" } and the
+// app keeps spacing Spanish with the French settings.
 //
 //   1. Fitting. From about 350 answers, the student's own settings are fitted
 //      from them (the official FSRS optimizer), and again each week once there
@@ -29,7 +37,7 @@ import { requireUser } from "./_lib/auth.js";
 import { settingsKey } from "./_lib/settingsKey.js";
 import { buildHistories, fittingSequences, replayHistory } from "../src/lib/fsrsHistory.js";
 import { makeScheduler } from "../src/lib/spacedRepetition.js";
-import { STARTING_WEIGHTS, STARTING_VERSION, FIRST_FIT, fitDue, usableWeights, withFirstGaps, settingsKind } from "../src/lib/fsrsSettings.js";
+import { STARTING_WEIGHTS, STARTING_VERSION, FIRST_FIT, fitDue, usableWeights, withFirstGaps, settingsKind, SETTINGS_TABLE, spanishStart } from "../src/lib/fsrsSettings.js";
 import { allowIphoneApp } from "./_lib/cors.js";
 import { missingTable } from "../src/lib/dealLog.js";
 
@@ -42,11 +50,12 @@ export default async function handler(req, res) {
   if (!user) return;
   const timeZone = validTimeZone(req.body?.timeZone);
   if (!timeZone) return res.status(400).json({ error: "timeZone must be an IANA time zone name" });
+  const course = req.body?.course === "es" ? "es" : "fr";
   const admin = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   try {
-    return res.status(200).json(await fitUser({ admin, userId: user.id, timeZone }));
+    return res.status(200).json(await fitUser({ admin, userId: user.id, timeZone, course }));
   } catch (e) {
     console.error("[fsrs-fit]", user.id, e);
     return res.status(500).json({ error: e.message || String(e) });
@@ -73,17 +82,39 @@ async function readAll(query) {
   }
 }
 
-// Exported for the tests, which pass a stand-in database and optimizer.
-export async function fitUser({ admin, userId, timeZone, now = Date.now(), optimizer = null }) {
-  const { data: row, error: rowError } = await admin
-    .from("fsrs_settings").select("*").eq("user_id", userId).maybeSingle();
-  if (rowError) {
-    if (missingTable(rowError)) return { ok: true, status: "not-set-up" };
-    throw new Error(rowError.message);
+// Each language's tables: its settings, its answers, its cards, and the
+// function that writes its cards' estimates.
+const TABLES = {
+  fr: { settings: SETTINGS_TABLE.fr, reviews: "card_reviews", cards: "user_cards", estimates: "apply_memory_estimates" },
+  es: { settings: SETTINGS_TABLE.es, reviews: "es_card_reviews", cards: "es_user_cards", estimates: "apply_es_memory_estimates" },
+};
+
+// The settings row for `course`: Spanish's own, or, before its first one is
+// written, the start it takes from the French row (`start`, written with the
+// first patch). { missing } before the table is there.
+async function settingsRow(admin, userId, course) {
+  const read = (table) => admin.from(table).select("*").eq("user_id", userId).maybeSingle();
+  const { data, error } = await read(TABLES[course].settings);
+  if (error) {
+    if (missingTable(error)) return { missing: true };
+    throw new Error(error.message);
   }
+  if (data || course !== "es") return { row: data || null, start: null };
+  const fr = await read(TABLES.fr.settings);
+  if (fr.error && !missingTable(fr.error)) throw new Error(fr.error.message);
+  const start = spanishStart(fr.error ? null : fr.data);
+  return { row: start, start };
+}
+
+// Exported for the tests, which pass a stand-in database and optimizer.
+export async function fitUser({ admin, userId, timeZone, now = Date.now(), optimizer = null, course = "fr" }) {
+  const T = TABLES[course === "es" ? "es" : "fr"];
+  const read = await settingsRow(admin, userId, course === "es" ? "es" : "fr");
+  if (read.missing) return { ok: true, status: "not-set-up" };
+  const { row, start } = read;
 
   const reviews = await readAll(() => admin
-    .from("card_reviews")
+    .from(T.reviews)
     .select("card_id, direction, answered_at, correct, counted, state_before, stability_before, difficulty_before, last_review_before")
     .eq("user_id", userId)
     .eq("counted", true)
@@ -100,12 +131,19 @@ export async function fitUser({ admin, userId, timeZone, now = Date.now(), optim
 
   if (fitDue({ answers, checkedAt: row?.fit_checked_at, checkedAnswers: row?.fit_checked_answers, now })) {
     const opt = optimizer || (await import("@open-spaced-repetition/binding"));
-    fit = await tryFit(opt, sequences, weights, usableWeights(row?.weights) ? Date.parse(row.fitted_at) : null);
+    // Numbers fitted to this deck's own answers are tested on answers given
+    // since. Numbers that came from the French deck (a Spanish start, `from`
+    // "fr") never saw a Spanish answer, so every Spanish answer is fair to
+    // test them on.
+    const fromFrench = row?.fit_result?.from === "fr";
+    fit = await tryFit(opt, sequences, weights, usableWeights(row?.weights) && !fromFrench ? Date.parse(row.fitted_at) : null);
     const at = new Date(now).toISOString();
     // The kind of settings in use after this try, kept with its result:
-    // settingsKind() reads it back.
+    // settingsKind() reads it back; and, while they are still the French
+    // numbers, where they came from.
     const inUse = fit.weights ? fit.kind : settingsKind(row);
-    Object.assign(patch, { fit_checked_at: at, fit_checked_answers: answers, fit_result: { ...fit.result, inUse } });
+    const kept = !fit.weights && fromFrench ? { from: "fr" } : {};
+    Object.assign(patch, { fit_checked_at: at, fit_checked_answers: answers, fit_result: { ...fit.result, inUse, ...kept } });
     if (fit.weights) {
       weights = fit.weights;
       settings = `fit:${at}`;
@@ -115,14 +153,15 @@ export async function fitUser({ admin, userId, timeZone, now = Date.now(), optim
 
   let recomputed = 0;
   if (settingsKey(row?.computed_with) !== settings) {
-    recomputed = await recompute({ admin, userId, histories, weights, timeZone });
+    recomputed = await recompute({ admin, userId, histories, weights, timeZone, T });
     patch.computed_with = settings;
   }
 
   if (Object.keys(patch).length) {
+    // A first Spanish row carries the start it was worked out from.
     const { error } = await admin
-      .from("fsrs_settings")
-      .upsert({ user_id: userId, ...patch, updated_at: new Date(now).toISOString() }, { onConflict: "user_id" });
+      .from(T.settings)
+      .upsert({ user_id: userId, ...(start || {}), ...patch, updated_at: new Date(now).toISOString() }, { onConflict: "user_id" });
     if (error) throw new Error(error.message);
   }
 
@@ -195,10 +234,10 @@ async function tryFit(opt, sequences, current, fittedAtMs = null) {
 
 // Every card's estimate, worked out again from its answers under `weights`,
 // and written where the card hasn't been answered since its history was read.
-async function recompute({ admin, userId, histories, weights, timeZone }) {
+async function recompute({ admin, userId, histories, weights, timeZone, T = TABLES.fr }) {
   const sched = makeScheduler({ weights });
   const cards = await readAll(() => admin
-    .from("user_cards")
+    .from(T.cards)
     .select("id, fsrs_state, last_review, en_fsrs_state, en_last_review")
     .eq("user_id", userId)
     .order("id", { ascending: true }));
@@ -220,7 +259,7 @@ async function recompute({ admin, userId, histories, weights, timeZone }) {
   }
   let written = 0;
   for (let i = 0; i < rows.length; i += 500) {
-    const { data, error } = await admin.rpc("apply_memory_estimates", { p_user_id: userId, p_rows: rows.slice(i, i + 500) });
+    const { data, error } = await admin.rpc(T.estimates, { p_user_id: userId, p_rows: rows.slice(i, i + 500) });
     if (error) throw new Error(error.message);
     written += Number(data) || 0;
   }
