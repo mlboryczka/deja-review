@@ -111,7 +111,44 @@ export function cleanEnglishPrompt(en) {
 const ALL_CARD_NOTE = /\(([^()]*)\)$/;
 const YOU = /\byour?\b/i;
 
+//
+// Different meanings are told apart from wordings of one meaning by " // "
+// (owner, 2026-11-30): "un cuarto" is "a room // a quarter", "Son
+// profesores" is "They are teachers / They're teachers // You are teachers
+// (ustedes)". Every meaning is shown, each on its own numbered line, with
+// the first wording of each: "(1) a room" and "(2) a quarter". Marking splits
+// on "/", so it takes every meaning and every wording, sentences included.
+export const MEANING_SEPARATOR = " // ";
+
+export function meaningsOf(text) {
+  return String(text ?? "").split(/\s*\/\/\s*/).map((m) => m.trim()).filter(Boolean);
+}
+
 export function firstAnswer(text) {
+  if (!text) return text;
+  if (String(text).includes("//")) {
+    const meanings = meaningsOf(text).map(oneMeaning);
+    return meanings.length > 1 ? meanings.map((m, i) => `(${i + 1}) ${m}`).join("\n") : meanings[0] ?? text;
+  }
+  return oneMeaning(text);
+}
+
+// The same answer read aloud: no numbers, the meanings one after another.
+export function spokenAnswer(text) {
+  if (!text || !String(text).includes("//")) return firstAnswer(text);
+  return meaningsOf(text).map(oneMeaning).join(", ");
+}
+
+// A card's meaning with a new one added, unless it already has it.
+export function withMeaning(back, meaning) {
+  const have = meaningsOf(back);
+  const key = (m) => m.toLowerCase().replace(/\([^()]*\)/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const known = new Set(have.flatMap((m) => m.split(" / ").map(key)));
+  const add = meaningsOf(meaning).filter((m) => !m.split(" / ").some((w) => known.has(key(w))));
+  return add.length ? [...have, ...add].join(MEANING_SEPARATOR) : String(back ?? "");
+}
+
+function oneMeaning(text) {
   if (!text || !String(text).includes(" / ")) return text;
   const answers = String(text).split(" / ").map((a) => a.trim()).filter(Boolean);
   const first = answers[0];

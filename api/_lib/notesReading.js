@@ -312,8 +312,19 @@ export async function saveRun({
 
   const lines = reading.mode === "lines" && plan;
   const classes = lines ? recordAfter(plan, reading.classes, { read, waiting }) : null;
-  const nothingToWrite = !inserts.length && !writes.updates.length && !archive.length && !restore.length &&
+  const nothingToWrite = !inserts.length && !writes.updates.length && !(writes.meanings || []).length && !archive.length && !restore.length &&
     !(match.asked || []).some((p) => p.verdict) && (!classes || sameRecord(classes, reading.classes));
+
+  // A Spanish card a class gave another meaning (src/lib/cardMatch.js's
+  // place): its English gains it, written before the rest. Should the rest
+  // fail, the lines stay unread and the next reading finds the meaning
+  // already on the card, so nothing is added twice.
+  let meaningsAdded = 0;
+  for (const m of writes.meanings || []) {
+    const { error } = await admin.from(notesTables(course).cards).update({ back: m.back }).eq("id", m.id).eq("user_id", userId);
+    if (error) return { ok: false, error: `Couldn't add a meaning to "${m.row.front}": ${error.message}`, inserted: 0, failed: [] };
+    meaningsAdded++;
+  }
 
   let saved;
   if (reading.mode === "lines") {
@@ -333,6 +344,7 @@ export async function saveRun({
     ...saved,
     added: saved.inserted,
     seenAgain,
+    meaningsAdded,
     waiting: waitingCards,
     waitingDates: [...waiting].sort(),
     questions: match.questions,

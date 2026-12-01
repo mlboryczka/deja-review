@@ -167,18 +167,16 @@ export const CARDS = [
   // say which, so "they" is right too (owner, 2026-11-29: "there is no way i
   // could know it was ustedes"). The sixth element is the old English,
   // rewritten on the students' copies (lessonSync.js).
-  ["¿Tienen libros sobre la historia de México?", "Do you have books about the history of Mexico? / Do you have any books about the history of Mexico? / Do you guys have books about the history of Mexico? / Do they have books about the history of Mexico? / Do they have any books about the history of Mexico? (ustedes)", "E", "phrases", null,
-    "Do you have books about the history of Mexico? / Do you have any books about the history of Mexico? (ustedes)"],
+  ["¿Tienen libros sobre la historia de México?", "Do you have books about the history of Mexico? / Do you have any books about the history of Mexico? / Do you guys have books about the history of Mexico? / Do they have books about the history of Mexico? / Do they have any books about the history of Mexico? (ustedes)", "E", "phrases", null, ["Do you have books about the history of Mexico? / Do you have any books about the history of Mexico? (ustedes)", "Do you have books about the history of Mexico? / Do you have any books about the history of Mexico? / Do you guys have books about the history of Mexico? (ustedes) // Do they have books about the history of Mexico? / Do they have any books about the history of Mexico?"]],
   // The shown English (the first answer) says who "you" is and gives a setting,
   // so the card reads as a question (owner, 2026-11-29, "what do you mean what
   // do you have"); before, only a "(ustedes)" at the end of the last answer
   // said it was plural, and tienes and tiene were marked wrong (code check
   // 2026-11-07, no. 11). The sixth element is the old English, rewritten on the
   // students' copies (lessonSync.js).
-  ["¿Qué tienen sobre México?", "What do you (all) have about Mexico? (e.g. books, at a bookstore) / What do you have on Mexico? / What do they have about Mexico?", "E", "phrases", null,
-    "What do you have about Mexico? / What do you have on Mexico? / What do they have about Mexico? (ustedes)"],
+  ["¿Qué tienen sobre México?", "What do you (all) have about Mexico? (e.g. books, at a bookstore) / What do you have on Mexico? / What do they have about Mexico?", "E", "phrases", null, ["What do you have about Mexico? / What do you have on Mexico? / What do they have about Mexico? (ustedes)", "What do you (all) have about Mexico? (e.g. books, at a bookstore) / What do you have on Mexico? (ustedes) // What do they have about Mexico?"]],
   ["También busco un regalo para mi papá", "I'm also looking for a present for my dad / I'm also looking for a gift for my dad / I am also looking for a present for my dad / I'm also looking for a present for my father", "E", "phrases"],
-  ["Tienen descuentos en los audífonos", "They have discounts on the earphones / They have discounts on the earbuds / They have discounts on the headphones / You have discounts on the earphones (ustedes)", "E", "phrases"],
+  ["Tienen descuentos en los audífonos", "They have discounts on the earphones / They have discounts on the earbuds / They have discounts on the headphones / You have discounts on the earphones (ustedes)", "E", "phrases", null, "They have discounts on the earphones / They have discounts on the earbuds / They have discounts on the headphones // You have discounts on the earphones (ustedes)"],
   ["Voy a llevar el libro y los audífonos", "I'm going to take the book and the earphones / I am going to take the book and the earphones / I'm going to take the book and the earbuds", "E", "phrases"],
   ["Está en aquella mesa", "It's on that table over there / It is on that table over there", "E", "phrases"],
 

@@ -21,7 +21,7 @@ import { hasLessonNotes } from "./lib/lessonPdfs";
 import Tour from "./Tour";
 import { tourSteps, TOUR_LESSON } from "./lib/tourSteps";
 import { useProgress } from "./useProgress";
-import { cleanFrenchPrompt, cleanEnglishPrompt, dropFinalPeriod, firstAnswer } from "./lib/cardText";
+import { cleanFrenchPrompt, cleanEnglishPrompt, dropFinalPeriod, firstAnswer, spokenAnswer } from "./lib/cardText";
 import { drillAlternates, isConjugationDrill } from "./lib/cardInstruction";
 import { PANEL_ANIM_MS, PANEL_EASING } from "./lib/motion";
 import { classifyCard, CARD_TYPES, TYPE_LABEL, TYPE_COLOR } from "./lib/cardTypes";
@@ -783,6 +783,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   const spanish = course.id === "es";
   // A Spanish card shows one answer of the list it accepts (lib/cardText.js).
   const oneAnswer = spanish ? firstAnswer : sameText;
+  const sayAnswer = spanish ? spokenAnswer : sameText;
   // Which table each thing is in, and what this browser keeps it under.
   const tbl = course.table;
   const storeId = course.store(user?.id);
@@ -2303,15 +2304,15 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
       (c.shownDir === "fr" && !flipped) || (c.shownDir === "en" && flipped);
     if (isFrenchVisible) {
       // Slight delay so the speech starts after the flip animation
-      const t = setTimeout(() => speakFrench(oneAnswer(cleanFrenchPrompt(c.f, c.b))), 200);
+      const t = setTimeout(() => speakFrench(sayAnswer(cleanFrenchPrompt(c.f, c.b))), 200);
       return () => clearTimeout(t);
     }
-  }, [autoSpeak, cardSlot, flipped, mode, sessionDone, oneAnswer]);
+  }, [autoSpeak, cardSlot, flipped, mode, sessionDone, sayAnswer]);
 
   // Speak French manually (button handler)
   const speakCard = useCallback(() => {
-    if (card) speakFrench(oneAnswer(cleanFrenchPrompt(card.f, card.b)));
-  }, [card, oneAnswer]);
+    if (card) speakFrench(sayAnswer(cleanFrenchPrompt(card.f, card.b)));
+  }, [card, sayAnswer]);
 
   // Speak any specific text (used for "tap a word to hear it")
   const speakText = useCallback((text) => {
@@ -6944,8 +6945,8 @@ const S = {
   // 9px micro-caps it replaces.
   cardBadge: { position:"absolute", top:23, right:70, padding:"4px 10px", borderRadius:999, border:`1px solid ${T.color.outline}`, fontSize:10.5, fontWeight:600, letterSpacing:"0.01em", color:T.color.onSurfaceVariant, fontFamily:T.font.sans, background:"transparent", pointerEvents:"none", maxWidth:"48%", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" },
   cardInstruction: { fontSize:"clamp(12px, 4.6cqh, 15px)", textAlign:"center", fontWeight:500, fontStyle:"italic", color:T.color.onSurfaceVariant, fontFamily:T.font.sans, lineHeight:1.35, maxWidth:"34em", margin:"0 auto 14px", padding:"0 12px" },
-  cardText: { fontSize:"clamp(19px, 10.7cqh, 40px)", textAlign:"center", fontWeight:700, color:T.color.primary, lineHeight:1.15, padding:"0 12px", fontFamily:T.font.serif, letterSpacing:"-0.025em" },
-  cardTextB: { fontSize:"clamp(16px, 8.3cqh, 31px)", textAlign:"center", fontWeight:600, color:T.color.primary, lineHeight:1.25, padding:"0 12px", fontFamily:T.font.serif, letterSpacing:"-0.015em" },
+  cardText: { fontSize:"clamp(19px, 10.7cqh, 40px)", whiteSpace:"pre-line", textAlign:"center", fontWeight:700, color:T.color.primary, lineHeight:1.15, padding:"0 12px", fontFamily:T.font.serif, letterSpacing:"-0.025em" },
+  cardTextB: { fontSize:"clamp(16px, 8.3cqh, 31px)", whiteSpace:"pre-line", textAlign:"center", fontWeight:600, color:T.color.primary, lineHeight:1.25, padding:"0 12px", fontFamily:T.font.serif, letterSpacing:"-0.015em" },
   // The lesson you are in, set as a title rather than a pill: it names where
   // you are, and the only pill-shaped things in this row are controls.
   lessonName: { fontFamily:T.font.serif, fontSize:15, fontWeight:600, color:T.color.primary, whiteSpace:"nowrap", letterSpacing:"-0.01em", flexShrink:0 },

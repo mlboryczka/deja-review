@@ -165,12 +165,13 @@ export function reconcileLessons(lessons, deckCards, archivedCards = []) {
             // would be refused by the database and stop the whole update.
             if (allFronts.has(c.f) || ownHas(c)) taken.push({ lesson: lesson.id, front: c.f });
             else retext.push({ row_id: card.row_id, front: c.f, back: c.b });
-          } else if (c.wasBack && card.f === c.f && card.b === c.wasBack && card.row_id != null) {
+          } else if (c.wasBack && card.f === c.f && [].concat(c.wasBack).includes(card.b) && card.row_id != null) {
             // The lesson corrected the English it shows (a sixth element, the
             // back it used to have): written to rows still showing the old
             // one, so the prompt changes and nothing else does. "¿Qué tienen
             // sobre México?" lost its "(ustedes)" on screen (code check
-            // 2026-11-07, no. 11).
+            // 2026-11-07, no. 11). The sixth element may list several old
+            // backs, when the English changed more than once.
             retext.push({ row_id: card.row_id, front: c.f, back: c.b });
           }
           if (card.cat === "gram" && (c.c === "V" || c.c === "E") && card.row_id != null) {

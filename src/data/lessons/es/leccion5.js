@@ -186,10 +186,10 @@ export const CARDS = [
   // ── Irregular verb forms, each in a short phrase with this lesson's words
   //    (2026-10-25). The verb must be typed exactly: irregularForms.js.
   ["Jessica quiere un mapa de la ciudad", "Jessica wants a map of the city / Jessica wants a city map", "E", "verbforms"],
-  ["¿Quieren ir a la estación de metro?", "Do you want to go to the metro station? / Do you want to go to the subway station? / Do you guys want to go to the metro station? / Would you like to go to the metro station? / Do they want to go to the metro station? (ustedes)", "E", "verbforms"],
-  ["¿Me pueden ayudar? / ¿Pueden ayudarme?", "Can you help me? / Could you help me? / Can you guys help me? / Can they help me? (ustedes)", "E", "verbforms"],
+  ["¿Quieren ir a la estación de metro?", "Do you want to go to the metro station? / Do you want to go to the subway station? / Do you guys want to go to the metro station? / Would you like to go to the metro station? / Do they want to go to the metro station? (ustedes)", "E", "verbforms", null, "Do you want to go to the metro station? / Do you want to go to the subway station? / Do you guys want to go to the metro station? / Would you like to go to the metro station? (ustedes) // Do they want to go to the metro station?"],
+  ["¿Me pueden ayudar? / ¿Pueden ayudarme?", "Can you help me? / Could you help me? / Can you guys help me? / Can they help me? (ustedes)", "E", "verbforms", null, "Can you help me? / Could you help me? / Can you guys help me? (ustedes) // Can they help me?"],
   ["El turista prefiere caminar", "The tourist prefers to walk / The tourist prefers walking / The tourist would rather walk", "E", "verbforms"],
-  ["¿Prefieren la playa o la ciudad?", "Do you prefer the beach or the city? / Do you guys prefer the beach or the city? / Do they prefer the beach or the city? (ustedes)", "E", "verbforms"],
+  ["¿Prefieren la playa o la ciudad?", "Do you prefer the beach or the city? / Do you guys prefer the beach or the city? / Do they prefer the beach or the city? (ustedes)", "E", "verbforms", null, "Do you prefer the beach or the city? / Do you guys prefer the beach or the city? (ustedes) // Do they prefer the beach or the city?"],
 ];
 
 export const NOTES = [

@@ -125,7 +125,7 @@ export const CARDS = [
   //    (2026-10-25). The verb must be typed exactly: irregularForms.js.
   ["Tendríamos que pintar la sala", "We'd have to paint the living room / We would have to paint the living room", "E", "verbforms"],
   ["¿Podrías recoger a los niños?", "Would you be able to pick up the kids? / Would you be able to pick the kids up? / Could you pick up the kids? / Could you pick the kids up? / Would you be able to pick up the children? / Could you pick up the children? (tú, with recoger)", "E", "verbforms"],
-  ["¿Qué harían para disfrutar de la vida?", "What would you do to enjoy life? (ustedes) / What would you guys do to enjoy life? / What would they do to enjoy life?", "E", "verbforms"],
+  ["¿Qué harían para disfrutar de la vida?", "What would you do to enjoy life? (ustedes) / What would you guys do to enjoy life? / What would they do to enjoy life?", "E", "verbforms", null, "What would you do to enjoy life? / What would you guys do to enjoy life? (ustedes) // What would they do to enjoy life?"],
   ["Yo no querría dejar de trabajar", "I wouldn't want to stop working / I would not want to stop working (conditional)", "E", "verbforms"],
   ["Mis hijos saldrían más sin la tele", "My kids would go out more without the TV / My children would go out more without the TV / My kids would go out more without TV / My children would go out more without TV / My kids would go out more without the television / My children would go out more without the television", "E", "verbforms"],
   ["Lucía pondría la computadora en la sala", "Lucía would put the computer in the living room", "E", "verbforms"],

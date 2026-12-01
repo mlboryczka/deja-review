@@ -42,6 +42,7 @@
 //   in the same call, in case they are needed.
 
 import { isArchived } from "./archive.js";
+import { withMeaning } from "./cardText.js";
 import { cardIndex, isNearListPart, listParts, looseKeyFor, formsOfOneWord } from "./sameCard.js";
 
 const datesOf = (c) => (Array.isArray(c?.dates) ? c.dates.filter((d) => typeof d === "string") : []);
@@ -245,12 +246,26 @@ export async function matchNewCards({ incoming, deck, ask, language = "fr" }) {
   };
   // A new card. Its French has to be free: the deck holds one card per front.
   // When a different card has it, this one is labelled with its English.
+  //
+  // In Spanish a different meaning joins the card with that front instead,
+  // as a meaning of its own (owner, 2026-11-30: "add meaning to card i
+  // already have"): "un cuarto" = "a quarter" beside "un cuarto" = "a room"
+  // makes one card, "a room // a quarter", not "un cuarto (a quarter)".
   const place = (d, judgedDifferent = false) => {
     const taken = (f) => deckFronts.has(f) || newFronts.has(f);
     let front = d.card.front;
     if (taken(front)) {
       const holder = (deck || []).find((r) => r.front === front);
       if (!judgedDifferent && holder) return { action: "join", row: holder };
+      if (language === "es") {
+        if (holder) return { action: "join", row: holder, meaning: d.card.back };
+        const pending = [...settled.values()].find((o) => o.action === "insert" && o.insert.front === front);
+        if (pending) {
+          pending.insert.back = withMeaning(pending.insert.back, d.card.back);
+          return { action: "join-new", insert: pending.insert };
+        }
+        return { action: "wait" };
+      }
       front = `${d.card.front} (${senseLabel(d.card.back)})`;
       if (taken(front)) {
         const same = (deck || []).find((r) => r.front === front);
@@ -274,7 +289,7 @@ export async function matchNewCards({ incoming, deck, ask, language = "fr" }) {
   };
 
   const final = (card, s) => {
-    if (s.action === "join") return { card, action: "join", row: s.row };
+    if (s.action === "join") return s.meaning ? { card, action: "join", row: s.row, meaning: s.meaning } : { card, action: "join", row: s.row };
     if (s.action === "join-new") {
       s.insert.dates = [...new Set([...s.insert.dates, ...datesOf(card)])].sort();
       return { card, action: "join-new", insert: s.insert };
@@ -320,6 +335,8 @@ export function plannedWrites(decisions, waiting = new Set()) {
   const inserts = [];
   const seen = new Set();
   const addDates = new Map();
+  // Spanish cards that gain a meaning (see place in matchNewCards).
+  const meanings = new Map();
   for (const d of decisions || []) {
     if (d.action === "insert" || d.action === "join-new") {
       if (seen.has(d.insert)) continue;
@@ -330,6 +347,11 @@ export function plannedWrites(decisions, waiting = new Set()) {
       inserts.push({ ...d.insert, dates });
     } else if (d.action === "join") {
       const dates = keep(datesOf(d.card));
+      if (d.meaning && d.row?.id != null && !(datesOf(d.card).length > 0 && dates.length === 0)) {
+        const was = meanings.get(d.row)?.back ?? d.row.back;
+        const back = withMeaning(was, d.meaning);
+        if (back !== was) meanings.set(d.row, { row: d.row, id: d.row.id, back });
+      }
       const allWaiting = datesOf(d.card).length > 0 && dates.length === 0;
       if (allWaiting) continue;
       const row = d.row;
@@ -344,6 +366,6 @@ export function plannedWrites(decisions, waiting = new Set()) {
     const gain = [...dates].filter((x) => !have.has(x)).sort();
     if (gain.length && row.id != null) updates.push({ row, id: row.id, dates: gain, merged: [...new Set([...have, ...gain])].sort() });
   }
-  return { inserts, updates };
+  return { inserts, updates, meanings: [...meanings.values()] };
 }
 

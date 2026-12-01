@@ -113,19 +113,19 @@ export const CARDS = [
   ["de hecho", "actually / in fact (not en realidad)", "V", "words"],
 
   // ── Phrases from the dialogue and her ex. 9 and 10
-  ["¿Cómo se conocieron?", "How did you guys meet? / How did you meet? / How did they meet?", "E", "phrases"],
+  ["¿Cómo se conocieron?", "How did you guys meet? / How did you meet? / How did they meet?", "E", "phrases", null, "How did you guys meet? / How did you meet? (ustedes) // How did they meet?"],
   ["Nos conocimos hace un año", "We met a year ago / We met one year ago", "E", "phrases"],
   ["Nos vemos mucho", "We see each other a lot", "E", "phrases"],
-  ["Se besaron la primera noche", "They kissed the first night / They kissed on the first night / You guys kissed the first night", "E", "phrases"],
+  ["Se besaron la primera noche", "They kissed the first night / They kissed on the first night / You guys kissed the first night", "E", "phrases", null, "They kissed the first night / They kissed on the first night // You guys kissed the first night (ustedes)"],
 
   // ── Irregular verb forms, each in a short phrase with this lesson's words
   //    (2026-10-25). The verb must be typed exactly: irregularForms.js.
   ["Me acuerdo de nuestra primera cita", "I remember our first date (with acordarse)", "E", "verbforms"],
   ["¿Te acuerdas de mi madrina?", "Do you remember my godmother? (tú, with acordarse)", "E", "verbforms"],
   ["Mi novio casi nunca se acuerda", "My boyfriend hardly ever remembers / My boyfriend almost never remembers / My boyfriend rarely remembers (with acordarse)", "E", "verbforms"],
-  ["¿Se acuerdan de su primera cita?", "Do you remember your first date? / Do they remember their first date? / Do you guys remember your first date? (ustedes, with acordarse)", "E", "verbforms"],
+  ["¿Se acuerdan de su primera cita?", "Do you remember your first date? / Do they remember their first date? / Do you guys remember your first date? (ustedes, with acordarse)", "E", "verbforms", null, "Do you remember your first date? / Do you guys remember your first date? (ustedes, with acordarse) // Do they remember their first date?"],
   ["Mi papá se sentó y se durmió", "My dad sat down and fell asleep / My father sat down and fell asleep", "E", "verbforms"],
-  ["Se vistieron y pasaron por Lucía", "They got dressed and picked up Lucía / They got dressed and picked Lucía up / You guys got dressed and picked up Lucía / You guys got dressed and picked Lucía up", "E", "verbforms"],
+  ["Se vistieron y pasaron por Lucía", "They got dressed and picked up Lucía / They got dressed and picked Lucía up / You guys got dressed and picked up Lucía / You guys got dressed and picked Lucía up", "E", "verbforms", null, "They got dressed and picked up Lucía / They got dressed and picked Lucía up // You guys got dressed and picked up Lucía / You guys got dressed and picked Lucía up (ustedes)"],
 ];
 
 // The notes: her grammar sections 1 to 4, in English, restructured to the

@@ -146,7 +146,7 @@ export const CARDS = [
   //    (2026-10-25). The verb must be typed exactly: irregularForms.js.
   ["¿Entiendes cuando lees en español?", "Do you understand when you read in Spanish? / Do you understand when you read Spanish? (tú)", "E", "verbforms"],
   ["El paciente no entiende bien el español", "The patient doesn't understand Spanish well / The patient does not understand Spanish well", "E", "verbforms"],
-  ["¿Entienden la pregunta?", "Do you understand the question? / Do you guys understand the question? / Do they understand the question? (ustedes)", "E", "verbforms"],
+  ["¿Entienden la pregunta?", "Do you understand the question? / Do you guys understand the question? / Do they understand the question? (ustedes)", "E", "verbforms", null, "Do you understand the question? / Do you guys understand the question? (ustedes) // Do they understand the question?"],
 ];
 
 export const NOTES = [
