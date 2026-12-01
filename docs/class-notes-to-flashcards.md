@@ -105,6 +105,17 @@ ended up with 73 cards that repeated another one. The owner's rule since then:
   ([Evaluation harness](evaluation-harness.md)).
 - **A match only adds the date.** The card keeps its French, English,
   category, schedule and answers, and stays in or out of study as it was.
+- **Another meaning of a word the student has joins that card.** When a class
+  teaches French the student already has as a card, word for word, and Claude
+  answers that the meaning is different ("un avocat", "a lawyer", beside "un
+  avocat", "an avocado"), the new meaning is added to that card's English,
+  and the card shows each meaning on its own numbered line: "(1) an avocado"
+  and "(2) a lawyer". Two meanings of one word in the same reading make one
+  card the same way. The card keeps its schedule and answers. This is the
+  owner's rule of 2026-11-30, for Spanish from then and for French since
+  2026-12-01. Before, French made a second card labelled with its English,
+  "un avocat (a lawyer)". A phrase added from Podcasts still does that, since
+  that button only adds new cards.
 
 ## Removing a card
 

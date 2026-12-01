@@ -315,8 +315,9 @@ export async function saveRun({
   const nothingToWrite = !inserts.length && !writes.updates.length && !(writes.meanings || []).length && !archive.length && !restore.length &&
     !(match.asked || []).some((p) => p.verdict) && (!classes || sameRecord(classes, reading.classes));
 
-  // A Spanish card a class gave another meaning (src/lib/cardMatch.js's
-  // place): its English gains it, written before the rest. Should the rest
+  // A card a class gave another meaning, in either language
+  // (src/lib/cardMatch.js's place): its English gains it, written before the
+  // rest. Should the rest
   // fail, the lines stay unread and the next reading finds the meaning
   // already on the card, so nothing is added twice.
   let meaningsAdded = 0;

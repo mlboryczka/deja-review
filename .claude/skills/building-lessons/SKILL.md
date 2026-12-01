@@ -101,9 +101,12 @@ model for structure.
     answer with and without "Oui", and both je and nous for a question with
     vous.
     **Different meanings are separated by " // "** (owner, 2026-11-30), and
-    on a Spanish card each one is shown on its own numbered line: `"a room //
-    a quarter"` shows "(1) a room" and "(2) a quarter". " / " is only for
-    other wordings of one meaning, and only the first of those is shown.
+    each one is shown on its own numbered line, on Spanish cards and (since
+    2026-12-01) French ones: `"a room // a quarter"` shows "(1) a room" and
+    "(2) a quarter". " / " is only for other wordings of one meaning. A
+    Spanish card shows only the first of those; a French card shows them all,
+    so `"a starter / a first course // an entrance"` shows "(1) a starter / a
+    first course" and "(2) an entrance".
     " // " is only for meanings that are truly different, like cuarto ("room"
     and "quarter"). It is never for other translations of the same meaning,
     or for who a word points to: a verb form that can mean "they" or "you all",

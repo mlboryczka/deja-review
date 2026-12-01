@@ -457,7 +457,7 @@ export const CARDS = [
   ["si", "if", "V", "words1"],
   ["plus tard", "later", "V", "words1"],
   ["en ce moment", "at the moment / currently / these days", "V", "words1"],
-  ["vers", "around (with a time) / at about (with a time) / towards", "V", "words1"],
+  ["vers", "around (with a time) / at about (with a time) // towards", "V", "words1", null, "around (with a time) / at about (with a time) / towards"],
   ["s'endormir", "to fall asleep / to go to sleep (not aller dormir)", "V", "words1"],
   ["se coucher", "to go to bed (not aller dormir or aller au lit)", "V", "words1"],
   ["se reposer", "to rest / to have a rest / to take a rest", "V", "words1"],

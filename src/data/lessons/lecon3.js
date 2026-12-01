@@ -131,7 +131,7 @@ export const CARDS = [
   ["un cadeau", "a gift / a present", "V", "vocab"],
   ["un livre", "a book", "V", "vocab"],
   // l' and des hide the gender, so the card shows it
-  ["l'histoire (f)", "the history / the story", "V", "vocab"],
+  ["l'histoire (f)", "the history // the story", "V", "vocab", null, "the history / the story"],
   ["une idée", "an idea", "V", "vocab"],
   ["une sœur", "a sister", "V", "vocab"],
   ["mon père", "my father / my dad", "V", "vocab"],

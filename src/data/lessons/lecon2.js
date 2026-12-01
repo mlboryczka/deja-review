@@ -162,7 +162,7 @@ export const CARDS = [
   ["fatigué", "tired (masc.)", "V", "vocab"],
   ["faire", "to do / to make", "V", "vocab"],
   ["merci", "thank you / thanks", "V", "vocab"],
-  ["la femme", "the woman / the wife", "V", "vocab"],
+  ["la femme", "the woman // the wife", "V", "vocab", null, "the woman / the wife"],
   ["en fait", "actually / in fact", "V", "vocab"],
   ["la plage", "the beach", "V", "vocab"],
   ["beaucoup", "a lot / much", "V", "vocab"],

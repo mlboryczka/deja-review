@@ -696,7 +696,10 @@ async function addCard({ body, user, store, apiKey, ask }) {
     });
   });
   const incoming = [{ front, back, category: "V", dates: [], source: `podcast:${ep.row.id}` }];
-  const { decisions, askError } = await matchNewCards({ incoming, deck: deck.rows || [], ask: question });
+  // New cards only (see below), so a different card with the same French is
+  // a labelled card of its own, not a meaning added to the one there
+  // (src/lib/cardMatch.js, labelSenses).
+  const { decisions, askError } = await matchNewCards({ incoming, deck: deck.rows || [], ask: question, labelSenses: true });
 
   const have = [];
   let removed = false;

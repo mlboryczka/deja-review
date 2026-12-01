@@ -177,7 +177,7 @@ export const CARDS = [
   ["une famille", "a family", "V", "family"],
   ["un frère", "a brother", "V", "family"],
   ["une mère", "a mother / a mom / a mum", "V", "family"],
-  ["une fille", "a girl / a daughter", "V", "family"],
+  ["une fille", "a girl // a daughter", "V", "family", null, "a girl / a daughter"],
   ["un garçon", "a boy", "V", "family"],
   ["un ami", "a friend (male)", "V", "family"],
   ["toute la famille", "the whole family / all the family / the entire family", "V", "family"],

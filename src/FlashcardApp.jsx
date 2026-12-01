@@ -21,7 +21,7 @@ import { hasLessonNotes } from "./lib/lessonPdfs";
 import Tour from "./Tour";
 import { tourSteps, TOUR_LESSON } from "./lib/tourSteps";
 import { useProgress } from "./useProgress";
-import { cleanFrenchPrompt, cleanEnglishPrompt, dropFinalPeriod, firstAnswer, spokenAnswer } from "./lib/cardText";
+import { cleanFrenchPrompt, cleanEnglishPrompt, dropFinalPeriod, firstAnswer, numberedMeanings, spokenAnswer } from "./lib/cardText";
 import { drillAlternates, isConjugationDrill } from "./lib/cardInstruction";
 import { PANEL_ANIM_MS, PANEL_EASING } from "./lib/motion";
 import { classifyCard, CARD_TYPES, TYPE_LABEL, TYPE_COLOR } from "./lib/cardTypes";
@@ -785,8 +785,9 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // (useCahierSync with "es", since 2026-11-02). Its tutor is the Spanish
   // one (owner, 2026-10-26), and card editing works on Spanish cards.
   const spanish = course.id === "es";
-  // A Spanish card shows one answer of the list it accepts (lib/cardText.js).
-  const oneAnswer = spanish ? firstAnswer : sameText;
+  // A Spanish card shows one answer of the list it accepts, a French card all
+  // of them; both show each meaning on its own numbered line (lib/cardText.js).
+  const oneAnswer = spanish ? firstAnswer : numberedMeanings;
   const sayAnswer = spanish ? spokenAnswer : sameText;
   // Which table each thing is in, and what this browser keeps it under.
   const tbl = course.table;
