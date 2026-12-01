@@ -1,5 +1,6 @@
 // How well each Spanish lesson is known, from all three ways of practising it
 // (owner, 2026-11-25: "i agree with this"). Pure: no React, no Supabase.
+// French lessons are counted the same way since 2026-12-01 (lib/frenchMastery.js).
 //
 // Each lesson gets up to three figures on Stats:
 //   Words    its flashcards, ~N remembered, from lib/progress.js as before.
@@ -43,10 +44,21 @@ const DAY_MS = 86400000;
 // Lesson 8's time-and-date sheet ("leccion8-anexo") is part of Lesson 8.
 export const lessonOfExercises = (id) => String(id).replace(/-anexo$/, "");
 
+// French (2026-12-01, owner: French and Spanish "the same components at the
+// same level of completion"): a French lesson can have several sheets and
+// several dialogues, each named after the lesson. Leçon 6's three parts
+// ("lecon6-1" to "lecon6-3"), Leçon 7's annex ("lecon7-annexe") and Leçon 15's
+// second sheet ("lecon15-2") are all Leçon 6, 7 and 15. A Spanish lesson with
+// parts ("leccion7-1") is three lessons, so this is French only.
+export const frenchLessonOf = (id) => String(id).replace(/-(annexe|\d+)$/, "");
+
+// The lesson a sheet or dialogue id belongs to, in a course.
+export const lessonOfSheet = (course = "es") => (course === "fr" ? frenchLessonOf : lessonOfExercises);
+
 // The lesson an item or dialogue sentence belongs to, from its key.
-export const lessonOfKey = (key) => {
+export const lessonOfKey = (key, course = "es") => {
   const head = String(key).split("/")[0];
-  return head.startsWith(DIALOGUE_PREFIX) ? head.slice(DIALOGUE_PREFIX.length) : lessonOfExercises(head);
+  return lessonOfSheet(course)(head.startsWith(DIALOGUE_PREFIX) ? head.slice(DIALOGUE_PREFIX.length) : head);
 };
 
 // The answer that counts for each key: { [key]: answer }. An answer given in
@@ -100,27 +112,32 @@ const add = (a, b) => ({
 // conjugation and grammar items, and the written part of Sentences (the
 // dialogue's lines and the sheets' sentences) as `sentences`. Stats adds the
 // sentence cards. A lesson without them is counted as before.
-export function masteryByLesson({ exercisesById, dialoguesById, answers, isTest, questions = {} }) {
+// `lessonOf` gives a sheet's or dialogue's lesson (lessonOfSheet): French's
+// lessons have several of each.
+export function masteryByLesson({ exercisesById, dialoguesById, answers, isTest, questions = {}, lessonOf = lessonOfExercises }) {
   const counted = countedAnswers(answers, { isTest });
   const out = {};
   for (const [id, q] of Object.entries(questions || {})) {
     out[id] = { grammar: score(q.grammar || [], counted), sentences: score(q.sentenceKeys || [], counted) };
   }
   for (const [id, lesson] of Object.entries(exercisesById || {})) {
-    if (questions?.[lessonOfExercises(id)]) continue;
+    if (questions?.[lessonOf(id)]) continue;
     const keys = [];
     for (const e of lesson.exercises || []) e.items.forEach((_, i) => keys.push(`${id}/${e.n}/${i + 1}`));
     if (!keys.length) continue;
-    const lessonId = lessonOfExercises(id);
+    const lessonId = lessonOf(id);
     const s = score(keys, counted);
     const row = (out[lessonId] ||= {});
     row.grammar = row.grammar ? add(row.grammar, s) : s;
   }
   for (const d of Object.values(dialoguesById || {})) {
     const ex = d.exercises?.[0];
-    if (!ex?.items?.length || questions?.[d.lesson]) continue;
+    const lessonId = lessonOf(d.lesson);
+    if (!ex?.items?.length || questions?.[lessonId]) continue;
     const keys = ex.items.map((_, i) => `${d.id}/${ex.n}/${i + 1}`);
-    (out[d.lesson] ||= {}).text = score(keys, counted);
+    const s = score(keys, counted);
+    const row = (out[lessonId] ||= {});
+    row.text = row.text ? add(row.text, s) : s;
   }
   return out;
 }

@@ -231,12 +231,27 @@ own settings runs from the French side only, and Spanish uses the settings it
 gives. Only French cards are counted in the subtitles (`user_cards`), so no
 Spanish card has a "said" number.
 
-Exercises and Dialogues, Spanish's two other ways of practising a lesson,
-have no schedule. An answered exercise item stays answered unless the student
-starts the exercise again, and the app never asks for a dialogue again (the
-owner, 2026-11-07: "the app shouldn't ask me to do a dialogue again"). On
-Stats, a Spanish lesson also shows how much of its exercises and its dialogue
-was answered right, and a day of only those answers counts as a study day.
+## Exercises, Dialogues and lesson tests
+
+Exercises and Dialogues, the two other ways of practising a lesson in both
+languages, have no schedule. An answered exercise item stays answered unless
+the student starts the exercise again, and the app never asks for a dialogue
+again (the owner, 2026-11-07: "the app shouldn't ask me to do a dialogue
+again"). On Stats, each lesson shows its test's sections: Vocab (its word
+cards, seen and ~N remembered), Grammar (its grammar exercise items answered
+right) and Sentences (its dialogue's lines and its sheets' sentences answered
+right, plus its sentence cards' chance of being right). A day of only exercise
+and dialogue answers counts as a study day. French lessons are counted this
+way since 2026-12-01; before then, French Stats counted flashcards only.
+
+Each lesson has a test that asks up to 20 questions in each section the lesson
+has. A French lesson with nothing for a section, such as Leçon 8 with no
+grammar exercise, is tested on the sections it has. Passing needs 80% right in
+each section, and the lesson is then Mastered. Its cards leave the daily
+cards, and a card of it answered right afterwards is scheduled with a target
+of 80% instead of the student's own, so it comes back about 3.5 times later.
+A card answered wrong is scheduled as before. The full rules are in
+`src/lib/lessonTest.js`.
 
 ## Before FSRS
 

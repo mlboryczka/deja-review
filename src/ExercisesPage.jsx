@@ -52,7 +52,6 @@ import { useAnswerDispute, acceptedLine } from "./useAnswerDispute";
 import { VerdictMark, VERDICT_INK, MARKED_STYLE as M } from "./VerdictMark";
 import { BYOK_REQUIRED, BAD_KEY } from "./lib/anthropicKey";
 import { startOfLocalDay } from "./lib/studyDay";
-import { lessonOfExercises } from "./lib/lessonMastery";
 import MasteredBadge from "./MasteredBadge";
 
 // ── The course on show ───────────────────────────────────────────────────
@@ -309,7 +308,7 @@ export default function ExercisesPage({ pack, user, view, setView, onNeedKey, on
             store={store}
             again={again}
             startAgain={startAgain}
-            mastered={!!mastered?.has(lessonOfExercises(lesson.id))}
+            mastered={!!mastered?.has(P.lessonOf(lesson.id))}
             onBack={() => setView({ lesson: null })}
             onNeedKey={onNeedKey}
             onTutorContext={onTutorContext}
@@ -340,7 +339,7 @@ export default function ExercisesPage({ pack, user, view, setView, onNeedKey, on
                         <span style={S.rowMain}>
                           <span style={S.rowTitle}>
                             {l.title}
-                            {mastered?.has(lessonOfExercises(l.id)) && <MasteredBadge small style={{ marginLeft: 8 }} />}
+                            {mastered?.has(P.lessonOf(l.id)) && <MasteredBadge small style={{ marginLeft: 8 }} />}
                           </span>
                           <span style={S.rowCount}>{store.loading ? `${t.items} questions` : countLine(t)}</span>
                         </span>

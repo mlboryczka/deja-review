@@ -7,6 +7,7 @@ import { LESSON_TEXTS } from "./texts.js";
 import { DIALOGUES, DIALOGUES_BY_ID, DIALOGUE_OF } from "./dialogues.js";
 import { DIALOGUE_GROUPS } from "./dialogueTitles.js";
 import { SPANISH_MARKING } from "../../../lib/exerciseMarking.js";
+import { lessonOfExercises } from "../../../lib/lessonMastery.js";
 
 const common = {
   course: "es",
@@ -18,6 +19,8 @@ const common = {
   headingKey: "headingEs",
   truth: { yes: "Verdadero", no: "Falso" },
   migration: "migration_022_spanish_exercises.sql",
+  // The lesson a sheet or dialogue belongs to, for its Mastered badge.
+  lessonOf: lessonOfExercises,
   marking: SPANISH_MARKING,
 };
 

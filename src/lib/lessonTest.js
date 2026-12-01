@@ -60,12 +60,28 @@
 // Kept on the student's account (Supabase's user_metadata, TESTS_KEY), as the
 // lesson switches are: { [lessonId]: { test, result } }, `test` the one under
 // way (null when none) and `result` the last one finished.
+//
+// French lessons have the same test since 2026-12-01 (owner: French and
+// Spanish with "the same components at the same level of completion, same
+// evaluation frameworks"), by kind, with every rule above. What differs is
+// in "French", below: which exercises go to which section, and where the
+// tests are kept (FR_TESTS_KEY). A French lesson can have several sheets and
+// dialogues (Leçon 6 has three of each), all drawn on. Where a French lesson
+// has nothing for a section (no grammar exercise in Leçon 8, no word cards in
+// Les démonstratifs), the test asks the sections it has, and passing needs
+// PASS_AT in each of those (owner, 2026-12-01: "Test the sections it has"),
+// as scoreTest already counted a section with no questions.
 
 import { directionsOf, isTwoWay } from "./directions.js";
 import { countsAsRight, kindOf, findItem } from "./exerciseMarking.js";
 import { LEARNED_AT } from "./lessonMastery.js";
 
 export const TESTS_KEY = "es_lesson_tests";
+// French's, with no prefix, as French tables have none (src/lib/course.js).
+// The lessons' ids differ (lecon1, leccion1), so the two could share one, but
+// a key per course keeps each course's tests its own.
+export const FR_TESTS_KEY = "lesson_tests";
+export const testsKeyOf = (course = "es") => (course === "fr" ? FR_TESTS_KEY : TESTS_KEY);
 export const PER_PART = 20;
 export const PASS_AT = LEARNED_AT;
 export const PASSED_TARGET = 0.8;
@@ -85,23 +101,24 @@ export const PARTS = Object.freeze([
 // Comprensión escrita, Lesson 16's text to translate, Lesson 17's pronouns in
 // the dialogue). The test leaves these out (owner, 2026-11-26: "don't ask me
 // questions about the dialogue ... the dialogue isn't even loaded"); its Text
-// part tests the dialogue by translating it into Spanish.
-export function needsTheText(exercise) {
-  if ((exercise?.items || []).some((it) => kindOf(it) === "truth" || kindOf(it) === "open")) return true;
-  return /\btexto\b|di[aá]logo|de la lecci[oó]n/i.test(`${exercise?.instruction ?? ""} ${exercise?.english ?? ""}`);
+// part tests the dialogue by translating it into Spanish. French's are in
+// "French", below.
+const hasTextItems = (exercise) => (exercise?.items || []).some((it) => kindOf(it) === "truth" || kindOf(it) === "open");
+export function needsTheText(exercise, course = "es") {
+  return rulesOf(course).needsTheText(exercise);
 }
 
 // A test begun before that rule, without the items it now leaves out. Their
 // answers, if any, stay kept; they just aren't part of the test.
-export function withoutTextItems(test, exercisesById) {
+export function withoutTextItems(test, exercisesById, course = "es") {
   if (!test?.items) return test;
-  const items = test.items.filter((e) => !needsTheText(findItem(exercisesById, e.k)?.exercise));
+  const items = test.items.filter((e) => !needsTheText(findItem(exercisesById, e.k)?.exercise, course));
   return items.length === test.items.length ? test : { ...test, items };
 }
 
 // The student's tests as kept, { [lessonId]: { test, result } }.
-export function testsOf(user) {
-  const t = user?.user_metadata?.[TESTS_KEY];
+export function testsOf(user, course = "es") {
+  const t = user?.user_metadata?.[testsKeyOf(course)];
   return t && typeof t === "object" && !Array.isArray(t) ? t : {};
 }
 
@@ -232,7 +249,7 @@ export const repeats = (textsA, textsB) => textsA.some((a) => textsB.some((b) =>
 
 // A word list ("How do you say … in Spanish?"): its single words are the
 // flashcards' job, and only its phrases are Grammar's (owner, 2026-11-28).
-export const isWordList = (exercise) => /^(how do you say|give the spanish for)/i.test(String(exercise?.english ?? "").trim());
+export const isWordList = (exercise, course = "es") => rulesOf(course).isWordList(exercise);
 // Notes in brackets aren't words to say: "I am (ser)" is two.
 const wordCount = (s) => (ways(String(s ?? "").replace(/\([^)]*\)/g, " "))[0] || "").split(" ").filter(Boolean).length;
 export const isPhrase = (item) => wordCount(item?.prompt) >= 2 && wordCount(item?.answer) >= 2;
@@ -307,9 +324,11 @@ export function allAsked(test) {
 //   sheets      the lesson's exercise sheets ([{ id, exercises }]: the
 //               lesson's own and any annex, as EXERCISES_BY_ID has them)
 //   dialogue    the lesson's dialogue (DIALOGUE_OF), or null
+//   dialogues   a French lesson's dialogues, in order (instead of `dialogue`)
+//   course      "es" or "fr": which rules sort the exercises (above)
 //   latest      key -> the latest answer kept for that item or sentence
-export function newTest({ lessonId, cards, sectionOf = () => "", sheets = [], dialogue = null, latest = () => null, direction = "mix", now = Date.now(), rng = Math.random, design = "kind" }) {
-  if (design === "kind") return newTestByKind({ lessonId, cards, sectionOf, sheets, dialogue, direction, now, rng });
+export function newTest({ lessonId, cards, sectionOf = () => "", sheets = [], dialogue = null, dialogues = null, course = "es", latest = () => null, direction = "mix", now = Date.now(), rng = Math.random, design = "kind" }) {
+  if (design === "kind") return newTestByKind({ lessonId, cards, sectionOf, sheets, dialogue, dialogues, course, direction, now, rng });
   // The dialogue first: its sentences are spread from start to end, and a
   // short dialogue is asked in full, so the other parts make way for it.
   // A line the dialogue says twice ("Muchas gracias") is asked once.
@@ -378,13 +397,77 @@ export function newTest({ lessonId, cards, sectionOf = () => "", sheets = [], di
 // to match lesson 1 test format"). A test begun before keeps its own design.
 export const BY_KIND = { has: () => true };
 
-const isRuleExercise = (ex) => /^(conjugaci|gram)/i.test(String(ex?.title ?? ""));
-// Whole sentences to translate, either way: Traducción (not a word list),
-// Lectura and Comprensión escrita (into English).
-const isSentenceExercise = (ex) => /^(traducci|lectura|comprensi)/i.test(String(ex?.title ?? "")) && !isWordList(ex);
-// A sentence card: a section of sentences ("phrases", "estarphrases",
+const titleOf = (ex) => String(ex?.title ?? "");
+const englishOf = (ex) => String(ex?.english ?? "").trim();
+
+// Spanish. Grammar: the conjugation and grammar exercises (Conjugación,
+// Gramática). Sentences: whole sentences to translate, either way: Traducción
+// (not a word list), Lectura and Comprensión escrita (into English). A
+// sentence card: a section of sentences ("phrases", "estarphrases",
 // "cortesiafrases"…), or a card whose Spanish is 5 words or more.
-export const isSentenceCard = (c, sectionOf) => /phrases|frases/i.test(sectionOf(c) || "") || wordCount(c?.f ?? c?.front) >= 5;
+const SPANISH_RULES = {
+  needsTheText: (ex) => hasTextItems(ex) || /\btexto\b|di[aá]logo|de la lecci[oó]n/i.test(`${ex?.instruction ?? ""} ${ex?.english ?? ""}`),
+  isWordList: (ex) => /^(how do you say|give the spanish for)/i.test(englishOf(ex)),
+  isRule: (ex) => /^(conjugaci|gram)/i.test(titleOf(ex)),
+  isSentences: (ex) => /^(traducci|lectura|comprensi)/i.test(titleOf(ex)) && !SPANISH_RULES.isWordList(ex),
+  sentenceSection: /phrases|frases/i,
+  blanksAreGrammar: false,
+};
+
+// ── French (2026-12-01) ──────────────────────────────────────────────────
+// Laura's French sheets name most exercises as her Spanish ones do
+// (Conjugaison, Grammaire, Traduction, Compréhension écrite, Lecture), so the
+// sections are drawn from the same kinds of exercise. Where French differs:
+//   - Her topic lessons (L'impératif, Le subjonctif…) title each exercise by
+//     its level (Basique, Intermédiaire, Avancé), and Leçon 15's second sheet
+//     by its topic (Les enfants). Wherever a title names no kind, the
+//     exercise goes by what it asks, as the owner defined the sections
+//     (2026-11-28): Grammar is "one blank or one change" (fill a gap, write a
+//     sentence again, turn advice into an order, make a sentence negative),
+//     and Sentences is whole sentences to translate.
+//   - A sheet titled Traduction can still ask for one change ("Rewrite each
+//     sentence with ne … que", Leçon 13) or a rule on short phrases ("Say
+//     each one in French, with the right possessive", Leçon 4, which the
+//     Spanish sheet files under Gramática). Those are Grammar too.
+//   - The word list is "Say each word or phrase in French".
+//   - A blank in an exercise of sentences (Le gérondif's "simultanéité ou
+//     manière ?" after each sentence) is Grammar's, not Sentences'.
+//   - What needs the text: a true-or-false or free-writing item, or an
+//     instruction about the lesson's text or dialogue ("Relever tous les
+//     pronoms COD dans le texte", "Traduire le dialogue en anglais"). Not
+//     "le texte suivant", which the exercise itself gives, and not an
+//     exercise whose items are all blanks, each naming what goes in it
+//     (Leçon 7's "Conjuguer tous les verbes du dialogue": "passer : ___…").
+//   - A sentence card: a section of sentences ("phrases", "sentences",
+//     "mesentences"…) or a card of 5 words or more, as in Spanish.
+const FR_RULE_ASKS = /^(fill|write|rewrite|make|turn|put|report|add|say whether|for each sentence, type|say each form|each french sentence translates|say each (one|phrase) in french, with)/i;
+const allBlanks = (ex) => (ex?.items || []).length > 0 && ex.items.every((it) => kindOf(it) === "gaps");
+const FRENCH_RULES = {
+  needsTheText: (ex) => hasTextItems(ex) ||
+    (/\b(texte|dialogue)\b/i.test(String(ex?.instruction ?? "")) && !/texte suivant/i.test(String(ex?.instruction ?? "")) && !allBlanks(ex)),
+  isWordList: (ex) => /^say each word or phrase in french/i.test(englishOf(ex)),
+  isRule: (ex) => !FRENCH_RULES.isWordList(ex) && (/conjugaison|grammaire/i.test(titleOf(ex)) || FR_RULE_ASKS.test(englishOf(ex)) || allBlanks(ex)),
+  isSentences: (ex) => !FRENCH_RULES.isWordList(ex) && !FRENCH_RULES.isRule(ex) &&
+    (/translate|say each sentence/i.test(englishOf(ex)) || /^(traduction|lecture|compr)/i.test(titleOf(ex))),
+  sentenceSection: /phrases|sentences/i,
+  blanksAreGrammar: true,
+};
+
+const rulesOf = (course) => (course === "fr" ? FRENCH_RULES : SPANISH_RULES);
+
+// Where an exercise goes in a by-kind test: "text" (left out: it needs the
+// lesson's text), "words" (a word list, the cards' job), "grammar",
+// "sentences", or null (none of them).
+export function sectionOfExercise(ex, course = "es") {
+  const r = rulesOf(course);
+  if (r.needsTheText(ex)) return "text";
+  if (r.isWordList(ex)) return "words";
+  if (r.isRule(ex)) return "grammar";
+  if (r.isSentences(ex)) return "sentences";
+  return null;
+}
+
+export const isSentenceCard = (c, sectionOf, course = "es") => rulesOf(course).sentenceSection.test(sectionOf(c) || "") || wordCount(c?.f ?? c?.front) >= 5;
 
 // The questions each section of a by-kind test is drawn from, worked out in
 // one place for the test, which picks its questions from them, and for Stats,
@@ -399,13 +482,23 @@ export const isSentenceCard = (c, sectionOf) => /phrases|frases/i.test(sectionOf
 //   sheetSentences the sentence sheets' items, } t }: every sentence once,
 //                  one list per exercise      } none that is itself a word
 //   sentenceCards  the sentence cards          } card
-export function sectionPools({ cards, sectionOf = () => "", sheets = [], dialogue = null }) {
+// `dialogues`: a French lesson's dialogues, in order (Leçon 6 has three); a
+// Spanish lesson passes its one as `dialogue`. `course` picks the rules above.
+export function sectionPools({ cards, sectionOf = () => "", sheets = [], dialogue = null, dialogues = null, course = "es" }) {
+  const r = rulesOf(course);
   const all = cards || [];
-  const vocab = all.filter((c) => !isSentenceCard(c, sectionOf));
+  const vocab = all.filter((c) => !isSentenceCard(c, sectionOf, course));
   const exercises = (sheets || []).flatMap((sheet) => (sheet.exercises || [])
-    .filter((ex) => !needsTheText(ex))
+    .filter((ex) => !r.needsTheText(ex))
     .map((ex) => ({ ex, items: ex.items.map((item, i) => ({ k: `${sheet.id}/${ex.n}/${i + 1}`, item })) })));
-  const rules = exercises.filter((e) => isRuleExercise(e.ex)).map((e) => e.items);
+  const isSentences = (ex) => !r.isRule(ex) && r.isSentences(ex);
+  // French: an exercise of sentences gives its blanks to Grammar.
+  const blank = (x) => r.blanksAreGrammar && kindOf(x.item) === "gaps";
+  const rules = [];
+  for (const e of exercises) {
+    if (r.isRule(e.ex)) rules.push(e.items);
+    else if (isSentences(e.ex) && e.items.some(blank)) rules.push(e.items.filter(blank));
+  }
 
   // Every sentence once: a later copy of one already listed is dropped, and
   // so is a line that is itself a vocab card ("¿Y tú?", "Muy bien").
@@ -417,11 +510,13 @@ export function sectionPools({ cards, sectionOf = () => "", sheets = [], dialogu
     listed.push(q.t);
     return true;
   });
-  const dx = dialogue?.exercises?.[0];
-  const lines = once((dx?.items || []).map((item, i) => ({ kind: "line", k: `${dialogue.id}/${dx.n}/${i + 1}`, t: itemTexts(item) })));
-  const sheetSentences = exercises.filter((e) => isSentenceExercise(e.ex))
-    .map((e) => once(e.items.map((x) => ({ kind: "item", k: x.k, t: itemTexts(x.item) }))));
-  const sentenceCards = once(all.filter((c) => isSentenceCard(c, sectionOf)).map((c) => ({ kind: "card", c, t: cardTexts(c) })));
+  const lines = once((dialogues || (dialogue ? [dialogue] : [])).flatMap((d) => {
+    const dx = d?.exercises?.[0];
+    return (dx?.items || []).map((item, i) => ({ kind: "line", k: `${d.id}/${dx.n}/${i + 1}`, t: itemTexts(item) }));
+  }));
+  const sheetSentences = exercises.filter((e) => isSentences(e.ex))
+    .map((e) => once(e.items.filter((x) => !blank(x)).map((x) => ({ kind: "item", k: x.k, t: itemTexts(x.item) }))));
+  const sentenceCards = once(all.filter((c) => isSentenceCard(c, sectionOf, course)).map((c) => ({ kind: "card", c, t: cardTexts(c) })));
   return { vocab, rules, lines, sheetSentences, sentenceCards };
 }
 
@@ -436,8 +531,8 @@ export function statsQuestions(pools) {
   };
 }
 
-function newTestByKind({ lessonId, cards, sectionOf, sheets, dialogue, direction, now, rng }) {
-  const { vocab, rules, lines, sheetSentences, sentenceCards } = sectionPools({ cards, sectionOf, sheets, dialogue });
+function newTestByKind({ lessonId, cards, sectionOf, sheets, dialogue, dialogues, course, direction, now, rng }) {
+  const { vocab, rules, lines, sheetSentences, sentenceCards } = sectionPools({ cards, sectionOf, sheets, dialogue, dialogues, course });
   const bySection = new Map();
   for (const c of vocab) {
     const s = sectionOf(c) || "";
