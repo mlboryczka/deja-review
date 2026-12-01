@@ -227,6 +227,22 @@ out "different": "ou" and "où", "la poste" and "le poste", "voler" to steal
 and "voler" to fly, what a list only seems to hold ("amener" beside "se lever,
 acheter, amener", "en fait" beside "En fait, ça veut dire que"), and more.
 
+Since 2026-12-01 the Spanish question, which the caderno sync and the daily
+run ask about Spanish cards, is tested in the same run. Its cases are the
+Spanish cards put away as repeats by hand (on 2026-12-01 there were two, "ver
+tv" put away into "ver la tele" and "al lado" into "al lado de", both on
+2026-11-07), and fixed Spanish pairs in `api/_lib/keepApart.js` of the kinds
+the Spanish question names, in words of their own rather than its examples.
+Five should come out "same": "la mesa" and "una mesa", "¿Cómo estás?" and
+"Como estas?", "Trabajo en casa" and "Yo trabajo en casa", "quince" and "15",
+and "mi madre" beside "mi mamá / mi madre". Seven should come out "different":
+"si" (if) and "sí" (yes), "el" (the) and "él" (he), "trabajo" (I work) and
+"trabajó" (he worked), "fui" (I went) and "fue" (he went), "le gusta" and "le
+gustan", "tener" and "tener hambre", and "Hace frío" and "Hace frío en la
+mañana". A Spanish card the daily run put away is Claude's own verdict, so it
+is no right answer, as in French. Spanish cases are asked the Spanish question,
+and the run counts each language apart.
+
 ### When the tests run, and when they warn
 
 The tests run by themselves on the server: once a week, and at the next
@@ -301,8 +317,11 @@ failed.
 - `api/_lib/statusDaily.js`: the morning run for every student
 - `api/_lib/answerChecks.js`, `api/_lib/notesChecks.js` and
   `api/_lib/repeatsChecks.js`: the tests of Claude's marking, note reading and
-  judging of look-alike cards (the pairs that must stay apart, and the cards
-  that are one item of another card's list, are in `api/_lib/keepApart.js`);
+  judging of look-alike cards, each in French and Spanish (the pairs that
+  must stay apart, and the cards that are one item of another card's list,
+  are in `api/_lib/keepApart.js`, French and Spanish lists apart);
+  `api/_lib/markingChecks.js`: the test of the Exercises and Dialogues
+  marking, in both languages;
   `api/_lib/evalRuns.js` decides when they are due,
   and `api/_lib/evalStatus.js` which cases the morning check raises
 - `scripts/status-check.mjs`: the checks from the terminal

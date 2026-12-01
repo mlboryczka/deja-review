@@ -60,3 +60,32 @@ export const LIST_ITEMS = [
   { id: "domaine", a: { front: "un secteur / un domaine", back: "a sector / a domain" }, b: { front: "un domaine", back: "a domain, a field, an area" } },
   { id: "cher", a: { front: "cher, chère (adj)", back: "dear / expensive" }, b: { front: "cher", back: "expensive" } },
 ];
+
+// The same two lists for the Spanish question (SAME_CARD_SYSTEM_ES,
+// 2026-12-01: the owner asked for "the same evaluation frameworks" in both
+// languages). Each pair is one of the kinds the Spanish question names, with
+// words of its own rather than the question's examples, so the test asks
+// about something the question doesn't spell out. Written the way the caderno
+// sync meets them: card A the student has, card B just made from notes.
+//
+// Different cards: a word an accent makes another word, another tense,
+// another person, another number, and a word or sentence inside a longer one.
+export const KEEP_APART_ES = [
+  { id: "si", a: { front: "si", back: "if" }, b: { front: "sí", back: "yes" } },
+  { id: "el", a: { front: "el", back: "the" }, b: { front: "él", back: "he" } },
+  { id: "trabajo", a: { front: "trabajo", back: "I work" }, b: { front: "trabajó", back: "he / she worked" } },
+  { id: "fui", a: { front: "fui", back: "I went" }, b: { front: "fue", back: "he / she went" } },
+  { id: "le-gusta", a: { front: "le gusta", back: "he / she likes it" }, b: { front: "le gustan", back: "he / she likes them" } },
+  { id: "tener-hambre", a: { front: "tener", back: "to have" }, b: { front: "tener hambre", back: "to be hungry" } },
+  { id: "hace-frio", a: { front: "Hace frío", back: "It's cold" }, b: { front: "Hace frío en la mañana", back: "It's cold in the morning" } },
+];
+
+// The same card: another article, the accents and ¿ left off, the subject
+// pronoun added, a number in digits, and one item of a list card.
+export const LIST_ITEMS_ES = [
+  { id: "la-mesa", a: { front: "la mesa", back: "the table" }, b: { front: "una mesa", back: "a table" } },
+  { id: "como-estas", a: { front: "¿Cómo estás?", back: "How are you?" }, b: { front: "Como estas?", back: "How are you?" } },
+  { id: "yo-trabajo", a: { front: "Trabajo en casa", back: "I work at home" }, b: { front: "Yo trabajo en casa", back: "I work at home" } },
+  { id: "quince", a: { front: "quince", back: "fifteen" }, b: { front: "15", back: "fifteen" } },
+  { id: "mi-madre", a: { front: "mi mamá / mi madre", back: "my mom / my mother" }, b: { front: "mi madre", back: "my mother" } },
+];
