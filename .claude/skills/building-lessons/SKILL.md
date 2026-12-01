@@ -103,9 +103,15 @@ model for structure.
     **Different meanings are separated by " // "** (owner, 2026-11-30), and
     on a Spanish card each one is shown on its own numbered line: `"a room //
     a quarter"` shows "(1) a room" and "(2) a quarter". " / " is only for
-    other wordings of one meaning, and only the first of those is shown. A
-    Spanish verb form that can mean "they" or "you all" has both meanings:
-    `"They are teachers / They're teachers // You are teachers (ustedes)"`.
+    other wordings of one meaning, and only the first of those is shown.
+    " // " is only for meanings that are truly different, like cuarto ("room"
+    and "quarter"). It is never for other translations of the same meaning,
+    or for who a word points to: a verb form that can mean "they" or "you all",
+    or su (his/her/their/your), lo (him/it) or le (him/her/you), lists every
+    reading with " / " so all are accepted, and shows one (owner, 2026-12-01:
+    "you don't need to show all of them, just one is fine. but you can accept
+    all of them"): `"They are teachers / They're teachers / You are teachers
+    (ustedes)"`.
     A note in brackets goes after the last wording of the meaning it is
     about. When a card's English changes, its sixth element keeps the old
     English (a list if there is more than one), so students' copies change.

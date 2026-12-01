@@ -1044,7 +1044,12 @@ console.log("\n  meanings — a card shows every meaning, one per numbered line"
   ck("one the card has is not added again", withMeaning("a room // a quarter", "a quarter") === "a room // a quarter");
   ck("nor one it has as a wording", withMeaning("a room / a bedroom", "a bedroom") === "a room / a bedroom");
   const they = SPANISH.LESSONS.flatMap((l) => l.cards).find((c) => c[0] === "Son profesores");
-  ck("Son profesores shows they and you all", firstAnswer(they[1]) === "(1) They are teachers\n(2) You are teachers (ustedes)", firstAnswer(they[1]));
+  // "They" or "you all" is one meaning read two ways: every reading is
+  // accepted, one is shown (owner, 2026-12-01).
+  ck("Son profesores shows one answer", firstAnswer(they[1]) === "They are teachers", firstAnswer(they[1]));
+  ck("Son profesores still accepts you all", they[1].split("/").map((p) => p.trim()).includes("You are teachers (ustedes)"), they[1]);
+  const numberedTheyCards = SPANISH.LESSONS.flatMap((l) => l.cards).filter((c) => / \/\/ /.test(c[1]) && /ustedes|you all|you guys/i.test(c[1]));
+  ck("no lesson card puts they and you all on numbered lines", numberedTheyCards.length === 0, numberedTheyCards.map((c) => c[0]).join(", "));
 }
 
 console.log("\n  archive — out of circulation, recoverable");

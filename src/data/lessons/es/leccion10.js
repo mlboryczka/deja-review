@@ -172,7 +172,7 @@ export const CARDS = [
   //    (2026-10-25). The verb must be typed exactly: irregularForms.js.
   ["Normalmente vengo en carro", "I usually come by car / I normally come by car / I usually drive here / I normally drive here", "E", "verbforms"],
   ["Mi hermano siempre viene en verano", "My brother always comes in the summer / My brother always comes in summer", "E", "verbforms"],
-  ["¿Vienen con nosotros al campo?", "Are you coming with us to the countryside? / Are you coming to the countryside with us? / Are you guys coming with us to the countryside? (ustedes) // Are they coming with us to the countryside?", "E", "verbforms", null, "Are you coming with us to the countryside? / Are you coming to the countryside with us? / Are you guys coming with us to the countryside? / Are they coming with us to the countryside? (ustedes)"],
+  ["¿Vienen con nosotros al campo?", "Are you coming with us to the countryside? / Are you coming to the countryside with us? / Are you guys coming with us to the countryside? / Are they coming with us to the countryside? (ustedes)", "E", "verbforms", null, "Are you coming with us to the countryside? / Are you coming to the countryside with us? / Are you guys coming with us to the countryside? (ustedes) // Are they coming with us to the countryside?"],
   ["Vine a Oaxaca en mis días libres", "I came to Oaxaca on my days off / I came to Oaxaca during my days off", "E", "verbforms"],
   ["Vinimos de un pueblo en el sur", "We came from a village in the south / We came from a small town in the south", "E", "verbforms"],
   ["¿Por qué no vinieron tus papás?", "Why didn't your parents come? / Why did your parents not come? (tú)", "E", "verbforms"],

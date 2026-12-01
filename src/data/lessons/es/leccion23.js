@@ -125,7 +125,7 @@ export const CARDS = [
   // ── Irregular verb forms, each in a short phrase with this lesson's words
   //    (2026-10-25). The verb must be typed exactly: irregularForms.js.
   ["Jessica leyó sobre las montañas Rocosas", "Jessica read about the Rocky Mountains / Jessica read about the Rockies", "E", "verbforms"],
-  ["¿Leyeron mi correo sobre los pasaportes?", "Did you read my email about the passports? / Did you guys read my email about the passports? / Did you read my e-mail about the passports? (ustedes) // Did they read my email about the passports?", "E", "verbforms", null, "Did you read my email about the passports? (ustedes) / Did you guys read my email about the passports? / Did you read my e-mail about the passports? / Did they read my email about the passports?"],
+  ["¿Leyeron mi correo sobre los pasaportes?", "Did you read my email about the passports? (ustedes) / Did you guys read my email about the passports? / Did you read my e-mail about the passports? / Did they read my email about the passports?", "E", "verbforms", null, "Did you read my email about the passports? / Did you guys read my email about the passports? / Did you read my e-mail about the passports? (ustedes) // Did they read my email about the passports?"],
   ["Nunca he escrito sobre mis viajes / No he escrito nunca sobre mis viajes", "I've never written about my travels / I have never written about my travels / I've never written about my trips / I have never written about my trips", "E", "verbforms"],
 ];
 

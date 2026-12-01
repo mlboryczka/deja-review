@@ -140,7 +140,7 @@ export const CARDS = [
   //    (2026-10-25). The verb must be typed exactly: irregularForms.js.
   ["James se va porque está enfermo", "James is leaving because he's sick / James is leaving because he is sick / James is leaving because he's ill / James is leaving because he is ill (with irse)", "E", "verbforms"],
   ["Nos vamos porque me duele la cabeza", "We're leaving because my head hurts / We are leaving because my head hurts / We're leaving because I have a headache / We are leaving because I have a headache / We're leaving because I've got a headache (with irse)", "E", "verbforms"],
-  ["¿Por qué se van tan temprano?", "Why are you leaving so early? / Why are you guys leaving so early? / Why are you all leaving so early? (ustedes, with irse) // Why are they leaving so early?", "E", "verbforms", null, "Why are you leaving so early? (ustedes, with irse) / Why are you guys leaving so early? / Why are you all leaving so early? / Why are they leaving so early?"],
+  ["¿Por qué se van tan temprano?", "Why are you leaving so early? (ustedes, with irse) / Why are you guys leaving so early? / Why are you all leaving so early? / Why are they leaving so early?", "E", "verbforms", null, "Why are you leaving so early? / Why are you guys leaving so early? / Why are you all leaving so early? (ustedes, with irse) // Why are they leaving so early?"],
   ["Me fui temprano a hacer ejercicio", "I left early to work out / I left early to exercise / I left early to go work out / I left early to go exercise (with irse)", "E", "verbforms"],
   ["Jessica se fue sin sus medicinas", "Jessica left without her medicine / Jessica left without her medicines / Jessica left without her medication (with irse)", "E", "verbforms"],
 ];

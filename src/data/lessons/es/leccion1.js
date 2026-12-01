@@ -168,7 +168,7 @@ export const CARDS = [
   ["Soy mexicana, pero vivo en Los Ángeles", "I am Mexican, but I live in Los Angeles / I'm Mexican, but I live in Los Angeles / I'm Mexican, but I'm living in Los Angeles (said by a woman)", "E", "phrases"],
   ["Mi esposa se llama Linda", "My wife's name is Linda / My wife is called Linda (literally: calls herself)", "E", "phrases"],
   ["Lucía es mi profesora de español", "Lucía is my Spanish teacher", "E", "phrases"],
-  ["Son profesores", "They are teachers / They're teachers // You are teachers (ustedes)", "E", "phrases", null, "They are teachers / They're teachers / You are teachers (ustedes)"],
+  ["Son profesores", "They are teachers / They're teachers / You are teachers (ustedes)", "E", "phrases", null, "They are teachers / They're teachers // You are teachers (ustedes)"],
   ["Estoy aquí con mi esposo", "I am here with my husband / I'm here with my husband", "E", "phrases"],
   ["¿Por qué estás en Los Ángeles?", "Why are you in Los Angeles? (tú)", "E", "phrases"],
   ["¿Estás casado?", "Are you married? (tú, to a man)", "E", "phrases"],
