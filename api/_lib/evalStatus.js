@@ -2,7 +2,7 @@
 // (api/_lib/evalRuns.js): for each test, its last run and the cases a change
 // to how Claude is asked made it get wrong, named in plain words. Read with the
 // service role by /api/admin-users?view=status, for the admin only, and by the
-// morning check (scripts/status-check.mjs --everyone).
+// flashcards check (scripts/status-check.mjs --everyone).
 //
 //   answers  Claude's marking of typed answers
 //   notes    Claude reading class notes into cards

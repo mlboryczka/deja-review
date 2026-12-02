@@ -115,7 +115,7 @@ The checks are one file, used in three places:
   record and only reads.
 - **On the owner's test app, every morning** (added 2026-10-14). Vercel runs
   scheduled jobs only on the students' app, so the server's daily run always
-  uses the students' version of the checks. The morning check on the owner's
+  uses the students' version of the checks. The flashcards check on the owner's
   Mac therefore also runs the test app's version, from the testing branch, on
   the owner's record, since the owner is the only one using the test app. Its
   problems are named "Test app:" and remembered separately.

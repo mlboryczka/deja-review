@@ -1,5 +1,5 @@
 // Whether a request a script sends to Supabase could change anything, judged
-// by its kind. The tests of scripts that must only read (the morning check,
+// by its kind. The tests of scripts that must only read (the flashcards check,
 // scripts/status-check.mjs; a dry run of scripts/record-cleanup-reasons.mjs)
 // used one blanket rule, "every request a GET", which called the free plans'
 // size question (2026-10-14) a write: the database answers a question of one

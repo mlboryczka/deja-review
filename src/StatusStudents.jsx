@@ -50,7 +50,7 @@ export default function StatusStudents({ students, onChecked }) {
       </p>
       {students?.waiting && (
         <div style={S.note}>
-          Waiting for the database update (migration_015): until it's run, the morning checks aren't kept.
+          Waiting for the database update (migration_015): until it's run, the flashcards checks aren't kept.
           “Check everyone now” still works.
         </div>
       )}

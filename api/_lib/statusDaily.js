@@ -13,7 +13,7 @@
 //   when the owner presses "Check everyone now" in the Status window, through
 //   /api/admin-users?view=status&run=1.
 //
-// The morning check on the owner's Mac (scripts/status-check.mjs --everyone)
+// The flashcards check on the owner's Mac (scripts/status-check.mjs --everyone)
 // runs the same checks, read-only, and reads the kept reports.
 //
 // Since 2026-10-06 the daily run first asks Claude about cards in study that
@@ -29,7 +29,7 @@
 // judged one card (putAwayRepeats, below): the owner said yes to "put away
 // the newer copy and keep the copy with the student's answers". Nothing here
 // writes anything but status_reports, those verdicts and those put-away
-// copies, and only from the daily run: the morning check on the Mac and
+// copies, and only from the daily run: the flashcards check on the Mac and
 // "Check everyone now" only read.
 
 import { runStatusChecks, lookalikes, LOOKALIKES_PER_DAY } from "../../src/lib/statusChecks.js";
@@ -118,7 +118,7 @@ export async function loadStudent(db, student, { course = "fr" } = {}) {
 
 // The checks on a loaded record, as the report kept for it. `examples`: how
 // many lines of each check to keep (the checks' own default when left out);
-// the morning check on the Mac asks for all, so none goes unraised.
+// the flashcards check on the Mac asks for all, so none goes unraised.
 export function reportFor(rec, { now = Date.now(), examples, rulesFrom } = {}) {
   const { student } = rec;
   if (rec.error) return { user_id: student.id, user_email: student.email, ok: false, error: rec.error };
@@ -174,7 +174,7 @@ export async function checkStudent(db, student, { now = Date.now(), judge = null
 // to keep the verdicts and check everyone. With `judge`, the copies Claude
 // judged one card are then put away (putAwayRepeats). `examples` as for
 // reportFor.
-// `only`: a Set of emails to check and no one else (the morning check of the
+// `only`: a Set of emails to check and no one else (the flashcards check of the
 // test app, scripts/status-check.mjs --test-app).
 //
 // `course` "es" checks the Spanish decks instead (2026-10-22). Look-alikes

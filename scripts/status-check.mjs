@@ -26,7 +26,7 @@
 //                                                     hold the newer rules (2026-10-14) to answers from
 //                                                     that day: for the tests' simulated students
 //   node scripts/status-check.mjs --everyone          every student, and the tests of Claude's work
-//   node scripts/status-check.mjs --everyone --record the same, saving what's been raised (the morning check)
+//   node scripts/status-check.mjs --everyone --record the same, saving what's been raised (the flashcards check)
 //   node .claude/worktrees/testing/scripts/status-check.mjs --test-app --record
 //                                                     the owner's test app, with its own version of the checks
 //
@@ -73,7 +73,7 @@ if (missing.length) {
   console.error(`Missing: ${missing.join(", ")}\nPut them in .env.local or the environment.`);
   process.exit(1);
 }
-// --everyone: the morning check. The same fourteen checks on every student who
+// --everyone: the flashcards check. The same fourteen checks on every student who
 // has answered anything, run now (api/_lib/statusDaily.js); what the server's
 // daily run last asked Claude about look-alike cards, from its kept reports;
 // and whether a change to how Claude is asked has made it get wrong what it
@@ -83,7 +83,7 @@ if (missing.length) {
 //
 // Each problem found is told apart as new, or raised before: the list of those
 // already raised with the owner is kept on this Mac, outside the repo, in
-// RAISED_FILE. --record saves today's problems to it (the scheduled morning
+// RAISED_FILE. --record saves today's problems to it (the scheduled flashcards
 // check passes it); without it the list is only read. A problem that stops
 // failing drops off the list, so if it comes back it's new again. A daily run
 // that couldn't ask Claude about look-alike cards is a problem too, and so is
@@ -98,7 +98,7 @@ function finish({ problems, detail, raised, raisedFile, unreadable }) {
   const old = problems.filter((x) => raised[x]);
   const beneath = (x) => (detail.has(x) ? `\n      ${detail.get(x)}` : "");
   if (fresh.length) {
-    console.log(`\nNew since the last morning check (${fresh.length}):`);
+    console.log(`\nNew since the last flashcards check (${fresh.length}):`);
     for (const x of fresh) console.log(`  - ${x}${beneath(x)}`);
   }
   if (old.length) {
@@ -119,13 +119,13 @@ function finish({ problems, detail, raised, raisedFile, unreadable }) {
   process.exit(isNew ? 1 : 0);
 }
 
-// --test-app: the morning check of the owner's test app, dejareview-mlb, whose
+// --test-app: the flashcards check of the owner's test app, dejareview-mlb, whose
 // code is the testing branch (the owner, 2026-10-14: the daily run "should be
 // done also on the -mlb application"). Vercel runs scheduled jobs only on the
 // students' app, so the server's daily run never uses the test app's version
-// of the checks; the morning check runs this copy of the script from the
+// of the checks; the flashcards check runs this copy of the script from the
 // testing worktree instead. The owner is the only student on the test app,
-// so only their record is judged here; everything else the morning check
+// so only their record is judged here; everything else the flashcards check
 // looks at (Claude's tests, feedback, the free plans) is the same app-wide
 // and comes from the --everyone run. Problems raised are kept apart from that
 // run's, in raised-test-app.json, and each is named "Test app:".
@@ -141,7 +141,7 @@ if (args.includes("--test-app")) {
     console.error("Whose record? Pass --email, or set ADMIN_EMAIL.");
     process.exit(1);
   }
-  const RAISED_FILE = path.join(os.homedir(), ".claude", "scheduled-tasks", "morning-check", "raised-test-app.json");
+  const RAISED_FILE = path.join(os.homedir(), "Desktop", "Projects", "daily-review", "checks", "flashcards", "raised-test-app.json");
   let raised = {};
   try { raised = JSON.parse(fs.readFileSync(RAISED_FILE, "utf8")); } catch {}
   const problems = [];
@@ -188,7 +188,7 @@ if (args.includes("--everyone")) {
   const { evalStatus } = await import("../api/_lib/evalStatus.js");
   const { statusText, judgingText } = await import("../src/lib/statusChecks.js");
   const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
-  const RAISED_FILE = path.join(os.homedir(), ".claude", "scheduled-tasks", "morning-check", "raised.json");
+  const RAISED_FILE = path.join(os.homedir(), "Desktop", "Projects", "daily-review", "checks", "flashcards", "raised.json");
   let raised = {};
   try { raised = JSON.parse(fs.readFileSync(RAISED_FILE, "utf8")); } catch {}
   const problems = []; // one line each, also the key in RAISED_FILE
