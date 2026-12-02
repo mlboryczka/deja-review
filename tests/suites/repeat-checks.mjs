@@ -1,11 +1,11 @@
 // The evaluation harness for repeated cards (2026-10-06), after the owner's
 // "make sure the evaluation harness is catching this properly":
 //
-//   the morning check asking Claude about look-alike cards in study it hasn't
+//   the flashcards check asking Claude about look-alike cards in study it hasn't
 //   judged (api/_lib/statusDaily.js): at most a cap a student a day, newest
 //   first, the verdicts kept in card_pairs and judged with at once, a failed
 //   or late call leaving its pairs for tomorrow, nothing asked before
-//   migration_016 or by the read-only morning check, and each student judged
+//   migration_016 or by the read-only flashcards check, and each student judged
 //   on their own removals and corrections;
 //
 //   the test of Claude's same-or-different question (api/_lib/repeatsChecks.js):
@@ -132,7 +132,7 @@ const byEmail = (reports) => Object.fromEntries(reports.map((r) => [r.user_email
 const resultOf = (r, id) => r?.report?.results?.find((x) => x.id === id);
 const judge = (extra = {}) => ({ apiKey: "sk-test", deadline: Date.now() + 60000, ...extra });
 
-console.log("\n  the morning check asks Claude about look-alikes it hasn't judged");
+console.log("\n  the flashcards check asks Claude about look-alikes it hasn't judged");
 {
   resetClaude();
   const db = world();
@@ -171,12 +171,12 @@ console.log("\n  the morning check asks Claude about look-alikes it hasn't judge
      JSON.stringify({ first, second }));
   ck("  and fewer are left", again.left === all - 6, JSON.stringify(again));
 
-  // The read-only morning check: no question, nothing written.
+  // The read-only flashcards check: no question, nothing written.
   resetClaude();
   const writes = () => db.calls.filter((c) => c.op && c.op !== "select").length;
   const w0 = writes();
   await checkEveryone(db, { now: end });
-  ck("checked without `judge` (the morning check on the Mac, Check everyone now): no question, nothing written", claude.calls === 0 && writes() === w0, `${claude.calls} calls, ${writes() - w0} writes`);
+  ck("checked without `judge` (the flashcards check on the Mac, Check everyone now): no question, nothing written", claude.calls === 0 && writes() === w0, `${claude.calls} calls, ${writes() - w0} writes`);
 }
 
 console.log("\n  the daily run puts away one copy of each pair Claude judged one card");
@@ -313,7 +313,7 @@ console.log("\n  before migration_016");
   ck("the record says the table is missing, not empty", rec0.pairsTable === false && rec0.pairs === null && Array.isArray(rec0.corrections));
 }
 
-console.log("\n  the near search, as the morning check asks it");
+console.log("\n  the near search, as the flashcards check asks it");
 {
   // Drills answer in French. Compared as English, "ils vivent" and "ils
   // suivent" share "ils", and every "→ ils/elles" drill was put to Claude
@@ -345,14 +345,14 @@ console.log("\n  the near search, as the morning check asks it");
   const deck = reordered.flat().map((c) => ({ ...c, source: "cahier-upload" }));
   const found = lookalikes({ cards: deck });
   const unjudged = (a, b) => found.unjudged.some((p) => [p.a.id, p.b.id].sort().join() === [a.id, b.id].sort().join());
-  ck("each pair in another order is a look-alike the morning check puts to Claude", found.groups.length === 0 && reordered.every(([a, b]) => unjudged(a, b)),
+  ck("each pair in another order is a look-alike the flashcards check puts to Claude", found.groups.length === 0 && reordered.every(([a, b]) => unjudged(a, b)),
      JSON.stringify(found.unjudged.map((p) => `${p.a.front} ~ ${p.b.front}`)));
   const verdicts = reordered.map(([a, b]) => ({ card_a: a.id, card_b: b.id, a_front: a.front, a_back: a.back, b_front: b.front, b_back: b.back, verdict: "same", asked_at: "2026-10-06T05:00:00Z" }));
   ck("and once Claude calls them the same, each is one card twice", lookalikes({ cards: deck, pairs: verdicts }).same.length === 3);
 
   // And the other way: a label that tells two meanings apart is not one card
   // twice. demarajackson's "pas mal" (not bad) and "pas mal (quite a lot;)"
-  // failed her morning check by the rule; now they are a look-alike for
+  // failed her flashcards check by the rule; now they are a look-alike for
   // Claude.
   const pasMal = [
     { id: 9537, front: "pas mal", back: "not bad; quite good", source: "cahier-upload" },

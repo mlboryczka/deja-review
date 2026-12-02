@@ -199,7 +199,7 @@ seul(e) + nom"), grammar cards and lesson cards aren't counted. A card said
 fewer than 5 times gets no number, which is most full sentences.
 
 The count runs on the owner's Mac, where the subtitles and Lexique are kept
-(`~/.claude/scheduled-tasks/morning-check/data/`, too big for the repo).
+(`~/Desktop/Projects/daily-review/checks/flashcards/data/`, too big for the repo).
 `node scripts/count-phrases.mjs --email <student>` prints what it would save,
 and `--apply` saves each card's number (`said_per_million`, from
 migration_019). It counts only the cards not counted yet, but it reads all

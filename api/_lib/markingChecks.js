@@ -19,7 +19,7 @@
 //              anyway: he counts it wrong, as the flashcard test reads a
 //              refusal he left.
 //   class      a sentence from his class with Laura where he chose Count as
-//              Right or Count as Wrong on the morning review: kept in
+//              Right or Count as Wrong on the Daily Review: kept in
 //              es_exercise_answers with marked_by 'class' and "the owner's
 //              call" in its note (scripts/class-check.mjs save).
 //
@@ -214,7 +214,7 @@ export async function runMarksTest({ store, apiKey, adminEmail, deadline = Infin
   return { run: saved.row, summary };
 }
 
-// One case the change made wrong, in plain words for the morning check.
+// One case the change made wrong, in plain words for the flashcards check.
 const VERDICT_WORD = { right: "Right", almost: "Almost", wrong: "Wrong" };
 const SOURCE_WORD = { exercises: "Exercises answer", dialogues: "Dialogues sentence", class: "class sentence" };
 export function marksSlip(c) {

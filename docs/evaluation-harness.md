@@ -109,7 +109,7 @@ The checks are one file, used in these places:
   record and only reads.
 - **On the owner's test app, every morning** (added 2026-10-14). Vercel runs
   scheduled jobs only on the students' app, so the server's daily run always
-  uses the students' version of the checks. The morning check on the owner's
+  uses the students' version of the checks. The flashcards check on the owner's
   Mac therefore also runs the test app's version, from the testing branch, on
   the owner's record, since the owner is the only one using the test app. Its
   problems are named "Test app:" and remembered separately. It also runs the
@@ -210,7 +210,7 @@ all the code that turns Claude's reply into cards. Results are kept per
 version, so a new version can be compared with the last. There is no button to
 press.
 
-The morning check raises a case only when a case that passed before a change of version
+The flashcards check raises a case only when a case that passed before a change of version
 fails after it. Claude can answer the same question differently from one run
 to the next, and a review of the first design found that a few borderline
 cases would have lit the warning most weeks by chance. Cases Claude gets wrong
@@ -278,7 +278,7 @@ failed.
   judging of look-alike cards (the pairs that must stay apart, and the cards
   that are one item of another card's list, are in `api/_lib/keepApart.js`);
   `api/_lib/evalRuns.js` decides when they are due,
-  and `api/_lib/evalStatus.js` which cases the morning check raises
+  and `api/_lib/evalStatus.js` which cases the flashcards check raises
 - `scripts/status-check.mjs`: the checks from the terminal
 - `tests/simulate/`: the simulated students
 - `.github/workflows/tests.yml`: the tests on every push

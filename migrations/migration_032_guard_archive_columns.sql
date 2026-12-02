@@ -3,7 +3,7 @@
 -- WHAT WAS MISSING
 --
 -- A signed-in student's browser may change its own cards, so it could write
--- archived_reason = 'duplicate' and merged_into on them. The morning check's
+-- archived_reason = 'duplicate' and merged_into on them. The flashcards check's
 -- test of Claude's same-or-different question reads those two columns, so a
 -- made-up pair could count as a case in the owner's test. Nothing in the app
 -- writes them from the browser: only the server (service role) does.

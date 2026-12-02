@@ -149,7 +149,7 @@ for (const p of plan) {
     await call(`${base}/rest/v1/user_cards?id=eq.${p.keep.id}&user_id=eq.${userId}`, { method: "PATCH", body: JSON.stringify(change) });
   }
   for (const r of p.drop) {
-    // Why, when and into which card, as the morning check's own put-away
+    // Why, when and into which card, as the flashcards check's own put-away
     // records it (migration_016); the source alone if the columns are missing.
     const url = `${base}/rest/v1/user_cards?id=eq.${r.id}&user_id=eq.${userId}`;
     const put = { source: archivedSource(r.source) };

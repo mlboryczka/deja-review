@@ -136,7 +136,7 @@ const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 // they are treated alike everywhere the app asks: dated by the day they were
 // added (classDaysOf below, and so Stats' areas), left alone by "Replace my
 // existing deck" (lib/replaceDeck.js), and given no uncertain class dates by
-// the Morning check's new-card order (lib/statusChecks.js). One test, so a
+// the Flashcards check's new-card order (lib/statusChecks.js). One test, so a
 // third way of adding a card can't be missed in one of those places.
 export const addedByStudent = (card) =>
   card?.source === "tutor-chat" || (typeof card?.source === "string" && card.source.startsWith("podcast:"));
