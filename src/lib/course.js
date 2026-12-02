@@ -5,7 +5,7 @@
 // tables of its own (migration_020: es_user_cards and the rest), so a Spanish
 // card can never come up in French study or in the students' app, which read
 // only the French tables. Spanish is checked and synced as its own course:
-// the morning check's test-app run checks the owner's Spanish deck, and the
+// the flashcards check's test-app run checks the owner's Spanish deck, and the
 // cahier sync reads the caderno into es_user_cards; the server's daily run
 // and Check everyone check French only. The study code is the same for both: it asks this file which table to use and
 // under which name to keep things in the browser.

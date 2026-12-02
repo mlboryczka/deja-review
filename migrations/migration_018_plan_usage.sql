@@ -2,10 +2,10 @@
 --
 -- WHAT WAS MISSING
 --
--- The owner asked the morning check to say when it's time to consider a paid
+-- The owner asked the flashcards check to say when it's time to consider a paid
 -- Vercel or Supabase plan. Supabase's free plan holds 500 MB of database and
 -- 1 GB of stored files; past the first the database stops taking writes, so
--- students' answers would stop saving. Nothing the morning check could read
+-- students' answers would stop saving. Nothing the flashcards check could read
 -- said how much is used: the size is only known inside Postgres.
 --
 -- WHAT THIS ADDS

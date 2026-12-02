@@ -66,7 +66,7 @@
 --    look-alike cards (api/_lib/sameCardQuestion.js): the two cards (ids, and
 --    their text as Claude saw it, since a card judged "same" is never saved
 --    and has no id), the verdict, and the version of the question. The
---    upload and the sync keep the verdicts they ask for, and the morning
+--    upload and the sync keep the verdicts they ask for, and the flashcards
 --    check asks about cards already in study that look alike (source
 --    'check', api/_lib/statusDaily.js); "No card is in your deck twice"
 --    fails on two cards in study Claude judged the same.
@@ -142,7 +142,7 @@ create table if not exists public.card_pairs (
   verdict text not null check (verdict in ('same', 'different')),
   version text,
   model text,
-  -- 'upload', 'sync', or 'check' (the morning check)
+  -- 'upload', 'sync', or 'check' (the flashcards check)
   source text,
   asked_at timestamptz not null default now()
 );

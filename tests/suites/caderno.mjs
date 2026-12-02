@@ -257,7 +257,7 @@ const V1 = caderno(
   ck("the daily job reads a linked caderno with no one in the app and brings in the new class",
     day.results.length === 1 && day.results[0].ok && day.classes === 1 && day.cards >= 1 && admin.tables.es_user_cards.length > before, JSON.stringify(day));
   const link = admin.tables.es_cahier_links[0];
-  ck("and the link says when it was read and what came in, for the morning check",
+  ck("and the link says when it was read and what came in, for the flashcards check",
     !!link.last_checked_at && !!link.last_synced_at && link.last_result?.dates?.includes("2026-10-30") && link.last_error == null, JSON.stringify(link));
   const again = await daily(admin);
   ck("the next day, with nothing new in the doc, it adds nothing", again.results.length === 1 && again.cards === 0 && again.classes === 0, JSON.stringify(again));

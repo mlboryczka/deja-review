@@ -2,7 +2,7 @@
 // sentences the owner says in his live classes with Laura, recorded in Wispr,
 // kept as answers so they count on Spanish Stats.
 //
-// The morning review's nightly run reads each new class in the Wispr folder
+// The Daily Review's nightly run reads each new class in the Wispr folder
 // "Spanish (Laura)", matches each sentence he said to its app item, and marks
 // it from Laura's reaction (her last word decides: accepted or moved on is
 // Right; corrected, gave him a word, or he asked for help is Wrong). This
@@ -133,7 +133,8 @@ if (cmd === "items") {
   console.log(`${file.date}: ${rows.length} sentences to keep (${right} Right, ${rows.length - right} Wrong); ${file.sentences.length - rows.length} left out.`);
   if (DRY) { rows.forEach((r) => console.log(`  ${r.item_key}\t${r.verdict}\t${r.typed}`)); process.exit(0); }
   loadEnv(ROOT);
-  const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ADMIN_EMAIL } = process.env;
+  const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env;
+  const ADMIN_EMAIL = process.env.ADMIN_EMAIL || process.env.VITE_ADMIN_EMAIL;
   if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !ADMIN_EMAIL) { console.error("Missing SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY or ADMIN_EMAIL."); process.exit(1); }
   const { createClient } = await import("@supabase/supabase-js");
   const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });

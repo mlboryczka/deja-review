@@ -20,7 +20,7 @@
 //   - the owner's own disputes, as the marking test reads them
 //     (api/_lib/answerChecks.js, ownerCall): Accept anyway, or Claude
 //     accepting, means right; a refusal the owner moves on from means wrong;
-//   - the owner's answer on a Morning review card, applied with
+//   - the owner's answer on a Daily Review card, applied with
 //     scripts/answer-decisions.mjs --decide;
 //   - the owner's earlier calls, brought in once with
 //     scripts/answer-decisions.mjs --apply.

@@ -4,7 +4,7 @@
 --
 -- The owner (2026-11-25) wants the exercises and dialogues done in his live
 -- Spanish classes with Laura, recorded in Wispr, to count on Spanish Stats.
--- Each night the morning review reads a new class, marks each sentence from
+-- Each night the Daily Review reads a new class, marks each sentence from
 -- Laura's reaction and the answer key, and asks him about the sentences where
 -- the two disagree. Once he has marked those, every sentence of the class is
 -- kept as an answer in es_exercise_answers.
