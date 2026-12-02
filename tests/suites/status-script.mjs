@@ -7,7 +7,7 @@
 // for the two checks of the deck (2026-10-06): Claude's verdicts on look-alike
 // cards, the owner's corrections and why cards were taken out, with a card in
 // the deck twice and a deleted card back each failing their check. And the
-// morning check, --everyone: every student, what the server's daily run last
+// flashcards check, --everyone: every student, what the server's daily run last
 // asked Claude about look-alikes, and the three tests of Claude's work with
 // any slip named. No browser; the stand-in's address replaces SUPABASE_URL,
 // so nothing leaves the machine.
@@ -79,10 +79,10 @@ const BASE = `http://127.0.0.1:${server.address().port}`;
 
 // Runs the script. ADMIN_EMAIL is a space: set, so a .env.local can't fill it
 // in, and blank, so the script falls back to VITE_ADMIN_EMAIL. HOME is a
-// fresh folder, so the morning check's list of problems already raised
+// fresh folder, so the flashcards check's list of problems already raised
 // (kept under the home folder) is this run's own, never the owner's.
 const HOME = mkdtempSync(join(tmpdir(), "status-script-home-"));
-const RAISED = join(HOME, ".claude", "scheduled-tasks", "morning-check", "raised.json");
+const RAISED = join(HOME, "Desktop", "Projects", "daily-review", "checks", "flashcards", "raised.json");
 function run(args = [], env = {}) {
   return new Promise((resolve) => {
     const c = spawn(process.execPath, [SCRIPT, ...args], {
@@ -175,7 +175,7 @@ console.log("\n  a card twice, and a deleted card back");
   state.pairs = pairsOf(rec.cards);
 }
 
-console.log("\n  the morning check: --everyone");
+console.log("\n  the flashcards check: --everyone");
 {
   state.requests = [];
   const run1 = (version, results, ranAt) => ({ id: `r-${version}-${ranAt}`, kind: "repeats", ran_at: ranAt, version, model: "m", cases: results.length, passed: results.filter((c) => c.got.every((v) => v === c.says)).length, summary: {}, results });
@@ -196,7 +196,7 @@ console.log("\n  the morning check: --everyone");
   ck("  naming a slip after a change to the question", /- Since the last change to how Claude is asked, it calls “ou” and “où” the same card, which it kept apart before\./.test(r.out));
   const slipLine = "Claude judging whether two look-alike cards are the same card: Since the last change to how Claude is asked, it calls “ou” and “où” the same card, which it kept apart before.";
   ck("  so something new needs looking at, and it exits 1",
-     (r.out.split("New since the last morning check")[1] || "").includes(`- ${slipLine}`) && /Something new needs looking at\./.test(r.out) && r.code === 1,
+     (r.out.split("New since the last flashcards check")[1] || "").includes(`- ${slipLine}`) && /Something new needs looking at\./.test(r.out) && r.code === 1,
      r.out.split("\n").slice(-2).join(" "));
   ck("  without --record the list of problems raised is only read", !existsSync(RAISED));
   const recorded = await run(["--everyone", "--record"]);
@@ -204,7 +204,7 @@ console.log("\n  the morning check: --everyone");
   ck("--record keeps what was raised, so the next morning it is not new, and exits 0",
      recorded.code === 1 && existsSync(RAISED) && slipLine in JSON.parse(readFileSync(RAISED, "utf8")) &&
        (again.out.split("Raised with the owner before and still failing")[1] || "").includes(`- ${slipLine} (raised `) &&
-       !/New since the last morning check/.test(again.out) && /Nothing new: everything still failing was raised before\./.test(again.out) && again.code === 0,
+       !/New since the last flashcards check/.test(again.out) && /Nothing new: everything still failing was raised before\./.test(again.out) && again.code === 0,
      again.out.split("\n").slice(-3).join(" "));
   ck("it read Claude's verdicts and the corrections for every student", ["card_pairs", "parse_corrections", "status_reports", "eval_runs"].every((t) => state.requests.some((q) => q.path === `/rest/v1/${t}`)));
   ck("and only ever read", state.requests.every((q) => q.method === "GET"), [...new Set(state.requests.map((q) => q.method))].join(","));
@@ -221,8 +221,8 @@ console.log("\n  the morning check: --everyone");
   // is printed beneath the line instead.
   const downLine = `${STUDENT}: the daily run couldn't ask Claude about look-alike cards`;
   ck("  under a line of its own, with the error itself beneath it",
-     (down.out.split("New since the last morning check")[1] || "").includes(`- ${downLine}\n      Claude couldn't be asked about 200: 529 overloaded`),
-     (down.out.split("New since the last morning check")[1] || "").split("\n").slice(0, 4).join(" / "));
+     (down.out.split("New since the last flashcards check")[1] || "").includes(`- ${downLine}\n      Claude couldn't be asked about 200: 529 overloaded`),
+     (down.out.split("New since the last flashcards check")[1] || "").split("\n").slice(0, 4).join(" / "));
   await run(["--everyone", "--record"]);
   state.reports[0].report.judging = { asked: 212, answered: 0, same: 0, left: 690,
     error: "Claude couldn't be asked about 212: 401 {\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_011CTd8\"}" };
@@ -230,7 +230,7 @@ console.log("\n  the morning check: --everyone");
   ck("the same failure the next morning, with another count and request id, was raised before: not new, and it exits 0",
      (nextDay.out.split("Raised with the owner before and still failing")[1] || "").includes(`- ${downLine} (raised `) &&
        nextDay.out.includes("      Claude couldn't be asked about 212: 401") &&
-       !/New since the last morning check/.test(nextDay.out) && nextDay.code === 0,
+       !/New since the last flashcards check/.test(nextDay.out) && nextDay.code === 0,
      nextDay.out.split("\n").slice(-6).join(" / "));
   state.runs = [];
   state.reports = [];

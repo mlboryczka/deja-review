@@ -748,7 +748,7 @@ function checkPredictions(idx, ctx) {
 // copied, so the check and the card-writers can't come to mean different
 // things by "the same card".
 
-// How many look-alike pairs the morning check (api/_lib/statusDaily.js) puts
+// How many look-alike pairs the flashcards check (api/_lib/statusDaily.js) puts
 // to Claude for one student in a day. A deck read before the 2026-10-06 fix
 // has a backlog (the owner's raised 875 pairs), worked through over a few
 // mornings; after that, the cards a day adds raise a handful.
@@ -769,7 +769,7 @@ const TIMES = ["", "once", "twice", "three times", "four times", "five times"];
 //
 //   cards  user_cards rows (archived ones are left out here)
 //   pairs  card_pairs rows: Claude's verdicts, from an upload, the sync or the
-//          morning check
+//          flashcards check
 //
 // A verdict counts only while both cards still read as they did when Claude
 // judged them: a card edited since is a new question. The latest verdict on a
@@ -862,7 +862,7 @@ function checkNoRepeats(cards, ctx) {
     const left = rep.unjudged.length;
     return {
       ...out, status: "wait",
-      summary: `${sure}, and none Claude has judged the same. ${plural(left, "look-alike pair")} ${left === 1 ? "is" : "are"} still to be put to Claude; the morning check asks about up to ${LOOKALIKES_PER_DAY} a day.`,
+      summary: `${sure}, and none Claude has judged the same. ${plural(left, "look-alike pair")} ${left === 1 ? "is" : "are"} still to be put to Claude; the flashcards check asks about up to ${LOOKALIKES_PER_DAY} a day.`,
       details: [],
     };
   }
@@ -1043,7 +1043,7 @@ export function statusText(report) {
   return lines.join("\n");
 }
 
-// What the morning check's questions to Claude came to (api/_lib/statusDaily.js
+// What the flashcards check's questions to Claude came to (api/_lib/statusDaily.js
 // keeps it on the report as `judging`): how many look-alike pairs it asked
 // about, what Claude said, and how many wait for tomorrow.
 export function judgingText(j) {

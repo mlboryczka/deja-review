@@ -23,7 +23,7 @@
 //   node scripts/status-check.mjs --tz Europe/Paris   time zone for answers saved without one
 //   node scripts/status-check.mjs --all               every detail, not the first six per check
 //   node scripts/status-check.mjs --everyone          every student, and the tests of Claude's work
-//   node scripts/status-check.mjs --everyone --record the same, saving what's been raised (the morning check)
+//   node scripts/status-check.mjs --everyone --record the same, saving what's been raised (the flashcards check)
 //
 // The time zone defaults to this computer's; answers saved since migration_013
 // carry their own.
@@ -59,7 +59,7 @@ if (missing.length) {
   console.error(`Missing: ${missing.join(", ")}\nPut them in .env.local or the environment.`);
   process.exit(1);
 }
-// --everyone: the morning check. The same eleven checks on every student who
+// --everyone: the flashcards check. The same eleven checks on every student who
 // has answered anything, run now (api/_lib/statusDaily.js); what the server's
 // daily run last asked Claude about look-alike cards, from its kept reports;
 // and whether a change to how Claude is asked has made it get wrong what it
@@ -68,7 +68,7 @@ if (missing.length) {
 //
 // Each problem found is told apart as new, or raised before: the list of those
 // already raised with the owner is kept on this Mac, outside the repo, in
-// RAISED_FILE. --record saves today's problems to it (the scheduled morning
+// RAISED_FILE. --record saves today's problems to it (the scheduled flashcards
 // check passes it); without it the list is only read. A problem that stops
 // failing drops off the list, so if it comes back it's new again. A daily run
 // that couldn't ask Claude about look-alike cards is a problem too.
@@ -82,7 +82,7 @@ if (args.includes("--everyone")) {
   const { evalStatus } = await import("../api/_lib/evalStatus.js");
   const { statusText, judgingText } = await import("../src/lib/statusChecks.js");
   const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
-  const RAISED_FILE = path.join(os.homedir(), ".claude", "scheduled-tasks", "morning-check", "raised.json");
+  const RAISED_FILE = path.join(os.homedir(), "Desktop", "Projects", "daily-review", "checks", "flashcards", "raised.json");
   let raised = {};
   try { raised = JSON.parse(fs.readFileSync(RAISED_FILE, "utf8")); } catch {}
   const problems = []; // one line each, also the key in RAISED_FILE
@@ -142,7 +142,7 @@ if (args.includes("--everyone")) {
   const old = problems.filter((x) => raised[x]);
   const beneath = (x) => (detail.has(x) ? `\n      ${detail.get(x)}` : "");
   if (fresh.length) {
-    console.log(`\nNew since the last morning check (${fresh.length}):`);
+    console.log(`\nNew since the last flashcards check (${fresh.length}):`);
     for (const x of fresh) console.log(`  - ${x}${beneath(x)}`);
   }
   if (old.length) {

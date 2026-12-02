@@ -111,7 +111,7 @@ export function makeDeck({ start, cards: limit = Infinity } = {}) {
   return cards;
 }
 
-// The verdicts the server's morning check would have kept for a simulated
+// The verdicts the server's flashcards check would have kept for a simulated
 // deck (api/_lib/statusDaily.js asks Claude about every two cards in study
 // that look alike): with a stand-in for Claude that calls every pair
 // different, which is right for a deck that holds each card once (makeDeck).

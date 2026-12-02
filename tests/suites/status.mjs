@@ -32,7 +32,7 @@ const CORRECTIONS = [
   { id: "c2", action: "edit", card_id: 999002, original_front: "une propositiond", original_back: "a proposal", corrected_front: "une proposition", corrected_back: "a proposal", created_at: new Date(madeAt + DAY).toISOString() },
 ];
 // The record as the server reads it: Claude's verdicts on look-alike cards
-// as the morning check keeps them (a stand-in calling every pair different),
+// as the flashcards check keeps them (a stand-in calling every pair different),
 // and the owner's corrections.
 const check = (rec, extra = {}) => runStatusChecks({
   answers: rec.answers, deals: rec.deals, cards: rec.cards, settings: rec.settings,
@@ -480,7 +480,7 @@ const lessonCard = base.cards.find((c) => String(c.source).startsWith("lesson:")
   const edited = result(check(rec), "repeats");
   ck("  a card edited since Claude judged it is a new question: the old verdict no longer counts", edited.status === "wait" && /still to be put to Claude/.test(edited.summary), edited.summary);
   const rep = lookalikes({ cards: rec.cards, pairs: rec.pairs });
-  ck("  and it is the pair the morning check asks about next, newest first", rep.unjudged.length >= 1 && rep.unjudged[0].b === b, JSON.stringify(rep.unjudged[0] && [rep.unjudged[0].a.front, rep.unjudged[0].b.front]));
+  ck("  and it is the pair the flashcards check asks about next, newest first", rep.unjudged.length >= 1 && rep.unjudged[0].b === b, JSON.stringify(rep.unjudged[0] && [rep.unjudged[0].a.front, rep.unjudged[0].b.front]));
 }
 {
   const rec = clone(base);
@@ -578,7 +578,7 @@ console.log("\n  nothing deleted, removed or corrected back");
 }
 {
   const text = statusText({ ...check(base), judging: { asked: 200, answered: 180, same: 2, left: 475, error: "No answer about 20: a call failed or ran out of time" } });
-  ck("the report says what the morning check asked Claude, and what is left for tomorrow",
+  ck("the report says what the flashcards check asked Claude, and what is left for tomorrow",
      /200 pairs put to Claude this morning\. Claude judged 2 pairs the same card and 178 different\. No answer about 20: a call failed or ran out of time\. 475 pairs left for tomorrow\./.test(text), text.split("\n").at(-1));
   ck("  and when there was nothing to ask, says why", /none put to Claude this morning \(waiting for the database update/.test(judgingText({ asked: 0, left: 0, skipped: "waiting for the database update (migration_016)" })));
 }

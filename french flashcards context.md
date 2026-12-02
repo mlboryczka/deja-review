@@ -886,7 +886,7 @@ holds other students' cards).
 
 | Script | What it does |
 |---|---|
-| `status-check.mjs` | Runs the eleven status checks on a student's live record, and only reads. It checks the admin unless `--email` names someone else; `--from YYYY-MM-DD` judges from an earlier day, `--tz` sets the time zone for answers saved without one, `--all` shows every detail. `--everyone` is the morning check: every student who has answered, what the server's daily run last asked Claude about look-alike cards, and the three tests of Claude's work with any slip named. Each problem is told apart as new or raised before, from a list kept on the Mac outside the repo (`~/.claude/scheduled-tasks/morning-check/raised.json`), which `--everyone --record` saves; a daily run that couldn't ask Claude is a problem too, kept under one line whatever its error says, with the error printed beneath it (the error's count of pairs and an API error's request id change every morning, and a problem whose line changes is raised as new each day). The last line is "All clear.", "Nothing new: …" or "Something new needs looking at.", and only the last exits 1. It never asks Claude anything. Claude runs it on the owner's Mac under the rule in `.claude/settings.local.json`; without that rule auto mode blocks it from reading production. The owner's `.env.local` leaves both admin addresses blank, so pass `--email` |
+| `status-check.mjs` | Runs the eleven status checks on a student's live record, and only reads. It checks the admin unless `--email` names someone else; `--from YYYY-MM-DD` judges from an earlier day, `--tz` sets the time zone for answers saved without one, `--all` shows every detail. `--everyone` is the flashcards check: every student who has answered, what the server's daily run last asked Claude about look-alike cards, and the three tests of Claude's work with any slip named. Each problem is told apart as new or raised before, from a list kept on the Mac outside the repo (`~/Desktop/Projects/daily-review/checks/flashcards/raised.json`), which `--everyone --record` saves; a daily run that couldn't ask Claude is a problem too, kept under one line whatever its error says, with the error printed beneath it (the error's count of pairs and an API error's request id change every morning, and a problem whose line changes is raised as new each day). The last line is "All clear.", "Nothing new: …" or "Something new needs looking at.", and only the last exits 1. It never asks Claude anything. Claude runs it on the owner's Mac under the rule in `.claude/settings.local.json`; without that rule auto mode blocks it from reading production. The owner's `.env.local` leaves both admin addresses blank, so pass `--email` |
 | `record-cleanup-reasons.mjs` | One-off. Writes onto the 85 cards the 2026-10-06 clean-up put away why it did: `archived_reason` 'duplicate' with `merged_into` the card each repeats (for a list card whose words each kept a card, the one the card-writers' rule finds closest), or 'removed' for "Naza" and the registers card, and `archived_at` the time it ran. From the clean-up's plan (`--plan`, its `cleanup-plan.json`) and backup (`--backup`). Needs migration_016; touches only those three columns, only on rows still out of study with no reason, backs them up first, and a second run writes nothing. Not run yet |
 | `resolve-feedback.mjs` | Lists open feedback; `<ids> --note "…" --apply` marks entries resolved. Never deletes |
 | `resolve-disputes.mjs` | Settles old disputed marks in `feedback_submissions`, leaving `uncertain` ones alone: a machine that can't decide shouldn't close a complaint about its own marking |
@@ -954,7 +954,7 @@ The files:
   'duplicate'), `archived_at` and `merged_into`, the first two cleared by a
   trigger when a card comes back into study; `card_pairs`, every
   same-or-different verdict of Claude's on two look-alike cards, with the
-  question's version, from an upload, the sync or the morning check
+  question's version, from an upload, the sync or the flashcards check
   (`source` 'check'); and `eval_runs.kind` may be 'repeats', the test of that
   question. Additive and re-runnable; the app works before it, knowing
   classes by date only, and the two checks of the deck wait for it.
@@ -1353,7 +1353,7 @@ Eighteen need no browser:
   and each fault planted in it fails its check, a card in the deck twice and a
   deleted or corrected card back among them.
 - `status-script`: `scripts/status-check.mjs` against a stand-in Supabase,
-  sending only GETs: what it reads for each check, and the morning check
+  sending only GETs: what it reads for each check, and the flashcards check
   (`--everyone`).
 - `feedback-review`: Claude's review of feedback and Apply and Dismiss, with a
   stand-in store and Claude: who may ask, Apply changing only the card's text,
@@ -1394,7 +1394,7 @@ Eighteen need no browser:
   machine has Postgres (Homebrew's postgresql@16 on the owner's Mac; not
   GitHub's runner), run on a throwaway database built from the schema and
   every migration (`tests/local-postgres.mjs`).
-- `repeat-checks`: the harness for repeated cards: the morning check asking
+- `repeat-checks`: the harness for repeated cards: the flashcards check asking
   Claude about look-alikes (the cap, newest first, verdicts kept and judged
   with, a failed call's pairs left for tomorrow, nothing asked before
   migration_016 or by the read-only check), the test of the same-or-different
@@ -1964,7 +1964,7 @@ tab for each:
   pairs for the next morning, and the kept report says how many
   (`report.judging`). Nothing starts after 150 seconds and no call runs past
   210. The owner's deck had 875 such pairs on 2026-10-06, about five mornings'
-  worth; after that, a day's new cards raise a handful. The morning check on
+  worth; after that, a day's new cards raise a handful. The flashcards check on
   the Mac and Check everyone now only read. And the question itself is
   tested, as kind `repeats` (`api/_lib/repeatsChecks.js`): each card put away
   as a repeat with the card it repeats (`archived_reason` 'duplicate' and
@@ -2059,7 +2059,7 @@ assumptions.
 
 Suites: `status` (each fault the checks exist for fails its check),
 `status-script` (the script against a stand-in Supabase), `status-daily` (the
-morning check on every student), `answer-checks` and `notes-checks` (the tests
+flashcards check on every student), `answer-checks` and `notes-checks` (the tests
 of Claude's work), `repeat-checks` (the morning judging of look-alikes and the
 test of the same-or-different question), and `statusline` (browser: no Status
 line in the app).
@@ -2493,7 +2493,7 @@ class moved onto a date another class still has, or one of two classes
 sharing a date corrected, was read again from scratch; a moved class is now
 known by the lines left over under its old date. The near search missed the
 same words in another order ("une vendeuse / un vendeur") and "ils/elles" for
-"ils", and so did the morning check, which uses it. The sure rule called
+"ils", and so did the flashcards check, which uses it. The sure rule called
 "pas mal" (not bad) and "pas mal (quite a lot;)" one card. Replace could bring
 a card back beside a lesson's copy of it. A word that landed on a lesson card
 was lost when the lesson dropped the card; that card now becomes the
@@ -2520,7 +2520,7 @@ card-writers' own rule: no card in study twice (by the rule, or by Claude's
 verdict on two look-alikes), and nothing the student deleted or corrected back
 (see *The eleven checks*). The server's morning run now first asks Claude
 about look-alike cards in study it hasn't judged, up to 200 a student a day,
-and keeps the verdicts; the morning check on the Mac reads them, the removal
+and keeps the verdicts; the flashcards check on the Mac reads them, the removal
 reasons and the corrections for every student, and says what the daily run
 asked and what is left. Claude's same-or-different question is tested like
 its marking and its note reading, as kind `repeats`, on the cards the clean-up
@@ -2551,7 +2551,7 @@ deck, and the owner's decisions that day ("there must be NO doubles"):
   English agrees word for word with the list's, Claude's question says the
   rest are the same card, and what a list only seems to hold is kept apart
   (see *The linked cahier*). The upload, the sync, the merge inside one
-  reading and the morning check all use it; inside one reading the list card
+  reading and the flashcards check all use it; inside one reading the list card
   is kept. Removing or deleting a list card doesn't make its items unwanted:
   the owner deleted "pas mal = beaucoup" in April, and "pas mal" from their
   notes isn't that card back.
@@ -2595,7 +2595,7 @@ and fixed with a test that fails without it:
   fingerprints.** Only the sync and an upload of the doc's link see the
   export the fingerprints came from. Before, a .docx or a paste as the first
   run after migration_016 read 39 lines instead of 18.
-- **The morning check keys a failed daily run on fixed text.** The error goes
+- **The flashcards check keys a failed daily run on fixed text.** The error goes
   on the line beneath, so the same failure the next morning, with another
   count or request id, isn't raised as new.
 - **The status suite no longer depends on the seed's luck.** Neither
@@ -2670,7 +2670,7 @@ and ideas. One item, the lesson bar by section, is agreed but not built.
   (`src/lib/lessonSync.js`) looks only at `fsrs_state`; it should check
   `card_reviews` first, as the upload's replace does.
 - **Repeats made inside one reading are still in some decks**, and the
-  morning check now fails on them. The clean-up of 2026-10-06 put away only
+  flashcards check now fails on them. The clean-up of 2026-10-06 put away only
   repeats from reading notes again; the owner decided on 2026-10-07 that
   these go the same way, which needs a write to the live cards and hasn't
   been done. Its groups that put away a card with a lesson card's exact
@@ -2728,7 +2728,7 @@ Each was tested against the mock or a stand-in only; worth checking signed in.
   answered the look-alike question in the morning run and in its test. After
   migration_016, the next 14:00 UTC run should put up to 200 of the owner's
   875 look-alike pairs to Claude and keep them in `card_pairs`, and the
-  morning check should print the line; the 15:00 or 16:00 run should keep a
+  flashcards check should print the line; the 15:00 or 16:00 run should keep a
   `repeats` run in `eval_runs`.
 - **No card made twice** (2026-10-06). After migration_016, upload the same
   notes twice: the second should say no new cards and every class already

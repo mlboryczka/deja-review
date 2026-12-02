@@ -12,7 +12,7 @@
 //   when the owner presses "Check everyone now" in the Status window, through
 //   /api/admin-users?view=status&run=1.
 //
-// The morning check on the owner's Mac (scripts/status-check.mjs --everyone)
+// The flashcards check on the owner's Mac (scripts/status-check.mjs --everyone)
 // runs the same checks, read-only, and reads the kept reports.
 //
 // Since 2026-10-06 the daily run first asks Claude about cards in study that
@@ -24,7 +24,7 @@
 // per day (LOOKALIKES_PER_DAY); what isn't asked waits for the next morning,
 // and the report says how many. No button anywhere starts it. Nothing here
 // writes anything but status_reports and those verdicts, and the verdicts
-// only from the daily run: the morning check on the Mac and "Check everyone
+// only from the daily run: the flashcards check on the Mac and "Check everyone
 // now" only read.
 
 import { runStatusChecks, lookalikes, LOOKALIKES_PER_DAY } from "../../src/lib/statusChecks.js";
