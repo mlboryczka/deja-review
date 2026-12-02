@@ -11,7 +11,7 @@
 //       the owner.
 //   node scripts/answer-decisions.mjs --unsettled --json
 //       Read only. The answers waiting on the owner, one per answer, for the
-//       Morning review page's Decide cards: a student's answer Claude was
+//       Daily Review page's Decide cards: a student's answer Claude was
 //       unsure about, or one a student pressed Accept anyway on after Claude
 //       said no. Each has the `id` that --decide takes.
 //   node scripts/answer-decisions.mjs --apply [--skip <table>:<id> ...]
@@ -19,7 +19,7 @@
 //       marks in the Status window, and their own presses as the marking test
 //       reads them (ownerCall). Run once, after the owner has seen the counts.
 //   node scripts/answer-decisions.mjs --decide <id> accept|reject
-//       The owner's answer on a Morning review card: kept on that verdict as
+//       The owner's answer on a Daily Review card: kept on that verdict as
 //       the owner's call (so the marking test uses it) and written as the
 //       decision for every student.
 //

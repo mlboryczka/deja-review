@@ -107,14 +107,14 @@ The checks are one file, used in these places:
   Claude's verdicts on look-alike cards included (Spanish ones are kept in
   `es_card_pairs`, migration_040). The reports are kept, each saying which
   deck it is about (the in-app Status window, which used to show them, was
-  removed on 2026-10-06). The morning check on the owner's Mac runs the same
+  removed on 2026-10-06). The flashcards check on the owner's Mac runs the same
   checks on every student's decks, naming a Spanish problem "(Spanish)"
   after the student.
 - **In the terminal**, as a script that runs the checks on any student's live
   record and only reads.
 - **On the owner's test app, every morning** (added 2026-10-14). Vercel runs
   scheduled jobs only on the students' app, so the server's daily run always
-  uses the students' version of the checks. The morning check on the owner's
+  uses the students' version of the checks. The flashcards check on the owner's
   Mac therefore also runs the test app's version, from the testing branch, on
   the owner's record, since the owner is the only one using the test app. Its
   problems are named "Test app:" and remembered separately. It also runs the
@@ -156,7 +156,7 @@ tables (`exercise_disputes` and `exercise_answers`), each marked with the
 French answer key (`src/lib/frenchMarking.js`) and Claude's French
 instructions. Nobody had answered a French exercise by that day, so French
 cases come as he disputes French answers. The run counts each language apart,
-and the morning check shows Spanish and French on lines of their own. The
+and the flashcards check shows Spanish and French on lines of their own. The
 code is also tested with a stand-in for Claude (`tests/suites/marking-checks.mjs`,
 `tests/suites/es-exercises.mjs`, `tests/suites/es-dialogues.mjs` and
 `tests/suites/fr-exercises.mjs`).
@@ -252,7 +252,7 @@ all the code that turns Claude's reply into cards. Results are kept per
 version, so a new version can be compared with the last. There is no button to
 press.
 
-The morning check raises a case only when a case that passed before a change of version
+The flashcards check raises a case only when a case that passed before a change of version
 fails after it. Claude can answer the same question differently from one run
 to the next, and a review of the first design found that a few borderline
 cases would have lit the warning most weeks by chance. Cases Claude gets wrong
@@ -323,7 +323,7 @@ failed.
   `api/_lib/markingChecks.js`: the test of the Exercises and Dialogues
   marking, in both languages;
   `api/_lib/evalRuns.js` decides when they are due,
-  and `api/_lib/evalStatus.js` which cases the morning check raises
+  and `api/_lib/evalStatus.js` which cases the flashcards check raises
 - `scripts/status-check.mjs`: the checks from the terminal
 - `tests/simulate/`: the simulated students
 - `.github/workflows/tests.yml`: the tests on every push

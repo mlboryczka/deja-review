@@ -25,7 +25,7 @@
 --
 -- Nothing existing is changed: no card, answer or schedule is touched. Run it
 -- once in Supabase's SQL editor; running it again is safe. Until it is run,
--- the daily run checks French as before and skips Spanish, and the morning
+-- the daily run checks French as before and skips Spanish, and the flashcards
 -- check says this migration is needed.
 
 -- 1. Which deck a kept report is about.

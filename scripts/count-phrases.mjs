@@ -19,10 +19,10 @@
 //
 // The data is on this Mac, too big for the repo:
 //   Lexique 3.83 (CC BY-SA 4.0, New & Pallier, lexique.org), the forms of
-//     French words: ~/.claude/scheduled-tasks/morning-check/data/lexique/Lexique383.tsv
+//     French words: ~/Desktop/Projects/daily-review/checks/flashcards/data/lexique/Lexique383.tsv
 //   OpenSubtitles 2018, French (P. Lison & J. Tiedemann 2016, from the OPUS
 //     project, opus.nlpl.eu), the subtitles:
-//     ~/.claude/scheduled-tasks/morning-check/data/opensubtitles/fr.txt.gz
+//     ~/Desktop/Projects/daily-review/checks/flashcards/data/opensubtitles/fr.txt.gz
 //
 // Without --apply it only reads. With it, it writes said_per_million and
 // said_counted_at on the student's own cards, through set_said(), and nothing
@@ -53,7 +53,7 @@ if (APPLY && LINES !== Infinity) {
   console.error("--apply can't be used with --lines: counts from part of the subtitles must not be saved.");
   process.exit(1);
 }
-const DATA = path.join(os.homedir(), ".claude", "scheduled-tasks", "morning-check", "data");
+const DATA = path.join(os.homedir(), "Desktop", "Projects", "daily-review", "checks", "flashcards", "data");
 const LEXIQUE = argVal("--lexique") || path.join(DATA, "lexique", "Lexique383.tsv");
 const SUBTITLES = argVal("--subtitles") || path.join(DATA, "opensubtitles", "fr.txt.gz");
 

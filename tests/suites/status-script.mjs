@@ -8,7 +8,7 @@
 // for the two checks of the deck (2026-10-06): Claude's verdicts on look-alike
 // cards, the owner's corrections and why cards were taken out, with a card in
 // the deck twice and a deleted card back each failing their check. And the
-// morning check, --everyone: every student, what the server's daily run last
+// flashcards check, --everyone: every student, what the server's daily run last
 // asked Claude about look-alikes, and the three tests of Claude's work with
 // any slip named. Also: --email names another account or none; --record keeps
 // what was raised, so the next morning it says "Nothing new"; a daily run that
@@ -109,10 +109,10 @@ const BASE = `http://127.0.0.1:${server.address().port}`;
 // Runs the script. ADMIN_EMAIL is a space: set, so a .env.local can't fill it
 // in, and blank, so the script falls back to VITE_ADMIN_EMAIL (which a test
 // that wants no address blanks the same way, with a space). HOME is a
-// fresh folder, so the morning check's list of problems already raised
+// fresh folder, so the flashcards check's list of problems already raised
 // (kept under the home folder) is this run's own, never the owner's.
 const HOME = mkdtempSync(join(tmpdir(), "status-script-home-"));
-const RAISED = join(HOME, ".claude", "scheduled-tasks", "morning-check", "raised.json");
+const RAISED = join(HOME, "Desktop", "Projects", "daily-review", "checks", "flashcards", "raised.json");
 function run(args = [], env = {}) {
   return new Promise((resolve) => {
     // The simulated student follows today's rules from its first day.
@@ -249,7 +249,7 @@ console.log("\n  a card twice, and a deleted card back");
   state.pairs = pairsOf(rec.cards);
 }
 
-console.log("\n  the morning check: --everyone");
+console.log("\n  the flashcards check: --everyone");
 {
   state.requests = [];
   const run1 = (version, results, ranAt) => ({ id: `r-${version}-${ranAt}`, kind: "repeats", ran_at: ranAt, version, model: "m", cases: results.length, passed: results.filter((c) => c.got.every((v) => v === c.says)).length, summary: {}, results });
@@ -270,7 +270,7 @@ console.log("\n  the morning check: --everyone");
   ck("  naming a slip after a change to the question", /- Since the last change to how Claude is asked, it calls “ou” and “où” the same card, which it kept apart before\./.test(r.out));
   const slipLine = "Claude judging whether two look-alike cards are the same card: Since the last change to how Claude is asked, it calls “ou” and “où” the same card, which it kept apart before.";
   ck("  so something new needs looking at, and it exits 1",
-     (r.out.split("New since the last morning check")[1] || "").includes(`- ${slipLine}`) && /Something new needs looking at\./.test(r.out) && r.code === 1,
+     (r.out.split("New since the last flashcards check")[1] || "").includes(`- ${slipLine}`) && /Something new needs looking at\./.test(r.out) && r.code === 1,
      r.out.split("\n").slice(-2).join(" "));
   ck("  without --record the list of problems raised is only read", !existsSync(RAISED));
   const recorded = await run(["--everyone", "--record"]);
@@ -278,7 +278,7 @@ console.log("\n  the morning check: --everyone");
   ck("--record keeps what was raised, so the next morning it is not new, and exits 0",
      recorded.code === 1 && existsSync(RAISED) && slipLine in JSON.parse(readFileSync(RAISED, "utf8")) &&
        (again.out.split("Raised with the owner before and still failing")[1] || "").includes(`- ${slipLine} (raised `) &&
-       !/New since the last morning check/.test(again.out) && /Nothing new: everything still failing was raised before\./.test(again.out) && again.code === 0,
+       !/New since the last flashcards check/.test(again.out) && /Nothing new: everything still failing was raised before\./.test(again.out) && again.code === 0,
      again.out.split("\n").slice(-3).join(" "));
   ck("it read Claude's verdicts and the corrections for every student", ["card_pairs", "parse_corrections", "status_reports", "eval_runs"].every((t) => state.requests.some((q) => q.path === `/rest/v1/${t}`)));
   ck("and only ever read, the free plans' size question included", writes(state.requests).length === 0 && state.requests.some((q) => q.path === "/rest/v1/rpc/plan_usage"), writes(state.requests).join(", "));
@@ -296,8 +296,8 @@ console.log("\n  the morning check: --everyone");
   // is printed beneath the line instead.
   const downLine = `${STUDENT}: the daily run couldn't ask Claude about look-alike cards`;
   ck("  under a line of its own, with the error itself beneath it",
-     (down.out.split("New since the last morning check")[1] || "").includes(`- ${downLine}\n      Claude couldn't be asked about 200: 529 overloaded`),
-     (down.out.split("New since the last morning check")[1] || "").split("\n").slice(0, 4).join(" / "));
+     (down.out.split("New since the last flashcards check")[1] || "").includes(`- ${downLine}\n      Claude couldn't be asked about 200: 529 overloaded`),
+     (down.out.split("New since the last flashcards check")[1] || "").split("\n").slice(0, 4).join(" / "));
   await run(["--everyone", "--record"]);
   state.reports[0].report.judging = { asked: 212, answered: 0, same: 0, left: 690,
     error: "Claude couldn't be asked about 212: 401 {\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_011CTd8\"}" };
@@ -305,7 +305,7 @@ console.log("\n  the morning check: --everyone");
   ck("the same failure the next morning, with another count and request id, was raised before: not new, and it exits 0",
      (nextDay.out.split("Raised with the owner before and still failing")[1] || "").includes(`- ${downLine} (raised `) &&
        nextDay.out.includes("      Claude couldn't be asked about 212: 401") &&
-       !/New since the last morning check/.test(nextDay.out) && nextDay.code === 0,
+       !/New since the last flashcards check/.test(nextDay.out) && nextDay.code === 0,
      nextDay.out.split("\n").slice(-6).join(" / "));
 
   // A daily run that didn't happen (code check 96): an old kept report was
@@ -316,7 +316,7 @@ console.log("\n  the morning check: --everyone");
     state.reports[0].report.judging = { asked: 200, answered: 200, same: 1, left: 675, error: null };
     const missed = await run(["--everyone"]);
     ck("a kept report from days ago is raised, with its date, and exits 1",
-       (missed.out.split("New since the last morning check")[1] || "").includes(`- ${STUDENT}: the daily run hasn't checked them since its last kept report\n      The last kept report is from 2026-10-14.`) && missed.code === 1,
+       (missed.out.split("New since the last flashcards check")[1] || "").includes(`- ${STUDENT}: the daily run hasn't checked them since its last kept report\n      The last kept report is from 2026-10-14.`) && missed.code === 1,
        missed.out.split("\n").slice(-6).join(" / "));
     ck("  and is worded 'on <date>', not 'this morning'", /student@example\.com, 2026-10-14: 200 pairs put to Claude on 2026-10-14\./.test(missed.out), missed.out.match(/student@example\.com, 2026[^\n]*/)?.[0]);
     state.reports[0].checked_at = keep;
@@ -333,9 +333,9 @@ console.log("\n  the morning check: --everyone");
   const withFb = await run(["--everyone"]);
   ck("open feedback is something new to look at, on one line, with Claude's review beneath it, and it exits 1",
      /Open feedback: 1\./.test(withFb.out) &&
-       (withFb.out.split("New since the last morning check")[1] || "").includes(`- ${fbLine}\n      Claude's review (app): One lesson card isn't counted. Brief: Count it.`) &&
+       (withFb.out.split("New since the last flashcards check")[1] || "").includes(`- ${fbLine}\n      Claude's review (app): One lesson card isn't counted. Brief: Count it.`) &&
        !withFb.out.includes("fixed already") && withFb.code === 1,
-     (withFb.out.split("New since the last morning check")[1] || "").split("\n").slice(0, 4).join(" / "));
+     (withFb.out.split("New since the last flashcards check")[1] || "").split("\n").slice(0, 4).join(" / "));
   await run(["--everyone", "--record"]);
   const fbAgain = await run(["--everyone"]);
   ck("  raised once: the next morning it is not new", (fbAgain.out.split("Raised with the owner before and still failing")[1] || "").includes(`- ${fbLine} (raised `) && fbAgain.code === 0);
@@ -360,7 +360,7 @@ console.log("\n  a fault in the record");
   const details = lines.slice(at + 1).filter((l, i, a) => a.slice(0, i + 1).every((x) => x.startsWith("  - "))).length;
   ck("--all lists all ten", details === 10 && !/and \d+ more/.test(all.out.split("[FAIL] Every answer")[1].split("\n[")[0]), `${details} listed`);
 
-  // The morning check of the owner's test app (2026-10-14): the admin's record
+  // The flashcards check of the owner's test app (2026-10-14): the admin's record
   // only, with this version's checks, its problems kept apart.
   state.requests = [];
   // The other account, listed first by the stand-in, gets a record of its own
@@ -379,7 +379,7 @@ console.log("\n  a fault in the record");
   const t = await run(["--test-app"]);
   Object.assign(state, savedState);
   state.otherDeals = []; state.otherSettings = [];
-  const problems = (t.out.split("New since the last morning check")[1] || "").split("\n").map((l) => l.trim()).filter((l) => l.startsWith("- Test app:"));
+  const problems = (t.out.split("New since the last flashcards check")[1] || "").split("\n").map((l) => l.trim()).filter((l) => l.startsWith("- Test app:"));
   ck("--test-app judges the admin's record, as the test app's, and not other accounts'",
      /^The test app \(dejareview-mlb\.vercel\.app\), judged by its own version of the checks:\n\n {2}student@example\.com:/.test(t.out) && !t.out.includes("other@example.com") && !t.out.includes(OTHER_ID),
      t.out.split("\n")[0]);
@@ -387,12 +387,12 @@ console.log("\n  a fault in the record");
      problems.length > 0 && problems.every((l) => l.startsWith("- Test app: student@example.com:")), problems.slice(0, 2).join(" | "));
   ck("  every check, and each failure named as the test app's, exiting 1",
      /\[FAIL\] Every answer was scheduled the way FSRS says/.test(t.out) &&
-       (t.out.split("New since the last morning check")[1] || "").includes("- Test app: student@example.com: Every answer was scheduled the way FSRS says: ") && t.code === 1,
-     (t.out.split("New since the last morning check")[1] || "").split("\n")[1]);
+       (t.out.split("New since the last flashcards check")[1] || "").includes("- Test app: student@example.com: Every answer was scheduled the way FSRS says: ") && t.code === 1,
+     (t.out.split("New since the last flashcards check")[1] || "").split("\n")[1]);
   ck("  and nothing the --everyone run already says: Claude's tests, feedback, free plans",
      !/Claude's marking of typed answers|Open feedback|Free plans/.test(t.out));
   ck("  only ever reading", state.requests.length > 0 && writes(state.requests).length === 0, writes(state.requests).join(", "));
-  const RAISED_TEST = join(HOME, ".claude", "scheduled-tasks", "morning-check", "raised-test-app.json");
+  const RAISED_TEST = join(HOME, "Desktop", "Projects", "daily-review", "checks", "flashcards", "raised-test-app.json");
   const before = existsSync(RAISED) ? readFileSync(RAISED, "utf8") : null;
   await run(["--test-app", "--record"]);
   const kept = JSON.parse(readFileSync(RAISED_TEST, "utf8"));
@@ -416,7 +416,7 @@ console.log("\n  the test app's Spanish deck");
     answers: rec.answers.map((a) => (bad.includes(a) ? { ...a, due_after: new Date(Date.parse(a.due_after) + 10 * 86400000).toISOString() } : a)),
     cards: rec.cards, deals: rec.deals,
   };
-  const RAISED_TEST = join(HOME, ".claude", "scheduled-tasks", "morning-check", "raised-test-app.json");
+  const RAISED_TEST = join(HOME, "Desktop", "Projects", "daily-review", "checks", "flashcards", "raised-test-app.json");
   const before = existsSync(RAISED_TEST) ? readFileSync(RAISED_TEST, "utf8") : null;
   const t = await run(["--test-app", "--record"]);
   state.es = null;
@@ -428,7 +428,7 @@ console.log("\n  the test app's Spanish deck");
   if (before === null) rmSync(RAISED_TEST, { force: true }); else writeFileSync(RAISED_TEST, before);
 }
 
-console.log("\n  every student's Spanish deck, in the morning check (2026-12-01)");
+console.log("\n  every student's Spanish deck, in the flashcards check (2026-12-01)");
 {
   // The same fault as on the test app's Spanish deck, now found by --everyone
   // for every student, as their French decks are.

@@ -1,7 +1,7 @@
-// What the morning check needs from the tests of Claude's work
+// What the flashcards check needs from the tests of Claude's work
 // (api/_lib/evalRuns.js): for each test, its last run and the cases a change
 // to how Claude is asked made it get wrong, named in plain words. Read with the
-// service role by the morning check (scripts/status-check.mjs --everyone).
+// service role by the flashcards check (scripts/status-check.mjs --everyone).
 //
 //   answers  Claude's marking of typed answers
 //   notes    Claude reading class notes into cards, French and (since

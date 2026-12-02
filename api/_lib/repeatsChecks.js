@@ -5,7 +5,7 @@
 //
 // Every card-writer asks Claude whether a new card that looks like one the
 // student has is "the same card to learn, or different"
-// (api/_lib/sameCardQuestion.js), and the morning check asks it about cards
+// (api/_lib/sameCardQuestion.js), and the flashcards check asks it about cards
 // already in study (api/_lib/statusDaily.js). A wrong "same" loses a card; a
 // wrong "different" makes one twice. The owner asked to "make sure the
 // evaluation harness is catching this properly", so the question is tested
@@ -171,7 +171,7 @@ export async function runRepeatsTest({ store, apiKey, deadline = Infinity, ask =
 }
 
 // What a case Claude now gets wrong looks like, in plain words, for the
-// morning check and the red dot (api/_lib/evalStatus.js).
+// flashcards check and the red dot (api/_lib/evalStatus.js).
 export function repeatsSlip(c) {
   const pair = `“${c.a?.front}” and “${c.b?.front}”${courseOfCase(c) === "es" ? " (Spanish cards)" : ""}`;
   return c.says === "same"

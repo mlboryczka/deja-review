@@ -42,7 +42,7 @@ for (const student of students) {
     const t = Date.now();
     const run = simulate({ days, seed, student, messy });
     const end = Date.parse(run.answers.at(-1).answered_at) + 3600000;
-    // Claude's verdicts on look-alike cards as the morning check keeps them,
+    // Claude's verdicts on look-alike cards as the flashcards check keeps them,
     // from a stand-in that calls every pair different; no corrections.
     const report = runStatusChecks({
       answers: run.answers, deals: run.deals, cards: run.cards, settings: run.settings,

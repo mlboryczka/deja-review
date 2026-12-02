@@ -2,7 +2,7 @@
 // sentences the owner says in his live classes with Laura, recorded in Wispr,
 // kept as answers so they count on Spanish Stats.
 //
-// The morning review's nightly run reads each new class in the Wispr folder
+// The Daily Review's nightly run reads each new class in the Wispr folder
 // "Spanish (Laura)", matches each sentence he said to its app item, and marks
 // it from Laura's reaction (her last word decides: accepted or moved on is
 // Right; corrected, gave him a word, or he asked for help is Wrong). This

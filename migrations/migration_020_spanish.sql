@@ -5,7 +5,7 @@
 -- The owner asked for a Spanish module: the 23-lesson Latin American Spanish
 -- course (adapted from Laura Caufour's LFL METHOD) as lessons in the app,
 -- studied the way the French lessons are. A Spanish card can't live in
--- user_cards: the students' app, the morning check, the cahier sync, the
+-- user_cards: the students' app, the flashcards check, the cahier sync, the
 -- repeat clean-up and the daily FSRS fit all read that table as the French
 -- deck, so a Spanish card there would come up in French study and be judged
 -- as French.

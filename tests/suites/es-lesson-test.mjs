@@ -257,7 +257,7 @@ console.log("\nA failed retest puts the lesson back into the daily cards");
 // Owner, 2026-11-29: test card answers count as normal reviews, scored from
 // the card's last answer of any kind, practice included, so practising just
 // before a test earns no extra credit. The replay of a card's answers (the
-// morning check, a refit) must come to the same.
+// flashcards check, a refit) must come to the same.
 console.log("\nA test card's answer is scored from its last answer of any kind");
 {
   const { buildHistories, replayHistory } = await import("../../src/lib/fsrsHistory.js");

@@ -23,7 +23,7 @@
 --
 -- Nothing is dropped or renamed: the old rule stays, and this one narrows it.
 -- Existing feedback is not touched, read or changed. The server's own scripts
--- (the morning check, resolve-feedback) use the service role, which these
+-- (the flashcards check, resolve-feedback) use the service role, which these
 -- rules don't apply to, so they work as before.
 --
 -- WHAT IT DOES TO THE APPS
