@@ -88,11 +88,14 @@ function storeFor(userId) {
       s.latest = { ...s.latest, [answer.key]: answer };
       s.emit();
     };
-    // "Start again": what this page holds for one exercise goes, but for an
-    // answer still being marked. The saved rows stay; shownAnswer hides them.
+    // "Start again": this page stops showing what it holds for one exercise,
+    // but for an answer still being marked. The saved rows stay; shownAnswer
+    // hides them. The answers stay in the store, marked `cleared`, because a
+    // lesson's test reads the same store: taking them out made an open test
+    // lose its answers to that exercise (2026-12-03).
     s.clearExercise = (prefix) => {
       const kept = {};
-      for (const [k, a] of Object.entries(s.latest)) if (!k.startsWith(prefix) || a.pending) kept[k] = a;
+      for (const [k, a] of Object.entries(s.latest)) kept[k] = !k.startsWith(prefix) || a.pending ? a : { ...a, cleared: true };
       s.latest = kept;
       s.emit();
     };
@@ -188,6 +191,7 @@ const shownAnswer = (latest, again, lessonId, n, key, today = startOfLocalDay())
   const a = latest[key];
   if (!a) return null;
   if (a.pending) return a;
+  if (a.cleared) return null;
   const from = again[`${lessonId}/${n}`];
   return at(a.answeredAt) < today || (from && at(a.answeredAt) <= at(from)) ? null : a;
 };

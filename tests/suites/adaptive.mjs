@@ -69,6 +69,11 @@ console.log("\n  a day counts as behind only with due cards really left undone (
   };
   ck("a word's other way held back for the next day: not behind",
      leftDueCards([habiter], { now: at(6, 9), direction: "mix" }) === false);
+  // The French side answered again on Friday morning, before the check: its
+  // last answer no longer says Thursday, and the English side was counted as
+  // left undone (2026-12-03).
+  ck("the other way answered again this morning: still not behind",
+     leftDueCards([{ ...habiter, last_review: iso(at(6, 8)), next_due_at: iso(at(9, 9)) }], { now: at(6, 9), direction: "mix" }) === false);
   const skipped = { ...habiter, last_review: iso(at(2, 8)), next_due_at: iso(at(5, 7)) };
   ck("the same word not studied at all on Thursday: behind",
      leftDueCards([skipped], { now: at(6, 9), direction: "mix" }) === true);
