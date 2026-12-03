@@ -1,251 +1,330 @@
 # Class notes to flashcards
 
-Most of a student's cards come from their *cahier*, the notebook they keep with
-their teacher. Here the teacher and the student keep it together in a Google
-Doc, one block per class, each starting with its date, such as "Le 24
-septembre 2026". A class held over two days, "Le 28 et 29 septembre 2026",
-is one class, dated its first day. Claude reads each class and turns it into
-cards.
+Most of a student's cards come from their *cahier*, the French word for the
+notebook they keep with their teacher. In this app, the teacher and the
+student keep the cahier together in a Google Doc. The doc has one block per
+class, and each block starts with the class's date, such as "Le 24 septembre
+2026". A class held over two days, such as "Le 28 et 29 septembre 2026",
+counts as one class and takes the date of its first day. Claude, the AI model
+the app uses, reads each class and turns it into cards.
 
-## Three ways in
+## Where cards come from
 
-- **Linking the Google Doc.** The student pastes the doc's link once, and from
-  then on each new class becomes cards by itself.
+- **Linking the Google Doc.** The student pastes the doc's link once. From
+  then on, the app turns each new class into cards without the student doing
+  anything.
 - **Uploading.** The student pastes the notebook's text, or drops in a .txt,
-  .pdf or .docx file, under "Upload document" in the profile menu. Uploading
-  an updated notebook reads only what is new in it.
-- **The tutor.** Cards the tutor suggests during a conversation can be added
-  with a click.
+  .pdf or .docx file, under "Upload document" in the profile menu. When the
+  student uploads an updated notebook, the app reads only the parts that are
+  new.
+- **The tutor.** The tutor is a chat with Claude inside the app. During a
+  conversation, the student can add a card the tutor suggests with one click.
 
-Lessons are a fourth source, described below.
+Lessons are a fourth source of cards. They are described under "Lessons"
+below.
 
-Podcasts is a fifth. The owner has it everywhere, and anyone signed in on
-the test app has it there. Under each passage of an RFI episode, the words worth learning, such as
-"un cortège" (a protest march), each have an "Add to my cards" button. The
-card it makes is an ordinary one, checked against the student's cards by the
-same rule as every other way in: a word they already have adds nothing, and
-a card they removed stays removed. Like a card from the tutor, it counts as
-one of the student's own, dated by the day it was added.
+Podcasts are a fifth source. Only the owner, who runs the app and studies
+with it, can open Podcasts. This is true on both the students' app and the
+test app, where the owner tries out changes. Under each passage of an episode
+from RFI (Radio France Internationale), each word worth learning, such as "un
+cortège" (a protest march), has an "Add to my cards" button. The button makes
+an ordinary card. The app checks the new card against the student's cards by
+the same rule as every other source: a word the student already has adds
+nothing, and a card the student removed stays removed. Like a card from the
+tutor, a podcast card counts as one of the student's own cards, and it is
+dated by the day it was added.
 
 ## The linked notebook
 
-The owner (who runs the app and studies with it) set these rules for the
-linked notebook:
+The owner set these rules for the linked notebook:
 
-- A new class becomes cards straight away, with no review step.
-- Each line of the notes is read once. A line added to an old class is read
-  on its own; deleting a line changes nothing, because its card already
-  carries the student's history.
-- A word taught again keeps its card and gains the new class's date. Reading
-  the notes never rewrites a card's front, back, schedule or answers.
-- Nothing is ever deleted.
-- The owner pays for the reading, not the student.
+- The app turns a new class into cards straight away. Nobody reviews the
+  cards first.
+- Claude reads each line of the notes once. A line added to an old class is
+  read on its own. Deleting a line from the notes changes nothing in the
+  deck, because the line's card already holds the student's answers.
+- When a class teaches a word again, the word keeps its card, and the card
+  gains the new class's date. Reading the notes never rewrites a card's
+  front, back, schedule or answers.
+- Reading the notes never deletes a card.
+- The owner pays for Claude's reading of the notebook, so the student pays
+  nothing for it.
 
-The app looks for new classes when the student opens it (at most once an
-hour), and a scheduled job on the server reads the linked docs once a day
-whether or not anyone opens the app. Reading the doc costs nothing. Only new
-lines are sent to Claude (Haiku 4.5), with the rest of their class so it has
-the context. The doc must be shared as "anyone with the link can view",
-because the server reads it without signing in to Google.
+The app looks for new classes each time the student opens it, at most once an
+hour. A scheduled job on the server, the daily job, also reads every linked
+doc once a day, whether or not anyone opens the app. Getting the doc's text
+from Google costs nothing. Only the new lines go to Claude's Haiku 4.5 model,
+together with the rest of their class, so that Claude has the context. The
+student must share the doc as "anyone with the link can view", because the
+server reads it without signing in to Google.
 
 ## One card per thing to learn
 
-Claude writes the same line a little differently each time it reads it: a
-full stop, a capital, "ne" dropped, the feminine added. In September a whole
-notebook uploaded a second time was read again from the top, and the owner
-ended up with 73 cards that repeated another one. The owner's rule since then:
-"there should be NO duplicates from reuploading an updated cahier".
+Claude writes the same line a little differently each time it reads it. It
+may add a full stop or a capital letter, drop "ne", or add the feminine form.
+In September, the owner uploaded a whole notebook a second time, and the app
+read it again from the top. The owner ended up with 73 cards that each
+repeated another card. Since then, the owner's rule has been: "there should be
+NO duplicates from reuploading an updated cahier".
 
-- **Each line is read once, however the notes come in.** The app keeps one
-  record per student of every line of their notes it has read: a short
-  fingerprint of each line, grouped by class. The linked doc, the daily
-  check, an upload, a second upload of the same notebook, relinking, and
-  linking a copy of the doc all share it. An unchanged notebook uploaded again
-  asks Claude nothing and adds nothing. A class whose date line is corrected
-  is known by its lines, even when its old or new date is another class's
-  too, so it isn't read again. The first time, the record fills itself from
-  the classes already on the student's cards, except that lines added to a
-  class since the linked doc last read it, and on no card, are still read.
-  Only the doc's own text can show that a class changed since: pasted text
-  or a file never matches it exactly, so an upload leaves such a class to the
-  next sync.
-- **One reading at a time.** The daily check and an upload can't read the
-  same student's notes at the same moment; the second is told to wait.
-- **Saved together.** The new cards and the record of the lines read are
-  saved in one step, so a failure can't leave the cards saved and the lines
-  marked unread, which is how the next reading used to add new spellings
-  beside them.
-- **A word written another way is the card the student already has.** A new
-  card is compared with every card the student has, those out of study and
-  the lessons' cards included. Small differences that never change what is
-  learnt (capitals, a final full stop, an article of the same gender, a label
-  like "(adj)", "œ" for "oe") settle it at once. A closer call, such as "le
-  cas" beside "un cas", "après" beside "ensuite / après", "rater /
-  manquer" beside "manquer / rater", or a typo fixed, is put to Claude as one
-  question: the same card to learn, or different?
-- **A card that is one item of another card's list is that card.** "à
-  l'heure" beside "à temps / à l'heure" is one card twice (the owner's
-  decision). When the English agrees word for word it is settled at once;
-  otherwise Claude is asked, and told so. It works one way only: a new item
-  joins the list card the student has, but a new list card never joins one of
-  its items. If "taper" is in the deck and a class teaches "frapper, taper",
-  "taper" gains the date and "frapper" becomes a card. Before, the list only
-  added a date to "taper", and "frapper" was lost. A word on the list that is
-  only the feminine or plural of the one the student has is that card: "bon,
-  bonne" beside "bon" only adds a date. Kept apart: a word inside a
-  sentence ("en fait" and "En fait, ça veut dire que"), different words
-  grouped on one card ("amener" and "se lever, acheter, amener"), and another
-  meaning of the same spelling ("fin" (the end) and "fin, fine" (thin)).
-  Claude is told what stays apart: "ou" and "où", "la poste" (the post office)
-  and "le poste" (the job), "fin" (the end) and "fin (adj)" (thin), a "(fam)"
-  meaning beside the ordinary one. If the question can't be answered, those
-  cards wait for the next reading rather than going in twice. The morning
-  status check uses the same rule and question on the deck itself, and fails
-  if a card is in it twice or a card the student removed is back
-  ([Evaluation harness](evaluation-harness.md)).
-- **A match only adds the date.** The card keeps its French, English,
-  category, schedule and answers, and stays in or out of study as it was.
-- **Another meaning of a word the student has joins that card.** When a class
-  teaches French the student already has as a card, word for word, and Claude
-  answers that the meaning is different ("un avocat", "a lawyer", beside "un
-  avocat", "an avocado"), the new meaning is added to that card's English,
-  and the card shows each meaning on its own numbered line: "(1) an avocado"
-  and "(2) a lawyer". Two meanings of one word in the same reading make one
-  card the same way. The card keeps its schedule and answers. This is the
-  owner's rule of 2026-11-30, for Spanish from then and for French since
-  2026-12-01. Before, French made a second card labelled with its English,
-  "un avocat (a lawyer)". A phrase added from Podcasts still does that, since
-  that button only adds new cards.
+- **Claude reads each line once, however the notes come in.** For each
+  student, the app keeps a record of every line of their notes that Claude
+  has read. The record holds a short fingerprint of each line, grouped by
+  class. A fingerprint is a short code worked out from the line's text, so
+  the same line always gives the same code. Every way of reading the notes
+  uses this one record: the linked doc, the daily job, an upload, a second
+  upload of the same notebook, linking the doc again, and linking a copy of
+  the doc. When the student uploads an unchanged notebook again, the app asks
+  Claude nothing and adds nothing.
+
+  When the student corrects a class's date line, the app still recognises
+  the class by its lines, so Claude doesn't read the class again. This holds
+  even when the old or new date also belongs to another class.
+
+  The first time the app uses the record for a student, it fills the record
+  from the classes already on the student's cards. One kind of line is still
+  read: a line added to a class since the linked doc was last read, if no
+  card holds it yet. Only the doc's own text can show that a class has
+  changed since that last reading. Pasted text or an uploaded file never
+  matches the doc's text exactly, so an upload leaves such a class for the
+  next reading of the linked doc.
+- **One reading at a time.** The daily job and an upload can't read the same
+  student's notes at the same moment. Whichever one starts second is told to
+  wait.
+- **Saved together.** The app saves the new cards and the record of the lines
+  read in one step. A failure therefore can't leave the cards saved while
+  their lines are still marked unread. If that happened, the next reading
+  would add the same words again, spelled a little differently, beside the
+  saved cards.
+- **A word written another way is the card the student already has.** The app
+  compares each new card with every card the student has, including cards
+  taken out of study and cards from lessons. Some differences never change
+  what the student learns: capital letters, a final full stop, an article of
+  the same gender, a label such as "(adj)", or "œ" written as "oe". When
+  those are the only differences, the app treats the new card as the
+  existing card at once. For a closer call, the app asks Claude one question:
+  is this the same card to learn, or a different one? Examples of closer
+  calls are "le cas" beside "un cas", "après" beside "ensuite / après",
+  "rater / manquer" beside "manquer / rater", and a corrected typo.
+- **A card that is one item of another card's list is that card.** By the
+  owner's decision, "à l'heure" beside "à temps / à l'heure" is the same card
+  twice. When the English sides match word for word, the app settles the
+  match at once. Otherwise the app asks Claude the same-or-different question
+  and tells Claude that one card is an item of the other card's list.
+
+  The rule works in one direction only. A new single item joins the list card
+  the student already has, but a new list card never joins a card that holds
+  one of its items. For example, if "taper" is in the deck and a class
+  teaches "frapper, taper", "taper" gains the class's date and "frapper"
+  becomes a new card. Without this rule, the list would only add a date to
+  "taper", and "frapper" would never become a card. A word on the list that
+  is only the feminine or plural form of the student's card counts as that
+  card: "bon, bonne" beside "bon" only adds a date.
+
+  Three kinds of pair stay apart:
+
+  - A word stays apart from a sentence that contains it, such as "en fait"
+    and "En fait, ça veut dire que".
+  - A word stays apart from a card that groups different words, such as
+    "amener" and "se lever, acheter, amener".
+  - Two meanings of the same spelling stay apart, such as "fin" (the end) and
+    "fin, fine" (thin).
+
+  Claude's question also names pairs that stay apart: "ou" and "où", "la
+  poste" (the post office) and "le poste" (the job), "fin" (the end) and "fin
+  (adj)" (thin), and a meaning marked "(fam)", for familiar speech, beside
+  the ordinary meaning. If Claude can't answer the question, those cards wait
+  for the next reading, so that they don't go into the deck twice. The
+  morning status check uses the same rule and the same question on the deck
+  itself. The check fails if a card is in the deck twice, or if a card the
+  student removed has come back ([Evaluation harness](evaluation-harness.md)).
+- **A match only adds the date.** When a new card matches a card the student
+  has, the app only adds the class's date to the existing card. That card
+  keeps its French, English, category, schedule and answers. It also stays in
+  study or out of study, as it was.
+- **Another meaning of a word the student has joins that card.** Sometimes a
+  class teaches French that matches one of the student's cards word for word,
+  and Claude answers that the meaning is different. For example, a class
+  teaches "un avocat" meaning "a lawyer", and the student already has "un
+  avocat" meaning "an avocado". The app then adds the new meaning to that
+  card's English side. The card shows each meaning on its own numbered line:
+  "(1) an avocado" and "(2) a lawyer". When one reading finds two meanings of
+  one word, they make one card in the same way. The card keeps its schedule
+  and answers. The owner set this rule on 2026-11-30. It has applied to
+  Spanish since that day and to French since 2026-12-01. Before 2026-12-01,
+  French made a second card labelled with its English, such as "un avocat (a
+  lawyer)". A phrase added from Podcasts makes such a second card, because
+  the Podcasts button only adds new cards.
 
 ## Removing a card
 
-Removing a card takes it out of study and keeps it, with its answers and the
-reason. Because it is still a card the student has, the same word in a later
-class only adds its date to it, and a lesson doesn't bring it back. Deleting
-used to erase the card and its answers, and the next upload made it again.
+When a student removes a card, the app takes the card out of study and keeps
+it, with its answers and the reason it was removed. The removed card still
+counts as one of the student's cards. So when the same word comes up in a
+later class, the app only adds the class's date to the removed card, and a
+lesson doesn't bring the card back. Deleting the card instead would erase its
+answers, and the next upload would make the card again.
 
-"Replace my existing deck", ticked on an upload, takes out of study the cards
-from classes that aren't in the upload, and keeps them. A card the student
-has answered, either way round, always stays in study, and the message says
-how many did. A later Replace upload
-that has their class again brings them back, unless the same card is in study
-by then (a lesson's copy of it, say), which gains their class dates instead.
-Lesson cards, and cards the student added from the tutor or a podcast, are
-left alone. Until the database update that came with this (migration_016) is
-run, Replace takes nothing out, and the upload's message says so.
+An upload has a "Replace my existing deck" option. When the student ticks it,
+the app takes out of study the cards from classes that aren't in the upload,
+and keeps those cards. A card the student has answered in either direction
+(French to English or English to French) always stays in study. The upload's
+message says how many cards stayed in study for that reason. A later upload
+with the Replace option ticked that includes their class again brings those
+cards back. The exception is a card that is already in study again in another
+copy by then, such as a lesson's copy of the same card. That copy gains the
+class dates instead. The Replace option leaves lesson cards alone, and it
+also leaves alone cards the student added from the tutor or a podcast. Until
+`migration_016`, the database update for this feature, has been run, the
+Replace option takes nothing out, and the upload's message says so.
 
-After an upload, the message says what was added, which classes were already
-read, and, by date, any class Claude couldn't read (upload the same notes
-again to add it) or whose cards wait on the same-or-different question.
+After an upload, the app's message says what was added and which classes had
+already been read. The message also lists by date any class Claude couldn't
+read, and any class whose cards are waiting for an answer to the
+same-or-different question. To add a class Claude couldn't read, the student
+uploads the same notes again.
 
-When a lesson drops a card that a word from the student's notes had landed
-on, the card stays, as one of the student's own. A lesson never takes over a
-card of the student's own that is out of study.
+Sometimes a word from the student's notes matches a lesson card, so the
+reading adds a class date to the lesson card. If the lesson later drops that
+card, the card stays in the deck as one of the student's own cards. A lesson
+never takes over a card of the student's own that is out of study.
 
 ## What becomes a card
 
-Only what can be answered by typing becomes a card. A word, phrase or example
-sentence becomes a card. A conjugation table becomes one drill per form, such
-as "vivre → je" with the answer *vis*, and the table itself is dropped. A
-grammar rule or a pronunciation note makes no card, because there is no single
-answer to type. This is in Claude's instructions, and it is enforced again in
-code on every path, so a card that slips past the instructions is still caught.
+A card is made only from something the student can answer by typing. A word,
+a phrase or an example sentence becomes a card. A conjugation table becomes
+one drill card per form, such as "vivre → je" with the answer *vis*, and the
+table itself makes no card. A grammar rule or a pronunciation note makes no
+card, because it has no single answer to type. Claude's instructions say
+this, and the code checks it again for every source of cards. The code
+therefore catches a card that Claude makes against its instructions.
 
-A bad card does more harm than a missing one, because FSRS records a recall
-that never happened. Three kinds of bad card are handled:
+A bad card does more harm than a missing card, because FSRS then records a
+recall that never happened. FSRS is the method the app uses to schedule each
+card's next review. The app handles three kinds of bad card:
 
-- **The answer showing on the question side.** Class notes often carry a
-  translation, as in "je suis allé (I went)". When a bracket on the French side
-  repeats a word of the English answer, it is removed before the card is shown.
+- **The answer showing on the question side.** Class notes often include a
+  translation, as in "je suis allé (I went)". When a bracket on the French
+  side repeats a word of the English answer, the app removes the bracket
+  before it shows the card.
 - **One card teaching two words.** "les frais" (costs) and "frais" (fresh) can
-  end up on one card, which then has no single right answer. Claude's
-  instructions for the linked notebook and for the tutor forbid such cards. For
-  older ones, a script finds likely cases and asks Claude whether to split each
-  one; the original card keeps its history as the first meaning, and the other
-  meanings become new cards.
+  end up on one card, and that card then has no single right answer. Claude's
+  instructions for the linked notebook and for the tutor forbid such cards.
+  For older cards, a script finds likely cases and asks Claude whether to
+  split each one. When a card is split, the original card keeps its history
+  as the first meaning, and each other meaning becomes a new card.
 - **A grammar card that doesn't say what to type.** Every grammar card has a
-  short line above the question saying what is wanted, such as "Present tense,
-  with je".
+  short line above the question. The line says what the student should type,
+  such as "Present tense, with je".
 
 ## Lessons
 
-Lessons are fixed sets of cards with notes, the same for every student. There
-are seven. Six come from Laura Caufour's LFL METHOD course: the imperative, and
-her beginner lessons 1 to 5. The seventh, *Adjectif ou adverbe ?*, was written
-for the app and approved card by card.
+Lessons are fixed sets of cards, the same for every student. The French
+lessons number 34:
 
-- The notes sit beside the card while the student answers: tables, contrasts,
-  and the mistakes students commonly make.
-- The five beginner lessons come up in every student's daily cards from the
-  start. The other two come up once the student switches them on, or answers
-  a card inside them. Any lesson can be switched off again.
-- Each lesson card is identified by its original wording, so a card can be
-  reworded later without anyone losing its history.
-- When a lesson changes, every deck gets the new cards the next time it loads.
-  A card the lesson drops is removed if the student never answered it, and
-  archived with its answers if they did.
+- Laura Caufour's LFL METHOD course gives 33 of them. These are her beginner
+  course, Leçons 1–20; her lesson on the imperative, *L'impératif*; and 12
+  lessons that each cover one grammar topic, such as *Le gérondif* and *Le
+  subjonctif présent*.
+- The 34th lesson, *Adjectif ou adverbe ?*, was written for the app, and the
+  owner approved it card by card.
 
-How lessons are built is written down in the
-[building-lessons skill](../.claude/skills/building-lessons/SKILL.md), which
-Claude follows when making or changing one.
+The Spanish module has its own 23 lessons, from a Latin American Spanish
+course adapted from Laura Caufour's LFL METHOD.
+
+- The "Lesson notes" panel shows the lesson beside the cards while the student
+  answers. For every French lesson except *Adjectif ou adverbe ?*, the panel
+  shows Laura's own PDF of the lesson, page by page. A lesson she split into
+  parts gets one tab per part. *Adjectif ou adverbe ?* has no PDF of hers, so
+  the panel shows the notes written for the app.
+- Leçons 1–5 come up in every student's daily cards from the start. The other
+  29 French lessons come up once the student switches them on, or once the
+  student answers a card in them. In the Spanish module, Lessons 1–6 come up
+  from the start in the same way. The student can switch any lesson off
+  again.
+- The app identifies each lesson card by its original wording. A card can
+  therefore be reworded later, and no student loses the history of answers
+  on it.
+- When a lesson changes, every deck gets the lesson's new cards the next time
+  the deck loads. If the lesson drops a card, the app deletes that card from
+  each deck where the student never answered it. Where the student did answer
+  it, the app takes the card out of study and keeps its answers.
+
+The [building-lessons skill](../.claude/skills/building-lessons/SKILL.md) sets
+out how lessons are built. A skill is a set of written instructions for
+Claude, and Claude follows this one when it makes or changes a lesson.
 
 ## Fixing a card
 
-Any card can be edited in the app, and it keeps its schedule. A student who
-spots a bad card can flag it from the card itself. Claude reviews the report and
-suggests a corrected card, which the owner can apply with one click
+The student can edit any card in the app, and the edited card keeps its
+schedule. A student who spots a bad card can report it from the card itself.
+Claude reviews the report and suggests a corrected card. The owner can then
+apply the correction with one click
 ([details](claude-jobs-models-and-costs.md#reviewing-feedback)).
 
 ## Spanish class notes
 
-The Spanish module has its own notebook, the *caderno*: Laura's Google Doc of
-the owner's Spanish classes. Linking it works as for French, and the same sync
-reads it into the Spanish deck's own tables (`migration_023`) whenever Spanish
-is opened, at most once an hour. The daily job reads it too, once that job's
-newest version reaches the students' app, since Vercel runs scheduled jobs
-only there. Uploading notes isn't offered in Spanish.
+The Spanish module has its own notebook, the *caderno*. The caderno is
+Laura's Google Doc of the owner's Spanish classes. The student links the
+caderno in the same way as the French notebook. The same code that reads the
+linked French notebook, `api/cahier-sync.js`, reads the caderno into the
+Spanish deck's own database tables, which `migration_023` created. This
+reading runs whenever the student opens Spanish, at most once an hour. The
+daily job also reads every linked caderno once a day, before it reads the
+French notebooks. The app doesn't offer uploading for Spanish notes.
 
-What differs is how a class's date is written and what becomes a card:
+The caderno differs from the French notebook in how a class's date is written
+and in what becomes a card:
 
 - Each class starts under a date line with no year, such as "27 de octubre".
-  The doc is newest first, so a class takes the year of the class above it,
-  unless that would put it more than 60 days after that class. A class held
-  over two days, "27 y 28 de octubre", is dated its first day, as in French.
-- The homework at the end of each class, under "Para la próxima vez", is left
-  out.
-- Only words and phrases become cards (owner, 2026-10-25), because the
-  grammar is practised in Exercises. A conjugation table, a rule, a
-  pronunciation note, a card whose only point is the masculine or feminine
-  form, and a yes-or-no question make no card. A full example sentence under
-  a grammar heading still does.
-- Laura's slips are corrected on the card: a French word slipped in ("30 =
-  trente" becomes "treinta"), a dropped accent ("me bañe" becomes "Me
-  bañé"), the wrong gender ("la viaje" becomes "el viaje"), and a struck-out
-  word that the doc's text still shows ("Fui a el al restaurante" becomes
-  "Fui al restaurante").
-- Each answer on the English side is one whole answer the student could
-  type: "I told him that / I told her that", never "I told him / her that".
+  The doc lists the newest class first, so a class takes the year of the
+  class above it. The exception is when that year would date the class more
+  than 60 days after the class above it. The class then takes the year
+  before. A class held over two days, such as "27 y 28 de octubre", takes the
+  date of its first day, as in French.
+- Claude leaves out the homework at the end of each class, under "Para la
+  próxima vez" ("For next time").
+- Only words and phrases become cards, because the student practises grammar
+  in the app's Exercises section. The owner decided this on 2026-10-25. A
+  conjugation table, a grammar rule, a pronunciation note, a card whose only
+  point is the masculine or feminine form, and a yes-or-no question make no
+  card. A full example sentence under a grammar heading does make a card.
+- Claude corrects Laura's small mistakes on the card. A French word written
+  by mistake is put into Spanish ("30 = trente" becomes "treinta"). A missing
+  accent is added ("me bañe" becomes "Me bañé"). A wrong gender is fixed ("la
+  viaje" becomes "el viaje"). A crossed-out word that the doc's text still
+  shows is dropped ("Fui a el al restaurante" becomes "Fui al restaurante").
+- Each answer on the English side is a whole answer the student could type,
+  such as "I told him that / I told her that". The English side never
+  combines two answers into one, as in "I told him / her that".
 
-Sonnet 5.5 reads the caderno instead of Haiku 4.5, because nobody looks over
-the cards it adds
+Claude's Sonnet 5.5 model reads the caderno, while Haiku 4.5 reads the French
+notebook. The app uses Sonnet 5.5 here because nobody reviews the cards that
+the caderno reading adds
 ([details](claude-jobs-models-and-costs.md#reading-spanish-class-notes)).
 
-Every Spanish card the owner fixes or deletes is logged, as French ones are,
-and since 2026-12-01 each fix is a case in the test of how class notes are
-read: the class is read again three times and the test checks whether the
-mistake comes back ([details](evaluation-harness.md#reading-class-notes)).
+The app logs every Spanish card the owner fixes or deletes, as it does for
+French cards. Since 2026-12-01, each fix has been added to the test of how
+Claude reads class notes. The test reads the class again three times and
+checks whether the mistake comes back
+([details](evaluation-harness.md#reading-class-notes)).
 
 ## In the code
 
-- `api/parse-cahier.js`: what becomes a card, shared by every path
-- `api/cahier-sync.js` and `api/cahier-daily.js`: the linked notebook
-- `api/_lib/caderno.js`: the Spanish caderno's dates and what becomes a card
-- `src/lib/notesLines.js` and `api/_lib/notesReading.js`: which lines have
-  been read, one reading at a time, and saving in one step
-- `src/lib/sameCard.js` and `src/lib/cardMatch.js`: recognising a word
-  written another way; `api/_lib/sameCardQuestion.js`: the question to Claude
-- `api/_lib/removeCard.js`: removing a card
-- `src/lib/cardText.js`: removing an answer from the question side
-- `src/lib/cardInstruction.js`: the line saying what to type
-- `scripts/fix-multi-sense.mjs`: splitting cards that teach two words
-- `src/data/lessons/`: the lessons
+- `api/parse-cahier.js` decides what becomes a card. Every source of cards
+  uses it.
+- `api/cahier-sync.js` reads a linked notebook. `api/cahier-daily.js` is the
+  daily job, which runs that reading for every linked notebook.
+- `api/_lib/caderno.js` works out the dates of the Spanish caderno's classes
+  and decides what in the caderno becomes a card.
+- `src/lib/notesLines.js` and `api/_lib/notesReading.js` keep the record of
+  which lines have been read. They also let only one reading run at a time,
+  and they save the new cards and the record in one step.
+- `src/lib/sameCard.js` and `src/lib/cardMatch.js` recognise a word written
+  another way. `api/_lib/sameCardQuestion.js` asks Claude the
+  same-or-different question.
+- `api/_lib/removeCard.js` removes a card.
+- `src/lib/cardText.js` removes an answer from the question side.
+- `src/lib/cardInstruction.js` writes the line that says what to type.
+- `scripts/fix-multi-sense.mjs` splits cards that teach two words.
+- `src/data/lessons/` holds the lessons.
