@@ -4139,8 +4139,8 @@ were last on, which is kept in this browser (`es-exercises-place:<user id>`).
   tutor gets every item, numbered as on the page, with the key's answer,
   what was typed and how it was marked. It is told which item has the cursor
   and which was answered last. It also gets the lesson's text when the
-  exercise is about the text (true or false, translating the text) or when
-  the text is open. The code is `tutorExercise` in `ExercisesPage.jsx`,
+  exercise is about the text (true or false, translating the text). The
+  code is `tutorExercise` in `ExercisesPage.jsx`,
   `exerciseContext` in `lib/deckContext.js` and `exerciseLines` in
   `api/chat.js`. An item not yet answered follows the same rule as a card
   not yet answered: the tutor doesn't give the answer away, and helps the
