@@ -107,7 +107,7 @@ export function kindOf(item) {
 }
 
 // The key's right answers for one box.
-const answersOf = (item) => [item?.answer, ...(Array.isArray(item?.also) ? item.also : [])].filter((a) => typeof a === "string" && a.trim());
+export const answersOf = (item) => [item?.answer, ...(Array.isArray(item?.also) ? item.also : [])].filter((a) => typeof a === "string" && a.trim());
 
 // ── The marking itself, for one language ───────────────────────────────
 // Everything below that differs by language comes from `rules` (2026-11-25,

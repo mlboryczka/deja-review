@@ -11,11 +11,11 @@
 import { checker } from "../check.mjs";
 import {
   runMarksTest, disputeCases, classCases, disputeCall, remark, agrees, marksJudge, summarize, marksSlip,
-  typedFromSpoken, MARKS_KIND, MARKS_VERSION, ASKS_PER_CASE, sourceOfKey,
+  typedFromSpoken, MARKS_KIND, MARKS_VERSION, MARKS_HELPERS, marksVersion, ASKS_PER_CASE, sourceOfKey,
 } from "../../api/_lib/markingChecks.js";
 import { MARK_SYSTEM, FR_MARK_SYSTEM, REVIEW_SYSTEM, EITHER_YOU_RULE } from "../../api/_lib/exercises.js";
 import { supabaseMarksStore } from "../../api/_lib/markingChecks.js";
-import { markByKey } from "../../src/lib/exerciseMarking.js";
+import { markByKey, plain, bare, kindOf, answersOf } from "../../src/lib/exerciseMarking.js";
 import { FRENCH_MARKING } from "../../src/lib/frenchMarking.js";
 import { regressions } from "../../api/_lib/evalRuns.js";
 import { lookup } from "../../api/_lib/markingChecks.js";
@@ -151,6 +151,15 @@ console.log("\n  the test, as the server runs it");
   ck("the key's own answer he left wrong is a disagreement: the key marks it Right",
      run.summary.bySource.dialogues.wrongMarkedRight === 1 && run.summary.bySource.exercises.sometimes === 1 && run.summary.bySource.class.every === 1,
      JSON.stringify(run.summary.bySource));
+}
+
+console.log("\n  An edit to a function the marking calls starts a new run (2026-12-03)");
+{
+  ck("the version takes in the four functions the marking function calls from outside itself",
+     [plain, bare, kindOf, answersOf].every((f) => MARKS_HELPERS.includes(f)) && marksVersion() === MARKS_VERSION, MARKS_VERSION);
+  const changed = [plain, bare, kindOf, answersOf].map((f) => marksVersion(MARKS_HELPERS.map((h) => (h === f ? (s) => String(s) : h))));
+  ck("a change to any one of the four gives another version, so the test is due",
+     changed.every((v) => /^[0-9a-f]{7}$/.test(v) && v !== MARKS_VERSION), changed.join(" "));
 }
 
 console.log("\n  French answers, marked the French way (2026-12-01)");
