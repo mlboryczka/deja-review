@@ -2,14 +2,14 @@
 
 [![Tests](https://github.com/mlboryczka/deja-review/actions/workflows/tests.yml/badge.svg)](https://github.com/mlboryczka/deja-review/actions/workflows/tests.yml)
 
-Déjà Review is a web app for learning French and Spanish from a teacher's
-classes. Claude, Anthropic's AI model, turns each class's notes into
-flashcards and judges the typed answers that fixed rules cannot settle. FSRS,
-a model of how memory fades, decides which cards a student sees each day, so
-that each word comes back shortly before the student would forget it. Every
-morning the app checks every student's real answers to confirm that the
-scheduling was right, and every week it tests Claude's judgments against the
-owner's own decisions.
+Déjà Review is a web app for learning French and Spanish from a student's own
+classes. Claude, Anthropic's AI model, turns the notes from each class into
+flashcards, so nobody has to type the cards. FSRS, a model of memory, then
+picks the day each card comes back, shortly before the student would forget
+it. Every morning the app checks every student's answers to confirm that each
+card was shown on the right day. Every week it also tests Claude's work
+against decisions already made by the app's owner, who also studies with the
+app.
 
 Live at [dejareview.vercel.app](https://dejareview.vercel.app).
 
@@ -46,111 +46,85 @@ language keeps its own deck, its own progress and its own scheduling settings.
 
 ## The most interesting technical parts
 
-### 1. The app checks its own scheduling every morning
+### 1. Every morning, the app checks each student's answers
 
-A scheduling mistake in a flashcard app raises no error. A card that comes up
-a day early looks like any other card. So the server runs fourteen checks
-every morning on every student's record of answers, in both languages.
+Every morning, the server checks every student's answers to confirm that the
+app showed each card on the right day.
 
-- Each answer is saved with the settings it was scheduled with. The check
-  replays each answer through FSRS, and the stored result must match to four
-  figures.
-- Each set of cards the app deals is saved with what the app believed about
-  every card at that moment: due, new, or missed last time. The checks use
-  this record to confirm that no card came before it was due, that missed
-  cards came first, and that new cards came in the agreed order.
-- The check of the order of new cards restates the rules instead of importing
-  the code that deals the cards, so a mistake in that code cannot pass its own
-  check.
-- One check compares the chance FSRS gave each answer of being right with how
-  often students were actually right.
+These checks find scheduling errors that cancel each other out. At first, the
+app's default settings predicted that the owner would remember 88% of new
+words answered right the first time. The owner actually remembered 94% of them
+(112 of 119 words), so those words came back sooner than needed. The settings
+also predicted that the owner would remember 71% of new words answered wrong
+the first time. The owner remembered only 58% of them (60 of 103 words), so
+those words came back too late. A check of all answers together passed,
+because the two errors cancelled out. A separate check now tests each group of
+words on its own.
 
 [Evaluation harness](docs/evaluation-harness.md)
 
-### 2. Claude's judgments are tested against the owner's real decisions
+### 2. Claude's work is tested against the owner's decisions
 
-Claude makes three judgments that change what students learn: whether an
-answer the app marked wrong should have been accepted, which cards a class's
-notes become, and whether two look-alike cards are the same card. Each is
-tested against what the owner, who runs the app and studies with it, has
-already done in the app, so nobody labels examples by hand. For example, when
-Claude refuses a disputed answer and the owner presses "Accept anyway", that
-answer becomes a test case that Claude should accept.
+Claude makes cards from class notes, judges answers that students dispute, and
+decides whether two cards are the same. Its work is tested against what the
+owner already decided in the app.
 
-The tests run on the server once a week, and again after any change to the
-question Claude is asked or to its model. Claude can answer the same question
-differently from one run to the next, so a warning is raised only when a case
-that passed before such a change fails after it.
+Nobody has to write the tests. Each card the owner fixes or deletes becomes a
+test: when Claude reads that class again, it must not repeat the mistake. When
+this test was built, the owner had fixed or deleted 48 cards. Those gave 46
+tests, because 2 of the fixes changed nothing. When Claude's instructions
+change, or Anthropic releases a new model, the tests show whether Claude now
+makes mistakes it used to avoid.
 
-### 3. Simulated students whose memory does not follow FSRS
+### 3. Simulated students try every scheduling change first
 
-Before any change to scheduling, simulated students study for 180 days with
-the app's own code, and the fourteen checks run on the result. Their memory
-deliberately follows different rules from FSRS, so that FSRS is not graded
-against its own assumptions. Some simulated students are messy on purpose:
-they reload the page mid-set, receive a class's notes partway through a set,
-or leave for a lesson and come back. These runs reproduce the three false
-alarms the checks first raised on real data, and the first messy run found a
-real bug in the app.
+Before any change to how cards are scheduled, a program plays students who
+study with the app for 180 days. The morning checks then run on their answers.
 
-### 4. FSRS adapted to the app, and fitted to each student only when it predicts better
+Each student chooses a goal: to remember 85%, 90% or 95% of their cards when
+each card comes back, or to let the app choose. In the simulation, aiming for
+95% was never the best choice for any student. It cost typical and strong
+students 17–26% more study time for each card they remembered. So by default
+the app chooses the goal itself, starting at 90%.
 
-- **Right or wrong only.** FSRS was designed for four grades of answer. This
-  app records only whether an answer was right, so its starting settings were
-  fitted to right-or-wrong answers from the FSRS team's open data set.
-- **Two schedules per word.** A word is scheduled separately from French and
-  from English, because recognising a word and producing it are different
-  skills. A word is asked only one way a day. On the owner's record, a second
-  answer on the same day was right 90% of the time where FSRS expected 81%
-  (63 answers), because the student had just seen the word.
-- **A study day from 4am to 4am.** The FSRS library counts days by the date in
-  UTC, which changes during the evening in New York. An answer at 9pm and one
-  the next morning counted as zero days apart, so the second earned nothing.
-  The app now counts days in the student's own time zone, from 4am.
-- **Settings fitted to each student.** FSRS describes how a person forgets
-  with 21 numbers. Once a student has given about 350 answers, the server fits
-  those numbers to the older 80% of the answers and tests them on the newest
-  20%. The student gets the fitted numbers only if they predict the newest
-  answers better than the numbers in use. On the owner's record a full fit
-  predicted slightly worse than the starting numbers, and a fit of only the
-  two numbers for a new word's first gap predicted slightly better. With that
-  smaller fit, a word
-  the owner gets right the first time comes back after about 14 days instead
-  of 6.
+The simulation also found a bug. The study day used to end at midnight, so a
+card answered at 10:30pm and again at 12:30am counted as reviewed on two
+different days, although only 2 hours had passed. The study day now runs from
+4am to 4am.
+
+### 4. Memory settings are adjusted to each student
+
+FSRS predicts when a student will forget a word. Once a student has given
+about 350 answers, the app adjusts FSRS to that student. The app keeps the
+adjustment only if it predicts the student's newest answers better. For the
+owner, a word answered right the first time now comes back after about 14 days
+instead of 6 days.
+
+A word can be asked from French to English and from English to French, and the
+app asks it only one way a day. When both ways were asked on the same day, the
+second answer came right after the student had seen the word, so it was easy.
+For the owner, these second answers were right 90% of the time where FSRS
+expected 81% (63 answers). FSRS took those easy answers as proof that the word
+was well remembered.
 
 [How cards are scheduled](docs/scheduling.md)
 
-### 5. Class notes become cards once, with no repeats
+### 5. The most common words come first
 
-The app keeps a short fingerprint of every line of a student's notes it has
-read. Each line is sent to Claude once, whether it arrives from the linked
-Google Doc, from an upload, or from a second upload of the same notebook.
+A student's new cards from older classes come with the most common words
+first. So a student learns first the words they are most likely to hear.
 
-A new card is compared with every card the student has, including cards they
-removed, so a later class cannot bring a removed card back. A word is often
-written a little differently from one class to the next, such as "le cas" and
-"un cas", and fixed rules settle most of these cards. Rules loose enough to
-settle the rest would also join words that differ, such as "un état" (a
-condition) and "l'État" (the State). So a near look-alike is put to Claude as
-one question: is this the same card to learn, or a different one?
-If Claude cannot answer, the card waits for the next reading. Nothing is added
-on a guess.
+### 6. Typos are forgiven, and real mistakes are marked wrong
 
-[Class notes to flashcards](docs/class-notes-to-flashcards.md)
+When a student types an answer, the app forgives a typo but marks a real
+mistake wrong. "quando" for "cuando" (when) is a typo, so it counts as right.
+"pones" (you put) for "pone" (he puts) is a different real form of the verb,
+so it counts as wrong.
 
-### 6. Marking that tells a slip from a real mistake
-
-- On a flashcard, a small typo is forgiven, but the wrong gender on an article
-  is wrong.
-- A conjugation drill must be typed exactly, because typo tolerance would
-  accept the mistake being drilled, such as "je vend" for *je vends*.
-- In Exercises and Dialogues, a small slip in a word that is not a verb, such
-  as "quando" for *cuando*, is marked Almost and counts as right. Another real
-  form of a verb, such as "pones" for *pone*, is marked Wrong, because the
-  student typed a different verb form and not a misspelling.
-- A student who thinks a mark is wrong can ask Claude to judge it. When the
-  owner decides whether an answer is right, that decision applies to every
-  student, because whether an answer is right does not depend on who typed it.
+On December 3, 2026, 77 of the 1,080 Spanish exercise answers on the live app
+(7%) had only a small slip, such as a typo, so they counted as right instead
+of wrong. Real mistakes are still marked wrong: 420 of the same answers (39%)
+were marked wrong.
 
 ![The Stats page](docs/screenshots/stats.png)
 
