@@ -100,7 +100,9 @@ import { uploadResultText, yourClasses } from "./lib/uploadText";
 // The Podcasts module (owner, 2026-10-09). Its pages, their hooks and all of
 // the episode audio live in PodcastsPage; the shell here only owns which
 // module is showing, which podcasts page, and the sidebar that marks it.
-import PodcastsPage from "./PodcastsPage";
+// Downloaded when opened, as Exercises and Dialogues are: Podcasts is the
+// owner's alone, and every student was downloading it (code review, 2026-12-03).
+const PodcastsPage = lazyPage(() => import("./PodcastsPage"));
 import { usePodcastFollows } from "./usePodcasts";
 import { podcastBySlug } from "./lib/podcastCatalogue";
 import { testAppModulesOpenTo, podcastsOpenTo, usesOwnersKeyOnTestApp } from "./lib/testApp";
@@ -4637,6 +4639,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // would sit under the tutor instead.
   if (podcastsOn) {
     return modulePage(
+      <Suspense fallback={null}>
       <PodcastsPage
         user={user}
         view={podView}
@@ -4651,6 +4654,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
         openChat={openChat}
         onNeedKey={openKeyModal}
       />
+      </Suspense>
     );
   }
 
