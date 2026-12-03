@@ -1272,9 +1272,12 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // as well as vocab"). Lesson 8's time-and-date sheet opens Lesson 8's, as
   // it shows Lesson 8's text. Another lesson, or the list, closes them, as
   // another lesson does on Flashcards.
-  const exNotesLesson = exView.lesson
-    ? LESSONS.find((l) => l.id === (xs.textOf[exView.lesson] || exView.lesson)) || null
-    : null;
+  // A French lesson in parts keeps its notes under the lesson, not the sheet:
+  // "lecon6-1" opens Leçon 6's (2026-12-03: Leçon 6's and Leçon 11's sheets
+  // had no Lesson notes button).
+  const notesLessonOf = (id) =>
+    LESSONS.find((l) => l.id === id) || LESSONS.find((l) => l.id === sheetLessonOf(course.id)(id)) || null;
+  const exNotesLesson = exView.lesson ? notesLessonOf(xs.textOf[exView.lesson] || exView.lesson) : null;
   useEffect(() => { setShowLessonPanel(false); }, [exView.lesson]);
   // ── DIALOGUES (Spanish, 2026-11-07) ──
   // The switch's third part, for the same people as Exercises, with its own
@@ -1282,7 +1285,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   const dialoguesOn = hasExercises && mode === "dialogues";
   useEffect(() => { if (mode === "dialogues" && !hasExercises) setMode("study"); }, [mode, hasExercises]);
   const [dgView, setDgView] = useState(() => ({ lesson: dgPlaceRef.current?.lesson || null }));
-  const dgNotesLesson = dgView.lesson ? LESSONS.find((l) => l.id === dgView.lesson) || null : null;
+  const dgNotesLesson = dgView.lesson ? notesLessonOf(dgView.lesson) : null;
   useEffect(() => { setShowLessonPanel(false); }, [dgView.lesson]);
   // Going anywhere from the drawer puts it away: a page, a lesson, the tutor,
   // anything from the account menu. Folding Lessons goes nowhere, so the

@@ -496,7 +496,9 @@ export function sliceIntoBlocks(rawText) {
 }
 
 function stripHomework(text) {
-  const idx = text.search(/Pour la prochaine fois\s*:/i);
+  // Only the heading on a line of its own, as the Spanish caderno's (2026-12-03):
+  // the phrase inside a sentence cut the class there and lost the lines after it.
+  const idx = text.search(/^[ \t]*Pour la prochaine fois[ \t]*(?::|$)/im);
   if (idx === -1) return text;
   return text.slice(0, idx);
 }
@@ -780,6 +782,41 @@ export function expandConjugations(cards) {
   return { expanded: output, drillsGenerated };
 }
 
+// Each form of a table with the person it is for, as [slot, form] (slots as
+// SUBJECT_PRONOUNS). Claude is asked for six places with null for a person
+// the notes don't give, but a list of only the forms given came out shifted:
+// an imperative's three forms became je, tu and il/elle (2026-12-03). So:
+//   an imperative has only tu, nous and vous: three forms are those, and six
+//   places keep only those three;
+//   a form that starts with its pronoun goes to that pronoun's person;
+//   forms with no pronoun are trusted by place only in a full table of six.
+// A table whose persons can't be told makes no drills, and is kept as a card.
+const SLOT_OF_PRONOUN = [
+  [/^(?:qu(?:e\s+|['’]))?(?:je\s|j['’])/i, 0], [/^(?:que\s+)?tu\s/i, 1],
+  [/^(?:qu(?:e\s+|['’]))?(?:ils|elles)\s/i, 5], [/^(?:qu(?:e\s+|['’]))?(?:il|elle|on)\s/i, 2],
+  [/^(?:que\s+)?nous\s/i, 3], [/^(?:que\s+)?vous\s/i, 4],
+];
+export function placedForms(forms, tense) {
+  const given = (Array.isArray(forms) ? forms.slice(0, 6) : [])
+    .map((f, i) => [i, typeof f === "string" ? f.trim() : ""]);
+  const said = given.filter(([, f]) => f);
+  if (tense === "impératif") {
+    const places = [1, 3, 4];
+    if (given.length === 6 && said.every(([i]) => places.includes(i))) return said;
+    return said.length === 3 ? said.map(([, f], n) => [places[n], f]) : [];
+  }
+  const out = [];
+  const taken = new Set();
+  for (const [i, f] of said) {
+    const named = SLOT_OF_PRONOUN.find(([re]) => re.test(f))?.[1];
+    const slot = named ?? (given.length === 6 ? i : null);
+    if (slot === null || taken.has(slot)) return [];
+    taken.add(slot);
+    out.push([slot, f]);
+  }
+  return out;
+}
+
 function conjugationDrills(card) {
   if (!card.infinitive) return [];
   if (!Array.isArray(card.forms) || card.forms.length === 0) return [];
@@ -791,9 +828,7 @@ function conjugationDrills(card) {
   const tenseLabel = ` (${card.tense})`;
 
   const drills = [];
-  for (let i = 0; i < Math.min(6, card.forms.length); i++) {
-    const form = card.forms[i];
-    if (!form || typeof form !== "string" || !form.trim()) continue;
+  for (const [i, form] of placedForms(card.forms, card.tense)) {
     const pronoun = SUBJECT_PRONOUNS[i];
     drills.push({
       front: `${card.infinitive}${tenseLabel} → ${pronoun}`,

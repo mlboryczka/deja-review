@@ -44,6 +44,7 @@
 // Pure, plain JS: the page imports it, and so do the server and the tests.
 
 import { accentSlip, OLD_ACCENTS } from "./spanishAccents.js";
+import { lineRejected } from "./answerDecisions.js";
 import { VERB_FORMS } from "../data/lessons/es/verbForms.js";
 
 // What a key comparison ignores: capitals, punctuation (¿ and ¡ included),
@@ -444,7 +445,13 @@ export function makeMarking(rules) {
   // and "estos" for "esos" were Almost and are Wrong. An
   // Almost the key can't settle now (a verb a letter off, only Claude's to
   // judge) keeps its verdict. The row kept stays as it was.
-  function markedNow(item, answer) {
+  //
+  // A Wrong the owner's decision made ("wrong for every student",
+  // lib/answerDecisions.js) stays Wrong unless the key itself now takes the
+  // line as right, as the server marks it: `accepted` is loadAccepted's map,
+  // which carries those lines. Without it the page showed Almost after a
+  // reload, and counted it as right (2026-12-03).
+  function markedNow(item, answer, accepted) {
     const v = answer?.verdict;
     if (!item || !(v === "almost" || v === "wrong")) return answer;
     const typed = typedFromLine(item, answer.typed);
@@ -453,6 +460,7 @@ export function makeMarking(rules) {
       if (now === "wrong") return { ...answer, verdict: "wrong" };
       return answer.markedBy === "key" && now === "right" ? { ...answer, verdict: "right" } : answer;
     }
+    if (now === "almost" && lineRejected(accepted, answer.key, answer.typed)) return answer;
     return now === "almost" || now === "right" ? { ...answer, verdict: now } : answer;
   }
 

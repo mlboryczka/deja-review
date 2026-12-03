@@ -149,7 +149,7 @@ export function answerForStatsOf(side, r, accepted) {
   const a = { key: r.item_key, typed: r.typed, verdict: r.verdict, markedBy: r.marked_by, answeredAt: r.answered_at, hints: r.hints ?? null };
   if (r.marked_by === "class") return a;
   const found = findItem(r.item_key.startsWith(DIALOGUE_PREFIX) ? side.dialoguesById : side.exercisesById, r.item_key);
-  return side.marking.acceptedNow(side.marking.markedNow(found?.item, a), accepted);
+  return side.marking.acceptedNow(side.marking.markedNow(found?.item, a, accepted), accepted);
 }
 
 export async function loadMastery(side, { supabase, userId }) {

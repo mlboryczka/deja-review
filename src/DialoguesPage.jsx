@@ -34,6 +34,7 @@ import { supabase } from "./supabase";
 import { T } from "./theme";
 import { stageIds } from "./data/lessons/es/stages.js";
 import { itemKey, parseItemKey, hintText, hintLevels, findItem, countsAsRight } from "./lib/exerciseMarking.js";
+import { lineRejected } from "./lib/answerDecisions.js";
 import { markAnswer, loadAnswers, loadAccepted } from "./lib/exerciseApi.js";
 import { useAnswerDispute, acceptedLine } from "./useAnswerDispute";
 import { VerdictMark, VERDICT_INK, MARKED_STYLE as M } from "./VerdictMark";
@@ -117,7 +118,7 @@ function useRows(userId) {
       const rows = {};
       for (const a of answers) {
         const k = parseItemKey(a.key);
-        if (k) (rows[k.lesson] ||= []).push({ ...acceptedNow(markedNow(findItem(byId, a.key)?.item, a), s.accepted), index: k.index, keptVerdict: a.verdict });
+        if (k) (rows[k.lesson] ||= []).push({ ...acceptedNow(markedNow(findItem(byId, a.key)?.item, a, s.accepted), s.accepted), index: k.index, keptVerdict: a.verdict });
       }
       s.rows = rows;
       s.missing = missing;
@@ -603,7 +604,11 @@ function SentenceBox({ item, itemKeyValue: key, user, store, onNeedKey, noHint =
     const ticket = ++ticketSeq;
     const now = new Date().toISOString();
     const line = typedText(item, typed);
-    const byKey = isAccepted(store.accepted, key, line) ? { verdict: "right" } : markByKey(item, typed);
+    // One the owner marked wrong for every student is wrong unless the key
+    // itself takes it, as the server will say.
+    const keyed = markByKey(item, typed);
+    const byKey = isAccepted(store.accepted, key, line) ? { verdict: "right" }
+      : keyed && keyed.verdict !== "right" && lineRejected(store.accepted, key, line) ? { ...keyed, verdict: "wrong" } : keyed;
     const keyRow = byKey && { key, index, typed: line, verdict: byKey.verdict, markedBy: "key", note: "", correct: byKey.correct || "", answeredAt: now, ticket };
     if (store.problems[key]) store.setProblem(key, null);
     // The key's verdict is shown at once; Claude's is waited for, while the

@@ -31,6 +31,24 @@ export const DECISIONS_TABLE = "answer_decisions";
 // stay, because in Spanish one can change a verb's tense.
 export const answerKey = (text) => String(text ?? "").normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
 
+// The same answer with its sentence punctuation set aside, for telling whether
+// a typed line is one the owner decided (2026-12-03: "Yo tabmién." with a full
+// stop got past a decision on "yo tabmién"). The kept answer_key stays as
+// answerKey writes it; this is only compared. Apostrophes and hyphens stay:
+// they are part of a word.
+export const looseAnswerKey = (text) => answerKey(answerKey(text).replace(/[.,;:!?¿¡…"“”«»]/g, " "));
+const looseOf = (d) => looseAnswerKey(d.answer ?? d.key);
+
+// What the owner said about one line, among an item's or a card's decisions
+// ([{ key, answer, says }]): the decision on exactly that answer, else on the
+// same answer punctuated differently. null when there is none.
+export function decidedSays(list, line) {
+  const exact = answerKey(line);
+  const loose = looseAnswerKey(line);
+  const found = (list || []).find((d) => d.key === exact) || (list || []).find((d) => looseOf(d) === loose);
+  return found?.says || null;
+}
+
 // The row kept for one decision. `card` decisions name the card's front id,
 // back and direction; `exercise` decisions name the item key.
 export function decisionRow({ course, kind, item, back = "", direction = "", answer, says, from_table = null, from_id = null }) {
@@ -73,9 +91,9 @@ export function decisionMaps(rows) {
 // `card` is the app's card: { id, shownDir, b }.
 export function cardAlternates(own, cards, card) {
   const list = (cards?.[`${card.id}:${card.shownDir}`] || []).filter((d) => d.back === answerKey(card.b));
-  const rejected = new Set(list.filter((d) => d.says === "reject").map((d) => d.key));
+  const rejected = new Set(list.filter((d) => d.says === "reject").map(looseOf));
   return [
-    ...(own || []).filter((a) => !rejected.has(answerKey(a))),
+    ...(own || []).filter((a) => !rejected.has(looseAnswerKey(a))),
     ...list.filter((d) => d.says === "accept").map((d) => d.answer),
   ];
 }
@@ -85,15 +103,32 @@ export function cardAlternates(own, cards, card) {
 // wrong, plus those the owner accepted.
 export function itemAccepted(own, items, key) {
   const list = items?.[key] || [];
-  const rejected = new Set(list.filter((d) => d.says === "reject").map((d) => d.key));
-  const out = new Set([...(own || [])].filter((l) => !rejected.has(answerKey(l))));
+  const rejected = new Set(list.filter((d) => d.says === "reject").map(looseOf));
+  const out = new Set([...(own || [])].filter((l) => !rejected.has(looseAnswerKey(l))));
   for (const d of list) if (d.says === "accept") out.add(d.answer);
   return out;
 }
 
 // Whether the owner marked this line wrong for this item.
-export const itemRejected = (items, key, line) =>
-  (items?.[key] || []).some((d) => d.says === "reject" && d.key === answerKey(line));
+export const itemRejected = (items, key, line) => decidedSays(items?.[key], line) === "reject";
+
+// The lines the owner marked wrong, carried with a student's accepted lines
+// (exerciseApi's loadAccepted) under a key no item has, so the pages that copy
+// that map keep them: { [REJECTED]: { [item key]: [answers] } }.
+export const REJECTED = "\u0000rejected";
+export const rejectedLinesOf = (items) => {
+  const out = {};
+  for (const [key, list] of Object.entries(items || {})) {
+    const lines = list.filter((d) => d.says === "reject").map((d) => d.answer ?? d.key);
+    if (lines.length) out[key] = lines;
+  }
+  return out;
+};
+// Whether the owner marked this line wrong for this item, read from that map.
+export const lineRejected = (accepted, key, line) => {
+  const loose = looseAnswerKey(line);
+  return (accepted?.[REJECTED]?.[key] || []).some((l) => looseAnswerKey(l) === loose);
+};
 
 // Every accepted answer the page reads, both kinds, for one course. Before
 // migration_039 is run (or when the read fails) there are none, and the app
@@ -121,12 +156,12 @@ export async function decisionFor(db, { course, kind, item, back = "", direction
   try {
     const { data, error } = await db
       .from(DECISIONS_TABLE)
-      .select("says")
+      .select("says, answer, answer_key")
       .eq("course", want.course).eq("kind", want.kind).eq("item", want.item)
-      .eq("back", want.back).eq("direction", want.direction).eq("answer_key", want.answer_key)
-      .limit(1);
+      .eq("back", want.back).eq("direction", want.direction)
+      .limit(200);
     if (error) return null;
-    return data?.[0]?.says || null;
+    return decidedSays((data || []).map((r) => ({ key: r.answer_key, answer: r.answer, says: r.says })), answer);
   } catch {
     return null;
   }

@@ -47,6 +47,7 @@ import { supabase } from "./supabase";
 import { T } from "./theme";
 import { stageIds } from "./data/lessons/es/stages.js";
 import { aboutTheText, lessonTextOf, itemKey, kindOf, hintText, hintLevels, findItem, countsAsRight } from "./lib/exerciseMarking.js";
+import { lineRejected } from "./lib/answerDecisions.js";
 import { markAnswer, loadAnswers, loadAccepted } from "./lib/exerciseApi.js";
 import { useAnswerDispute, acceptedLine } from "./useAnswerDispute";
 import { VerdictMark, VERDICT_INK, MARKED_STYLE as M } from "./VerdictMark";
@@ -137,7 +138,7 @@ function useAnswers(userId) {
       // one accepted since shows as Right (acceptedNow).
       s.accepted = { ...accepted, ...s.accepted };
       const latest = {};
-      for (const a of answers) latest[a.key] = acceptedNow(markedNow(findItem(byId, a.key)?.item, a), s.accepted);
+      for (const a of answers) latest[a.key] = acceptedNow(markedNow(findItem(byId, a.key)?.item, a, s.accepted), s.accepted);
       for (const [k, a] of Object.entries(s.latest)) latest[k] = a;
       s.latest = latest;
       s.missing = missing;
@@ -643,7 +644,11 @@ function Item({ user, item, itemKeyValue: key, number, answer, store, focusNext,
     const now = new Date().toISOString();
     const line = typedText(item, typed);
     // An answer accepted before is right, as the key's own are.
-    const byKey = isAccepted(store.accepted, key, line) ? { verdict: "right" } : markByKey(item, typed);
+    // One the owner marked wrong for every student is wrong unless the key
+    // itself takes it, as the server will say.
+    const keyed = markByKey(item, typed);
+    const byKey = isAccepted(store.accepted, key, line) ? { verdict: "right" }
+      : keyed && keyed.verdict !== "right" && lineRejected(store.accepted, key, line) ? { ...keyed, verdict: "wrong" } : keyed;
     // The key's verdict is shown at once; Claude's is waited for.
     store.record(byKey
       ? { key, typed: line, verdict: byKey.verdict, markedBy: "key", note: "", correct: byKey.correct || "", answeredAt: now, ticket }
