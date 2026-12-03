@@ -165,14 +165,32 @@ function indexRecord({ answers, cards, deals, timeZone }) {
   // it was asked, so it isn't judged; the set that replaced it is
   // (2026-10-04: a set dealt from the browser's old copy, replaced twelve
   // seconds later, failed two checks).
+  //
+  // The set that replaced it is the next one dealt in the same place. A set
+  // dealt somewhere else in between (a lesson's test, opened from the daily
+  // cards) is passed over, and so is an answer to a card that set dealt:
+  // nothing in the first set was asked either (2026-12-03: on Nov 28 the
+  // owner's Spanish app dealt a daily set from an old copy of the deck just
+  // before a lesson's test opened, twice; nothing in them was answered, and
+  // they failed two checks every morning since).
   const replaced = new Set();
   const times = rows.map((r) => ms(r.answered_at));
+  const place = (d) => d.scope || "all|all";
+  const dealt = (d, key) => [...(d.items || []), ...(d.kept || [])].some((x) => keyOf(x.c, x.d) === key);
   let j = 0;
   for (let i = 0; i + 1 < sets.length; i++) {
-    const s = sets[i], next = sets[i + 1];
-    if ((s.scope || "all|all") !== (next.scope || "all|all")) continue;
+    const s = sets[i];
+    let n = i + 1;
+    while (n < sets.length && place(sets[n]) !== place(s)) n++;
+    if (n >= sets.length) continue;
+    const next = sets[n], between = sets.slice(i + 1, n);
     while (j < times.length && times[j] < ms(s.dealt_at)) j++;
-    if (j >= times.length || times[j] >= ms(next.dealt_at)) replaced.add(s);
+    let asked = false;
+    for (let k = j; k < times.length && times[k] < ms(next.dealt_at) && !asked; k++) {
+      const key = keyOf(rows[k].card_id, rows[k].direction);
+      asked = !between.some((o) => ms(o.dealt_at) <= times[k] + 1000 && dealt(o, key));
+    }
+    if (!asked) replaced.add(s);
   }
   return { rows, byItem, deck, sets, tzOf, replaced, classArrived: classArrivals(cards, timeZone), datesMoved: datesMoved(cards) };
 }

@@ -230,6 +230,26 @@ console.log("\n  following the app's rules");
   for (const id of ["not-early", "due-first"]) {
     ck(`a set replaced before any answer isn't judged: "${result(r3, id).title}" passes`, result(r3, id).status === "pass", result(r3, id).summary);
   }
+  // A lesson's test opened in those twelve seconds, and one of its cards
+  // answered (the owner's Spanish deck, 2026-11-28): the test's set is dealt
+  // somewhere else and the answer is to its card, so still nothing in the
+  // stale set was asked. An answer to a card no other set dealt is one to
+  // the stale set, which is then judged.
+  const rec4 = clone(rec3);
+  const tested = rec4.cards.find((c) => !early.items.some((x) => x.c === c.id) && !rec4.deals[i + 1].items.some((x) => x.c === c.id));
+  const testSet = dealRow({ id: "a-test", userId: "u", kind: "new", scope: "all|lesson|test:1", direction: "mix", slots: 20,
+    dealt: { queue: [{ ...tested, shownDir: "fr", _bucket: "practice" }], dueRemaining: 0, newAvailable: 0 }, at: at - 8000, timeZone: TIME_ZONE });
+  const testAnswer = reviewRow({ id: "a-test-answer", userId: "u", cardId: tested.id, dir: "fr", got: true, before: null, after: null, at: at - 4000 });
+  rec4.deals.splice(i + 1, 0, testSet);
+  rec4.answers.push(testAnswer);
+  rec4.answers.sort((a, b) => Date.parse(a.answered_at) - Date.parse(b.answered_at));
+  const r4 = check(rec4);
+  for (const id of ["not-early", "due-first"]) {
+    ck(`a set replaced after a lesson's test opened isn't judged: "${result(r4, id).title}" passes`, result(r4, id).status === "pass", result(r4, id).summary);
+  }
+  const rec5 = clone(rec4);
+  rec5.deals = rec5.deals.filter((d) => d.id !== "a-test");
+  ck("the same answer with no test's set dealing its card: the stale set is judged, and fails", result(check(rec5), "not-early").status === "fail", result(check(rec5), "not-early").summary);
 }
 {
   // A class's notes arriving after a set was dealt (2026-10-04): the set
