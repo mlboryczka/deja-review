@@ -508,6 +508,19 @@ console.log("\n  following the app's rules");
   const bare = clone(rec);
   bare.deals = bare.deals.filter((d) => d.id !== "practice-1");
   failsOnly(check(bare), "one-a-day", "the same answers with no set on record dealing them for practice fail, as before");
+
+  // A card answered for practice (or in a lesson's test) and then, the same
+  // day, in the daily cards: the practice answer isn't the day's first, so
+  // the daily answer counts and is no fault (the owner's Spanish deck,
+  // 2026-11-27 and 28). Counted a second time that day, it still is one.
+  const oneADay = (r) => r.results.find((x) => x.id === "one-a-day");
+  const again = clone(rec);
+  const p0 = picks[0];
+  const daily = (id, mins) => ({ ...clone(p0), id, answered_at: new Date(at + mins * 60000).toISOString(), correct: true, counted: true });
+  again.answers.push(daily("after-practice-1", 30));
+  ck("practised, then answered in the daily cards and counted: no fault", oneADay(check(again)).status === "pass", oneADay(check(again)).details[0] || "");
+  again.answers.push(daily("after-practice-2", 40));
+  ck("counted a second time that day after a right answer: still a fault", oneADay(check(again)).status === "fail", oneADay(check(again)).summary);
 }
 
 // ── How well it's working ──────────────────────────────────────────────

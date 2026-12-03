@@ -392,12 +392,21 @@ function checkOnePerDay(idx, ctx) {
         // again after a detour into a lesson isn't one, and isn't counted. So
         // a later answer left uncounted passes; one counted must come after a
         // counted miss, the last answer counted before it that day.
+        //
+        // An answer left uncounted in a set dealt for practice or for a
+        // lesson's test isn't the day's first answer: the card's next answer
+        // that day, in the daily cards, is, and counts (2026-12-03: 23 such
+        // cards of the owner's, answered in a lesson test and then in the
+        // daily cards on Nov 27 and 28, were faulted as counted twice).
         let lastCounted = null;
-        rs.forEach((r, i) => {
-          if (!i && !r.counted && !earlierToday(idx, list, r) && !inPractice(idx, r)) bad.push(`${name}: its first answer on ${dayLabel(d)} wasn't counted.`);
-          if (i && r.counted && lastCounted?.correct !== false) bad.push(`${name}: on ${dayLabel(d)} a later answer was counted, though the last one counted before it was right.`);
+        let first = true;
+        for (const r of rs) {
+          if (!r.counted && inPractice(idx, r)) continue;
+          if (first && !r.counted && !earlierToday(idx, list, r)) bad.push(`${name}: its first answer on ${dayLabel(d)} wasn't counted.`);
+          if (!first && r.counted && lastCounted?.correct !== false) bad.push(`${name}: on ${dayLabel(d)} a later answer was counted, though the last one counted before it was right.`);
           if (r.counted) lastCounted = r;
-        });
+          first = false;
+        }
         continue;
       }
       if (counted.length > 1) bad.push(`${name} had ${counted.length} answers counted on ${dayLabel(d)}.`);
