@@ -237,13 +237,33 @@ export function itemTexts(item) {
 // inglés"). The last two only for three words or more, and "most" is at
 // least 60%: "me llamo" in "Me llamo James", or "el fin de semana" in a
 // sentence of 14 words, is a phrase put to use, not the same question.
+// A text's words are split out once and kept: Stats compares every sentence
+// of a lesson with every other, and splitting both on each comparison held
+// the French page's first draw for about a second (code review, 2026-12-03).
+const WORDS_KEPT = 20000;
+const wordsKept = new Map();
+function wordsOf(text) {
+  let words = wordsKept.get(text);
+  if (!words) {
+    words = text.split(" ");
+    if (wordsKept.size >= WORDS_KEPT) wordsKept.clear();
+    wordsKept.set(text, words);
+  }
+  return words;
+}
 function sameText(a, b) {
   if (a === b) return true;
-  const x = a.split(" "), y = b.split(" ");
-  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  const x = wordsOf(a), y = wordsOf(b);
+  const aShort = x.length <= y.length;
+  const [short, long] = aShort ? [x, y] : [y, x];
   if (short.length < 3) return false;
-  if (short.length === long.length) return short.filter((w, i) => w !== long[i]).length === 1;
-  return short.length >= 0.6 * long.length && ` ${long.join(" ")} `.includes(` ${short.join(" ")} `);
+  if (short.length === long.length) {
+    let changed = 0;
+    for (let i = 0; i < short.length; i++) if (short[i] !== long[i] && ++changed > 1) return false;
+    return changed === 1;
+  }
+  if (short.length < 0.6 * long.length) return false;
+  return aShort ? ` ${b} `.includes(` ${a} `) : ` ${a} `.includes(` ${b} `);
 }
 export const repeats = (textsA, textsB) => textsA.some((a) => textsB.some((b) => sameText(a, b)));
 

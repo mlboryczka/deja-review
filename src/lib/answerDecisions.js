@@ -133,20 +133,46 @@ export const lineRejected = (accepted, key, line) => {
 // Every accepted answer the page reads, both kinds, for one course. Before
 // migration_039 is run (or when the read fails) there are none, and the app
 // marks as it did before.
-export async function loadDecisions({ supabase, course }) {
+//
+// One read serves everything that asks within a minute: the Cards page, the
+// Exercises and Dialogues pages and Stats each asked for the same list, a
+// trip to the database apiece (code review, 2026-12-03). A read that failed
+// is not kept.
+const DECISIONS_KEPT_MS = 60_000;
+const decisionsKept = new WeakMap(); // Supabase client -> { [course]: { at, promise } }
+export function loadDecisions({ supabase, course }) {
+  const which = course === "es" ? "es" : "fr";
+  let kept = decisionsKept.get(supabase);
+  if (!kept) decisionsKept.set(supabase, (kept = {}));
+  const have = kept[which];
+  if (have && Date.now() - have.at < DECISIONS_KEPT_MS) return have.promise;
+  const mine = { at: Date.now(), promise: null };
+  mine.promise = readDecisions(supabase, which).then(({ maps, failed }) => {
+    if (failed && kept[which] === mine) delete kept[which];
+    return maps;
+  }, (e) => {
+    if (kept[which] === mine) delete kept[which];
+    throw e;
+  });
+  kept[which] = mine;
+  return mine.promise;
+}
+
+async function readDecisions(supabase, which) {
   const rows = [];
+  let failed = false;
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
       .from(DECISIONS_TABLE)
       .select("kind, item, back, direction, answer, answer_key, says")
-      .eq("course", course === "es" ? "es" : "fr")
+      .eq("course", which)
       .order("id", { ascending: true })
       .range(from, from + 999);
-    if (error) break;
+    if (error) { failed = true; break; }
     rows.push(...(data || []));
     if (!data || data.length < 1000) break;
   }
-  return decisionMaps(rows);
+  return { maps: decisionMaps(rows), failed };
 }
 
 // The owner's decision on one answer, on the server: "accept", "reject" or
