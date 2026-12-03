@@ -14,9 +14,14 @@ the app uses, reads each class and turns it into cards.
   then on, the app turns each new class into cards without the student doing
   anything.
 - **Uploading.** The student pastes the notebook's text, or drops in a .txt,
-  .pdf or .docx file, under "Upload document" in the profile menu. When the
+  .pdf or .docx file, under "Upload document" in the profile menu. The app
+  refuses a file larger than 25 MB. It also refuses notes longer than about
+  500,000 characters, whether they were pasted or came from a file. When the
   student uploads an updated notebook, the app reads only the parts that are
-  new.
+  new. The app first cuts the notes into classes, one per date line. It then
+  sends the classes with new lines to Claude in groups of 15 classes, and
+  Claude reads the classes of one group at the same time. Last, the app saves
+  the new cards.
 - **The tutor.** The tutor is a chat with Claude inside the app. During a
   conversation, the student can add a card the tutor suggests with one click.
 
@@ -56,7 +61,19 @@ doc once a day, whether or not anyone opens the app. Getting the doc's text
 from Google costs nothing. Only the new lines go to Claude's Haiku 4.5 model,
 together with the rest of their class, so that Claude has the context. The
 student must share the doc as "anyone with the link can view", because the
-server reads it without signing in to Google.
+server reads it without signing in to Google. The app also accepts a link
+copied while the student was signed in to several Google accounts. Such a
+link has an extra part for the account, as in ".../document/u/1/d/...".
+
+When part of a reading fails, the app keeps the link and the cards that the
+reading has already added. The app shows the error on the link. If the app
+fails to load the link itself, it keeps the link it already knew, and it
+never treats the failure as "nothing linked".
+
+Once a doc is linked, the "Google Doc link" tab of the "Upload document"
+dialog says when the app last checked the doc. It also says how many cards
+the last check added, and from how many classes. The tab has two buttons:
+"Check now", which reads the doc at once, and "Unlink".
 
 ## One card per thing to learn
 
@@ -119,7 +136,10 @@ NO duplicates from reuploading an updated cahier".
   becomes a new card. Without this rule, the list would only add a date to
   "taper", and "frapper" would never become a card. A word on the list that
   is only the feminine or plural form of the student's card counts as that
-  card: "bon, bonne" beside "bon" only adds a date.
+  card: "bon, bonne" beside "bon" only adds a date. A Spanish list card is
+  decided item by item in the same way. For example, if the student has "una
+  niña" and a class teaches "la niña / la chica", "una niña" gains the
+  class's date and "la chica" becomes a new card.
 
   Three kinds of pair stay apart:
 
@@ -159,7 +179,10 @@ NO duplicates from reuploading an updated cahier".
 ## Removing a card
 
 When a student removes a card, the app takes the card out of study and keeps
-it, with its answers and the reason it was removed. The removed card still
+it, with its answers and the reason it was removed. Before it removes a card,
+the app asks the student to confirm. Only the owner is also asked why, by
+picking a correction code, which the test of how Claude reads class notes
+uses. The app logs only the owner's correction. The removed card still
 counts as one of the student's cards. So when the same word comes up in a
 later class, the app only adds the class's date to the removed card, and a
 lesson doesn't bring the card back. Deleting the card instead would erase its
@@ -182,7 +205,11 @@ After an upload, the app's message says what was added and which classes had
 already been read. The message also lists by date any class Claude couldn't
 read, and any class whose cards are waiting for an answer to the
 same-or-different question. To add a class Claude couldn't read, the student
-uploads the same notes again.
+uploads the same notes again. When the upload leaves classes for the next
+reading of the linked doc, the message says how many classes are also in the
+linked notes. It says that the linked notes will check those classes for
+lines that haven't become cards yet. Such an upload's message never says that
+everything in the notes is already in the deck.
 
 Sometimes a word from the student's notes matches a lesson card, so the
 reading adds a class date to the lesson card. If the lesson later drops that
@@ -193,11 +220,38 @@ never takes over a card of the student's own that is out of study.
 
 A card is made only from something the student can answer by typing. A word,
 a phrase or an example sentence becomes a card. A conjugation table becomes
-one drill card per form, such as "vivre → je" with the answer *vis*, and the
-table itself makes no card. A grammar rule or a pronunciation note makes no
-card, because it has no single answer to type. Claude's instructions say
-this, and the code checks it again for every source of cards. The code
+one drill card per form, such as "vivre (présent) → je" with the answer *je
+vis*, and the table itself makes no card. Each drill names the table's real
+tense. The tenses the app can name are présent, subjonctif, imparfait,
+conditionnel, passé composé, plus-que-parfait, futur and impératif. A table in
+any other tense makes no drills, because the drills would be taken for the
+present tense and marked against it. A grammar rule or a pronunciation note
+makes no card, because it has no single answer to type. Claude's instructions
+say this, and the code checks it again for every source of cards. The code
 therefore catches a card that Claude makes against its instructions.
+
+Claude's instructions for French notes also say how many cards a line with
+two items makes:
+
+- A line that joins two different words with " // ", such as "léger //
+  lourd (adj)", makes two cards. If a card still has " // " on its French
+  side, the code splits it into two cards when its English side splits into
+  the same number of parts.
+- A line with " / " makes one card for a gender pair, such as "un vendeur /
+  une vendeuse". It also makes one card for two verbs that name exactly the
+  same action, such as "mémoriser / retenir".
+- A line with " / " makes two cards for two different expressions, such as
+  "au début / d'abord", or for two different forms, such as "il neige / il
+  neigeait".
+
+The instructions also tell Claude that in conversational French "on" means
+"we". Claude therefore translates "on était" as "we were", unless the context
+is clearly formal or literary.
+
+Before Claude reads a French class, the app cuts off the homework at the end
+of the class. The cut comes at a "Pour la prochaine fois" ("For next time")
+heading on a line of its own, and the app leaves out everything after it. The
+same phrase inside a sentence doesn't cut the class.
 
 A bad card does more harm than a missing card, because FSRS then records a
 recall that never happened. FSRS is the method the app uses to schedule each
@@ -206,7 +260,11 @@ card's next review. The app handles three kinds of bad card:
 - **The answer showing on the question side.** Class notes often include a
   translation, as in "je suis allé (I went)". When a bracket on the French
   side repeats a word of the English answer, the app removes the bracket
-  before it shows the card.
+  before it shows the card. Claude's instructions say to use a short
+  translation written in the notes as the card's answer, as in "louer - to
+  rent". Claude treats a long explanation in brackets of when a phrase is used
+  as a usage note. For such a phrase, Claude translates the French itself and
+  puts the usage note in brackets on the English side.
 - **One card teaching two words.** "les frais" (costs) and "frais" (fresh) can
   end up on one card, and that card then has no single right answer. Claude's
   instructions for the linked notebook and for the tutor forbid such cards.

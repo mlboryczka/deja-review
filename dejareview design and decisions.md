@@ -51,7 +51,10 @@ repository.
 - **Frontend:** The page is built with Vite, the tool that bundles the app and
   serves it during development, and React 18. It has no router and no CSS
   framework. Styles are inline objects: each component has its own `S`, and
-  the theme `T` is in `src/theme.js`.
+  the theme `T` is in `src/theme.js`. The Podcasts, Exercises, Dialogues and
+  lesson test pages are downloaded only when the student opens them
+  (`lazyPage` in `src/lib/lazyPage.js`). So the file every student downloads
+  on opening the app doesn't hold them.
 - **Scheduling:** The FSRS library `ts-fsrs` 5.4.2 schedules every answer. The
   server works out each student's own FSRS settings from their answers with
   the official FSRS optimizer, `@open-spaced-repetition/binding` 0.5.0.
@@ -321,19 +324,25 @@ set could have been dealt from.
   gets no retry when it is one of the last two cards, or when only retries
   are left to come. The miss is still recorded, and the card comes first on
   the day it is next due.
-- A retry is practice, because FSRS already has the day's answer.
+- FSRS counts a retry when that way round's last counted answer that day was
+  a miss (since 2026-10-14; `countsAnswer` in `src/lib/sessionQueue.js`). FSRS
+  scores the retry with its own rule for a second answer on the same day.
 - When the student uses Previous card to change a miss to right, the app
   withdraws the miss's retry (`withdrawRetry`). It puts the card that the
   retry replaced (`_displaced`) back at the end of the block.
 - **Mark for review** appears under a typed answer the app accepted, and
   saves that answer as a miss (`markForReview`). The app moves on to the next
-  card at once. So for six seconds the toolbar says, in red, that the card now
-  counts as wrong and when it comes back: "Marked for review: counted as
-  wrong, back later in this set" (owner, 2026-10-05 and 2026-10-06). When
-  there is no room for a retry, the message ends with when the card is next
-  due instead: "back in your next set" if it is due today, "back tomorrow",
-  or "back on" followed by the weekday and date. The message names no card,
-  because a long card front pushed the message off the top bar.
+  card at once. So for six seconds a red banner over the next card says that
+  the marked card now counts as wrong and when it comes back: "Marked for
+  review: counted as wrong, back later in this set" (owner, 2026-10-05 and
+  2026-10-06). When the marked card was the last of the set, the banner shows
+  over the end-of-set screen (`data-review-mark`). The banner is over the
+  card because small print in the top bar went unseen (feedback #62, owner,
+  2026-11-18: "just moves to the next card without indicating anything was
+  marked"). When there is no room for a retry, the message ends with when the
+  card is next due instead: "back in your next set" if it is due today, "back
+  tomorrow", or "back on" followed by the weekday and date. The message names
+  no card, because a long card front pushed the message off the top bar.
 - The counter reads "Card N of 50", or N of the set size chosen. On a retry
   it adds "· retry". On any other card it adds the block's current counts of
   relearning, review and new cards (`countBuckets`). Then comes "· N retries
@@ -351,6 +360,12 @@ the end of a set applies to the next set. The size is kept with the set
 and back. A set that came out short because the deck ran out isn't topped up
 unless the size changed. The `set-size` suite checks this.
 
+**Auto-speak** is a switch in the same Settings menu, shown only when the
+browser can speak text aloud (`TTS_AVAILABLE`). It is off until the student
+turns it on, and the browser keeps the choice (`localStorage` key
+`auto-speak`). When it is on, the app reads aloud the side in the language
+being learned each time that side comes into view on a card.
+
 **An answer** (`answer()` in `FlashcardApp.jsx`) writes four things:
 
 - It writes the schedule of the way round shown, if FSRS counts the answer.
@@ -363,20 +378,26 @@ app uses them for both the database and the deck in memory. Right is FSRS's
 `Good` grade and wrong is `Again`. The right-or-wrong check is the grade, so
 there is no Hard or Easy.
 
-**FSRS gets one answer per card per way round per day, the first.** A retry
-is graded on screen but not scheduled. So is an answer when
-`reviewedToday(sideOf(card, dir).last_review)` is true. This rule covers
-retries, Previous card, reloads and second devices. An answer given just
-after seeing the correct answer says nothing about memory across days. A
-card's lapse count is the number of times it was forgotten. Lapse counts from
-before 2026-09-12 still include such answers.
+**FSRS counts the first answer per card per way round per day, and the
+retry after a miss** (`countsAnswer`). A retry counts when that way round's
+last counted answer that day was wrong (since 2026-10-14). Any other answer
+when `reviewedToday(sideOf(card, dir).last_review)` is true is graded on
+screen but not scheduled. This rule covers Previous card, reloads and second
+devices. An answer given just after seeing the correct answer says nothing
+about memory across days. So FSRS scores the counted retry with its own rule
+for a second answer on the same day. A card's lapse count is the number of
+times it was forgotten. Lapse counts from before 2026-09-12 still include
+answers given just after seeing the correct answer.
 
 ### The checkpoint
 
 After a block's last card, the checkpoint (`data-checkpoint`) replaces the
 card. The checkpoint says how the block went, such as "50 answers, 43 right
-first time". Answers include retries, and "right first time" counts the
-answers FSRS counted. The checkpoint shows how each area's progress moved
+first time". Answers include retries. "Right first time" counts first
+answers only: each card's first answer of the day that FSRS counted, flipped
+or typed. A retry is never a first answer, even when FSRS counts it. In a
+lesson gone through again, where nothing counts, a first answer is each
+card's first answer in the set. The checkpoint shows how each area's progress moved
 (`progressChanges`). Below that comes Continue, or "You're all caught up"
 when nothing is due or new. The owner had three things removed. The
 headline's full stop and a "reviews only" message went on 2026-09-14. Inside
@@ -391,7 +412,9 @@ memory. Continue then runs `checkElsewhere` (below). The `session` suite
 checks this.
 
 **A new block starts at card 1.** If the card on screen is in the new block,
-that card moves to the front.
+that card moves to the front. The card on screen is known by its row id and
+its way round (`itemKey`), and not by its `id`, which is made from the French
+text and changes when the French is edited.
 
 ### Going through a lesson again
 
@@ -459,6 +482,50 @@ effect in `FlashcardApp.jsx` deals again in three cases (`dealtSeqRef`,
   didn't write means another device answered, and the app reads the deck
   again.
 
+**The deck is read 1,000 rows at a time,** because Supabase returns at most
+1,000 rows per request. The old running tally in `card_progress` is read the
+same way. Each read asks for its rows in a fixed order: the cards by their
+row id, and the tally by `card_id`. Without an order, a write made between
+two pages could move a row from one page to the other. A card would then be
+read twice or not at all, and a card that isn't read isn't scheduled.
+
+**The tally is saved in the browser too** (`progress-cache:<user>`,
+`src/useProgress.js`), like the deck. The app shows no card until both the
+deck and the tally have arrived. So the saved copy lets the first screen
+appear without waiting for a fetch. The fetch still runs, and its result
+replaces the copy.
+
+**Opening the app, or coming back to its tab, shows no "Loading…" frame.**
+While the app reads the sign-in from the browser, it paints its own
+background with no text. It writes "Loading…" only after 450 ms
+(`SLOW_AFTER_MS` in `src/App.jsx`). Only a real sign-out (`SIGNED_OUT`)
+clears the session. Coming back to a tab makes Supabase check the sign-in
+token again, and that check can report no session for a moment. If the app
+treated that moment as a sign-out, it would swap itself for the sign-in page
+and back, and come back with its deck unloaded, behind "Loading…".
+
+**Signing out removes everything this browser kept for the person**
+(`wipeLocalCopies` in `src/App.jsx`). That covers the copies of the French
+and Spanish decks and tallies, the kept sets, the tutor thread, the Podcasts
+place and unsent Podcasts answers, the language choice and the person's
+Anthropic key. The saved copies are stored under the person's id, so without
+this step the next person to use the browser would find the deck, the scores
+and the Anthropic key still stored. A sign-out made in another tab clears
+them in every open tab too. A sign-out that fails shows "Couldn't sign out.
+Check your connection and try again.", and the language, the place and the
+saved copies stay as they were.
+
+**A card that leaves the deck during a set.** A card can be removed in the
+editor, by the tutor or on another device while a set is under way. The set
+then keeps the card on screen, and the place moves back one for each card
+dropped before it. If the removed card is the one on screen, the next card
+takes its place unanswered: nothing typed, no verdict, and its question
+showing. Remove card in the edit dialog clears the typed answer and the
+verdict at once too (`deleteCard`). Otherwise the next card would slide in
+under the answer already typed, and Continue would save that answer to it.
+The set finds its cards in the fetched deck by row id, so a card whose
+French was edited keeps its place.
+
 **A fetch never undoes an answer the page has given.** A fetch can read a row
 before the answer's save lands. So `useUserDeck` keeps what each answer wrote
 for an hour. It lays that over any fetched card whose `last_review` for that
@@ -502,6 +569,14 @@ student back on the same card, with the same count and retries.
 
 The `regressions` suite checks this.
 
+**A reload opens the page the student was on** (owner, 2026-11-28: "when i
+reload the app, make it reload on the same page i'm already on"; "it keeps
+shifting to the vocab cards when i reload"). The page is Cards, Lessons,
+Stats, a lesson's test, Exercises, Dialogues or Podcasts. The app keeps it,
+with a test's lesson, for this tab only (`sessionStorage` key
+`page:<user>:<course>`). So a reload comes back to it, and a new visit opens
+as it always has.
+
 ### Flipping and typing
 
 Typing is the default for a new student, and the browser remembers the last
@@ -510,9 +585,40 @@ ask for typing (`openApp({ studyMode })`).
 
 **Typing.** The matcher (`matchAnswer`) grades the typed answer.
 
-- A small typo counts as right, and the app says "Close enough". A wrong
-  article counts as wrong. Show answer counts as wrong. Tapping the card with
-  an answer typed checks the answer. Escape only clears the box.
+- A small typo counts as right, and the app says "Close enough". The same
+  words in another order also count as close enough, but a wrong or missing
+  word doesn't. A wrong article counts as wrong. Show answer counts as wrong.
+  Tapping the card with an answer typed checks the answer. Tapping it with
+  nothing typed shows the answer, as Show answer does, so it counts as wrong.
+  Escape only clears the box.
+- The box says which language to type (`answerLang`). It asks for French, or
+  Spanish in the Spanish module, when the English is shown or the card's
+  front has a `→`, and for English otherwise. Until the answer is checked,
+  the card's hint reads "Tap to check your answer" once something is typed,
+  and "Tap to show answer" before.
+- Once a result shows, Enter, Space or the right arrow records the matcher's
+  verdict and moves on.
+- **Which answers are tried.** The expected answer and every accepted answer
+  are split into alternatives once their brackets are removed (see
+  *Card-quality machinery*). A "/" always separates alternatives. Inside each
+  part between slashes, a comma, a semicolon or a "|" separates alternatives
+  only when every piece is under 4 words and under 20 characters. Otherwise
+  the part stays whole, so a sentence typed right but for one wrong word
+  can't match one of its clauses. Each part is also tried whole before its
+  pieces, so typing all of a list is an exact match and not "Close enough".
+- **A list of meanings.** When the French of a word or short phrase is shown,
+  its English may be a list of meanings, and any one of them is right,
+  however long. This holds only when the French shown is at most 4 words,
+  with no comma, semicolon or `→` (`hasMeaningList`). The card must also be a
+  word or phrase card, or have English that is a ";" list. A sentence's
+  English is one answer, so "I stay at home" isn't right for "Quand il pleut,
+  je reste à la maison" (When it rains, I stay at home).
+- **Articles.** A leading article may be left off. In French answers, an
+  elided l', as in "l'eau", is an article like le and la. A leading "à" is
+  never taken for the English article "a", so "maison" isn't right for "à la
+  maison". An article of the wrong gender gives "Wrong article" only after
+  every alternative has been tried. So an answer accepted once with the other
+  article, such as "une enfant" for "un enfant", stays right.
 - A conjugation drill or lesson card answered in French must be exact, apart
   from case, accents, punctuation and parentheses. Such a card has a `→` in
   its front and is shown in French. Typo tolerance accepted the very mistakes
@@ -524,6 +630,11 @@ ask for typing (`openApp({ studyMode })`).
   answers, and a comma is part of an answer.
 - On every card, œ may be typed as oe, a curly ’ counts as an apostrophe, and
   … counts as punctuation.
+- "LA" or "L.A." typed in capitals counts as Los Ángeles when the expected
+  answer or an accepted answer says Los Ángeles (`spellOutLA`). The app reads
+  it as that answer spells the name, so a missing accent never makes it
+  wrong. A lower-case "la" stays the Spanish article (feedback #59, owner,
+  2026-10-30: "LA always means los angeles").
 
 **"My answer should be accepted"** asks Claude to look at the answer again
 (`/api/review-answer`). After a refusal, "Accept anyway" accepts the answer.
@@ -537,7 +648,9 @@ acceptance is kept with the set, so it survives a reload before Continue.
 **Flipping.** The student turns the card and grades themselves. Got It and
 Again appear only once the answer has been seen, with the line "Only press
 Got It if you knew it before turning the card." Before that, the grading keys
-turn the card. Turning a card records nothing.
+turn the card. Turning a card records nothing. Space turns the card. Once the
+answer has been seen, the left arrow is Again, and the right arrow or Enter is
+Got It. In flip mode, the card's hint reads "Tap to reveal the answer".
 
 **Previous card corrects a grade.** If the corrected answer was the one FSRS
 counted, the app works out the schedule again from the card's state before
@@ -555,17 +668,18 @@ the record's id.
 
 **Every answer is kept** in `card_reviews` (`src/lib/reviewLog.js`). The
 record holds the card, the way round, the time, and right or wrong. It holds
-whether FSRS counted the answer: retries and second answers of the day don't
-count. It holds that way round's state before and after the answer. A counted
-answer also saves the target, weights and time zone it was scheduled with,
+whether FSRS counted the answer. Second answers of the day don't count,
+except the retry after a counted miss. It holds that way round's state
+before and after the answer. A counted answer also saves the target, weights and time zone it was scheduled with,
 and the card's counts before it (migration_013, run 2026-09-28). The browser
 makes the record's id, so a retried save or a correction rewrites its own
 row.
 
 - `card_reviews` is read by `checkElsewhere`, by Stats "Today" (every
   answer, retries included), by `api/fsrs-fit.js` and by the status check.
-  "Replace my existing deck" (`api/parse-cahier.js`) reads it too, and
-  archives a card with answers on record instead of deleting it.
+  "Replace my existing deck" doesn't read it. Replace tells an answered card
+  by the card's own schedule columns, and leaves every answered card in study
+  (`src/lib/replaceDeck.js`; see *Serverless functions*).
 - Reset all progress leaves `card_reviews` alone. Deleting a card deletes its
   answers.
 
@@ -668,7 +782,11 @@ made from them.
 A student links their doc once, in the upload dialog's third tab, "Google Doc
 link" (owner, 2026-09-25; `src/CahierUpload.jsx`). Each new class then
 becomes cards on its own. There is no tick box, because linking is what keeps
-the deck up to date. Unlinking removes only the link.
+the deck up to date. Once a doc is linked, the tab says when the app last
+checked it, as in "Last checked 2 hours ago". It also says what the last check
+added, as in "Last added 12 cards from 2 classes", along with any error. The
+tab offers two buttons, Check now and Unlink (`data-cahier-linked`).
+Unlinking removes only the link.
 
 **The owner's rules** (2026-09-24, and the plan approved on 2026-10-06:
 "there should be NO duplicates from reuploading an updated cahier"):
@@ -937,7 +1055,9 @@ A French card is sorted by its shape:
 - **grammar**: the card is about French, judged by its shape
   (`isGrammarCard`) and not by its stored category. The front has `→`, a
   grammar term, a formula (`+`, `=` or `vs`) or a `{respelling}`, or the back
-  explains something instead of translating it.
+  explains something instead of translating it. A front with an English aside
+  in brackets, such as "en 10 minutes (within)", is grammar too
+  (`ENGLISH_ASIDE`), and so is a back with " + " in it.
 - **vocab**: the card is one word or one concept, such as
   `le chemin de fer`. It has no clause, and it has at most three words besides
   articles and linking words such as `de`. A masculine and feminine pair counts
@@ -973,6 +1093,9 @@ The line's test marker is `data-card-instruction`.
 - A drill's line is built from the drill's shape (`src/lib/cardInstruction.js`).
   It names the tense and the pronoun, as in "Present tense, with je". A drill
   with no tense is in the present.
+- A French imperative drill's line names the form, as in "Imperative, tu
+  form", because the imperative is typed without a subject pronoun. A
+  participle drill's line reads "Past participle".
 - Other lesson cards use their section's line (`LESSON.instructions`).
 - Word and phrase cards get no line. A tutor grammar card that isn't a drill
   gets none either.
@@ -1034,17 +1157,28 @@ in three steps:
    is refused.
 
 The script writes to the database itself, without using
-`api/_lib/applySplits.js`. It follows four rules:
+`api/_lib/applySplits.js`. It follows five rules:
 
 - It skips archived cards and lesson cards.
-- It never overwrites a card. A meaning whose front the deck already has is
-  not added, and new meanings are added as new rows only.
+- It never overwrites a card. It looks for each meaning among all the
+  student's cards, archived and lesson cards included, with the app's own
+  sure rule (`src/lib/sameCard.js`, through `holderOf` in
+  `scripts/lib/multiSenseWrites.mjs`). So "frais (adj)" is found beside
+  "frais", and "un fils" beside "le fils". A meaning the student already has
+  is not added. A split whose first meaning is already another card is
+  refused. New meanings are added as new rows only.
 - It gives new meanings the original card's class dates.
 - It backs up the cards it rewrites.
+- It adds the new meanings first, and rewrites the original card second, only
+  while that card still has the front it had when the script read the deck.
+  If adding fails, nothing changes on that card. If the rewrite fails, or the
+  card changed meanwhile, the script reports the split as "HALF DONE": the
+  other meanings were added, and the original card still has all its
+  meanings.
 
 `splitSenses.js` and `applySplits.js` were routes (`/api/split-senses` and
 `/api/apply-splits`) until nothing in the app called them. They moved to
-`api/_lib/` on 2026-10-06 to free two of the twelve route slots.
+`api/_lib/` on 2026-10-07 to free two of the twelve route slots.
 
 The prompt that reads class notes forbids such cards (rule 8c in
 `parse-cahier.js`). The upload dialog (`cahier-parse.js`) and the linked
@@ -1065,16 +1199,16 @@ routes, and is not a route.
 
 | File | What it does |
 |---|---|
-| `parse-cahier.js` | It runs the upload of class notes in three steps. The `slice` step splits a notebook into dated classes. The `plan` step says which lines are new and takes the student's turn to read them. The `commit` step compares the new cards with the deck and saves them, together with the lines read. The upload dialog's steps are in `src/lib/uploadRun.js`. |
+| `parse-cahier.js` | It runs the upload of class notes in three steps. The `slice` step splits a notebook into dated classes. The `plan` step says which lines are new and takes the student's turn to read them. The `commit` step compares the new cards with the deck and saves them, together with the lines read. The upload dialog's steps are in `src/lib/uploadRun.js`. The `commit` step also writes how many cards the upload added onto the upload's own row in `upload_batches`, for every student. A failure there never stops the upload. |
 | `cahier-parse.js` | It reads the classes that have new lines during an upload, exactly as the linked cahier does (`extractCardsFromBlock`). |
 | `cahier-sync.js` | It turns the unread classes of a student's linked cahier (a Google Doc of class notes) into cards. With `course: "es"`, it reads the Spanish caderno instead (see *Spanish*). A request body with `notesChecks` is the owner's test of how Claude reads a class (`api/_lib/notesChecks.js`). |
 | `cahier-daily.js` | It runs on four daily schedules, and Vercel's `x-vercel-cron-schedule` header says which schedule called it. At 13:00 UTC it reads the linked notes of up to 40 students, with up to 10 classes each: French cahiers and Spanish cadernos. At 14:00 UTC it runs the status check on every student (`api/_lib/statusDaily.js`). Before that check, it asks Claude about look-alike cards in study that Claude hasn't judged yet, up to 200 cards for each student each day. At 15:00 and 16:00 UTC it runs the tests of Claude's work, one test per run, and only a test that is due (`api/_lib/evalRuns.js`). At 15:00 UTC it tries the test of Claude's verdicts on disputed answers, then the test of the app's marking, then the test of the same-or-different question (`api/_lib/repeatsChecks.js`), and runs the first one due. At 16:00 UTC it tries the test of Claude's reading of class notes, then the same two tests in the same order. |
-| `chat.js` | It runs the tutor. The tutor gives hints, and not the answer, until the card's answer is shown. It never writes cards. |
+| `chat.js` | It runs the tutor. The tutor gives hints, and not the answer, until the card's answer is shown. It never writes cards. A card the student adds from the tutor is written by the browser (`src/ChatPanel.jsx`) with no class dates, because a card's dates are the classes its word came up in. |
 | `review-answer.js` | It handles "My answer should be accepted", and saves an accepted answer for that student only. "Accept anyway" skips Claude. Every verdict is saved to `answer_reviews` (migration_015). This route also takes three other kinds of request, because of the 12-route limit. A body with `feedback` is Claude's review of a piece of feedback, or the owner's Apply or Dismiss (`api/_lib/feedbackReview.js`). A body with `answerChecks` is the owner's list of verdicts and the test made from them (`api/_lib/answerChecks.js`). A body with `exercise` is an answer to the Exercises, which the route marks and keeps (`api/_lib/exercises.js`, see *Spanish*). That answer is Spanish unless the body says `course: "fr"`. |
 | `fsrs-fit.js` | Once a day for each student, it fits the student's own FSRS settings when they are due. It recomputes the memory estimates when the settings change. |
-| `admin-update-card.js` | It saves a card edit for any student's own cards, despite its name. It uses the service role key (the server's key that bypasses the database's access rules), because edits sent from the browser under those rules silently did nothing. A body with `action: "remove"` is a student removing a card. The card is archived with the reason "removed", and its answers are kept (`api/_lib/removeCard.js`). |
-| `admin-users.js` | It is for the admin only, and lists every account and its activity. `?view=status` gives the latest status check on every student, and adding `&run=1` checks them all now. |
-| `parse-corrections.js` | It is for the admin only, and logs the corrections that `cahier-parse` learns from. |
+| `admin-update-card.js` | It saves a card edit for any student's own cards, despite its name. It uses the service role key (the server's key that bypasses the database's access rules), because edits sent from the browser under those rules silently did nothing. A body with `action: "remove"` is a student removing a card. The card is archived with the reason "removed", and its answers are kept (`api/_lib/removeCard.js`). The route finds the card by its row id, and by its original French side only when the row id is missing or finds no card. An edit to a French side the student already has, in study or among the cards they removed, is refused with the error 409 and a plain message saying so. When an edit changes the French side, the English answers the student had accepted for the card move to the new French side, so they aren't marked wrong again. A failure in that move never fails the edit. |
+| `admin-users.js` | It is for the admin only, and lists every account and its activity. Deck, Studied and Mastered are counted for French and for Spanish separately. Deck leaves out cards taken out of study. Studied and Mastered count only progress rows whose card is still in study, so they match what the student sees. If any part of the list can't be read, the route returns an error instead of short figures. Last active is the person's latest answer, French or Spanish. A person who never answered shows their last sign-in, marked "login only". `?view=status` gives the latest status check on every student, and adding `&run=1` checks them all now. |
+| `parse-corrections.js` | It is for the admin only, and logs the owner's corrections of cards in `parse_corrections` (migration_002). Reading class notes doesn't use the log. The owner reads it, and so do the status check and the test of Claude's reading of class notes. |
 | `podcasts.js` | It runs Podcasts, which is the owner's alone on both apps (owner, 2026-11-25: "Podcasts mine only"). Anyone else gets the error 403 "Admin only". Every action is in this one route because of the 12-route limit, and the request body's `action` names it. `follow` follows a podcast from a Spotify link or the podcast's slug (its short name in addresses). `refresh` reads the feeds of the followed podcasts. `episode` gets RFI's transcript and the episode's questions, which are written once. `timing` gets RFI's time for each word of the transcript, or nothing when the times don't match the transcript. `mark` has Claude mark one answer. `add-card` adds a word from a passage to the caller's cards. The work is done in `api/_lib/podcasts.js` (see *Podcasts*). |
 
 - Every route checks the caller's Supabase session, except `cahier-daily`,
@@ -1160,7 +1294,14 @@ addresses.
 
 - Each caller pays with their own Anthropic key, which the browser sends in an
   `x-anthropic-key` header. Without a key, the route answers with the error
-  402, and the tutor panel offers "Connect Claude account".
+  402, and the tutor panel offers "Connect Claude account". When the key is
+  rejected, the server sends the code `bad_key`. The tutor, Exercises,
+  Dialogues and Podcasts then offer "Update your key", which opens the key
+  dialog that "Connect Claude account" opens. The server rejects a key that
+  doesn't have the shape of an Anthropic key before calling Claude. The
+  tutor's route also sends `bad_key` when Anthropic rejects the key. When the
+  key's Anthropic account has no credit or a billing problem, the tutor offers
+  "Check your key", which opens the same key dialog.
 - The admin (`ADMIN_EMAIL`) is an exception. When the admin's browser sends no
   key, the server's `ANTHROPIC_API_KEY` pays.
 - A short list of named accounts in `src/lib/testApp.js` is a second
@@ -1199,7 +1340,8 @@ addresses.
 - The student's key is kept only in the student's browser
   (`src/lib/anthropicKey.js`). The student enters it from the profile menu, at
   "Connect Claude account" (`src/ApiKeyModal.jsx`). The key is never stored on
-  the server, so the app holds nobody's credentials.
+  the server, so the app holds nobody's credentials. Signing out removes the
+  key from the browser (`clearKey`).
 - `api/_lib/auth.js` verifies the Supabase sign-in token (`auth.getUser`)
   instead of only decoding it, because a decoded token can be forged.
 - Always `await` `requireUser` and `requireAdmin`. A promise that isn't
@@ -1233,7 +1375,7 @@ that folder, because it holds other students' cards.
 | `record-cleanup-reasons.mjs` | It is a one-off script. It writes onto the 85 cards that the 2026-10-06 clean-up put away the reason they were put away. A repeated card gets `archived_reason` 'duplicate', with `merged_into` set to the card it repeats. For a list card whose words each kept a card of their own, `merged_into` is the card that the card-writers' rule finds closest. "Naza" and the registers card get 'removed'. Every card gets `archived_at`, the time the script ran. The script works from the clean-up's plan (`--plan`, its `cleanup-plan.json`) and backup (`--backup`). It needs migration_016. It touches only those three columns, and only on cards still out of study with no reason. It backs them up first, and a second run writes nothing. It has not been run yet. |
 | `resolve-feedback.mjs` | It lists open feedback. `<ids> --note "…" --apply` marks entries as resolved. It never deletes anything. |
 | `resolve-disputes.mjs` | It settles old disputed marks in `feedback_submissions`, and leaves the `uncertain` ones alone. A machine that can't decide shouldn't close a complaint about its own marking. |
-| `fix-multi-sense.mjs` | It splits cards that teach two words (see *Card-quality machinery*). It has never been run on the live deck. It leaves archived cards and lesson cards alone and never overwrites a card, so a meaning the deck already has isn't added. It gives new meanings the original card's class dates, and backs up before writing. |
+| `fix-multi-sense.mjs` | It splits cards that teach two words (see *Card-quality machinery*). It has never been run on the live deck. It leaves archived cards and lesson cards alone and never overwrites a card, so a meaning the student already has, by the app's sure rule, isn't added. It gives new meanings the original card's class dates, and backs up before writing. |
 | `sort-grammar-cards.mjs` | It sorted every live deck's rule and pronunciation cards on 2026-09-24, following the owner's sort by hand (`scripts/data/grammar-sort-decisions.json`). `--apply <proposal>` applies exactly what the dry run (the run that only shows what it would do) wrote. |
 | `merge-duplicates.mjs` | It takes `<verdicts.json> <email> [--apply]` and merges cards that were already judged, one by one, to be the same card. For example, "la poste" and "le poste" are not the same card. It keeps the answered card and archives the rest. It was used on the owner's deck on 2026-09-25 and 2026-09-26. |
 | `reset-fsrs-seed.mjs` | On 2026-09-14 it set the cards that still held `migration_007`'s guessed state back to not yet seen, in every deck. A dry run since then finds none. |
@@ -1547,9 +1689,9 @@ Several of these rules were "fixed" against an assumption and released broken.
   the width of Again and Got It), laid out as a grid. The first row holds the
   result banner and Continue side by side, with Continue at its own size. The
   second row is one centred row of 12px links across both columns, 32px apart:
-  "My answer should be accepted", "Mark for review" and "Ask the tutor". Each
-  link shows only where it applies. The two rows are about 80px tall, inside
-  the well. After a dispute, a reason and "Accept anyway" replace the links.
+  "My answer should be accepted", "Mark for review" and "Why?", which opens
+  the tutor about the miss. Each link shows only where it applies. The two
+  rows are about 80px tall, inside the well. After a dispute, a reason and "Accept anyway" replace the links.
   That state hasn't been measured, and a long reason grows the well and moves
   the card. A correct answer gets a green banner.
 - **Card text is sized to the card, not to the window.** The two faces of the
@@ -1584,6 +1726,21 @@ Several of these rules were "fixed" against an assumption and released broken.
   mode it moves left (`right: 50`) on the question side, to sit beside the ⓘ,
   and it is hidden while the feedback panel is open. Each control stops its
   own click, so a click on it never turns, continues or grades the card.
+- **The pencil opens Edit card.** Edit card labels the two sides "French"
+  (or "Spanish") and "English" on a word or phrase card. On any other card,
+  such as a drill whose two sides are both French, it labels them "Question"
+  and "Answer" (`isTwoWay`).
+- **A lesson card shows the lesson label: the lesson's title in a small
+  outlined badge at the top right** (`S.cardBadge`). A card from the
+  student's own notes has none. The badge sits 23px from the top and 70px
+  from the right edge on both faces, so it clears the pencil and doesn't move
+  sideways while the card turns. Apart from the badge, and the line that says
+  what to type on a grammar card, nothing sits above the prompt. The card
+  shows neither its category nor how often the word came up in class, because
+  the category is already a filter in the toolbar.
+- **Only the face the student can see takes clicks.** The face turned away
+  has `pointer-events: none`, so its controls, such as the pencil on the
+  answer side, can't be clicked through the card.
 
 ### The side panels and the page
 
@@ -1611,6 +1768,15 @@ Several of these rules were "fixed" against an assumption and released broken.
 - **A panel keeps its mode, beside or covering, until it has finished
   closing** (`reflowRef`). Otherwise the scrim flashes over the app while the
   panel closes.
+- **The scrim of the tutor and the notes starts at the sidebar's right
+  edge**, so the sidebar stays usable while a panel covers the page. When the
+  scrim covered the sidebar, every press on the sidebar was lost. While the
+  scrim fades out after the ✕, it lets clicks through, so it can't catch the
+  next click during its 420ms fade.
+- **In a window too narrow for the notes beside the cards, a copy of the
+  "Lesson notes" button sits above the scrim**, on top of the real button
+  (`data-lesson-toggle-copy`). So pressing "Lesson notes" still closes the
+  notes.
 - **Everything that moves the page uses one duration and one curve:** 420ms
   and `cubic-bezier(0.22, 0.61, 0.24, 1)` (`PANEL_ANIM_MS` and `PANEL_EASING`
   in `src/lib/motion.js`). This covers the panels, `main`'s padding and the
@@ -1681,22 +1847,31 @@ Several of these rules were "fixed" against an assumption and released broken.
   grows to a 240px text area before it scrolls. A screenshot sits inside the
   box, at the bottom left. The text area's minimum height drops from 160px to
   120px to make room, so nothing below the box moves.
+- **The panel takes only image files of 5 MB or less.** Any other file is
+  refused, and the error line says "Not an image file" or "Image too large
+  (max 5MB)".
 - **Anything can be sent**, even one word or only a screenshot. Sending an
   empty message outlines the box in red instead of adding an error line,
   because the error line made the panel taller. The error line appears only
-  for a failed send.
+  for a failed send or a refused file.
 - **Closing the panel never loses the draft. Only sending clears it.** The ✕,
   Escape, a click outside, the "Send feedback" link (which opens and closes the
   panel) and opening another panel all keep the draft. A dot on the link shows
   that a draft is waiting. A sent message closes the panel and shows a toast (a
   short message on screen) in its place (`data-feedback-toast`). The toast
-  stays 5 seconds, and pauses while the pointer is over it. A failed send keeps
+  goes by itself after 5 seconds, even while the pointer is over it. The
+  toast appears where Send was pressed, so the pointer is usually on it. When
+  the toast waited for the pointer to leave, it stayed up for as long as the
+  mouse sat still. A failed send keeps
   the panel open with an error. If the panel was closed in the meantime, a
   toast shows the error and stays until the student dismisses it.
 - **The flag on the card opens the panel about that card**, with "Attach
   card" ticked even if the draft had it unticked. The attached card carries
   its row id, so Claude's review finds the card even after it has been
-  edited.
+  edited. Pointing at "Attach card" names the card by its prompt as the card
+  shows it (`cleanFrenchPrompt`), then its answer. So the label never shows
+  a gloss (an English aside stored in the front) that the card hides. The
+  note still carries the card's stored front and back.
 
 ### View feedback and Claude's review
 
@@ -1716,10 +1891,26 @@ Nothing changes until the owner presses a button.
   sender is right and why. Some reviews were made before Claude could suggest
   removing a card. View feedback asks for those reviews again when it opens
   (`src/lib/feedbackReviewVersion.js`).
+- **Each sender other than the owner gets 5 reviews a day**
+  (`SENDER_DAILY_REVIEWS` in `api/_lib/feedbackReview.js`), because the
+  server's key pays for them. The count covers reviews asked for by the
+  sender's browser and by View feedback opening. Over the limit, an entry
+  keeps what it had and waits as "Not reviewed yet". The owner's Ask Claude
+  and Review again buttons always review, and so does any request about the
+  owner's own feedback. Each entry is claimed before Claude is asked, so it is
+  reviewed once even when several requests ask at the same moment.
 - **View feedback has two sections**: "Your feedback" and "Other students".
   Each entry keeps the number that `resolve-feedback.mjs` uses for it. The
   numbers run newest first across the whole list, so the numbers in one
   section fall between the numbers in the other.
+- **Each entry shows the message first**, then the sender's email and the
+  time to the minute. Under that, the attached card takes two lines: its type
+  and which side was shown first, then the front and back at 16px. Beside the
+  card, a screenshot thumbnail 120px wide is stretched to the card's height.
+  A click on the thumbnail shows the screenshot full size. The full-size view
+  keeps the screenshot's shape, at most 560px wide and 420px tall, and
+  smaller in a narrower window such as a phone's. A click or Escape closes
+  it.
 - **Apply** writes the corrected card over the old card, in the sender's deck
   only. The card stays the same row, so it keeps its schedule, its answers and
   its place in any set. Apply is refused in two cases. The first is when the
@@ -1727,9 +1918,11 @@ Nothing changes until the owner presses a button.
   appears. The second is when the deck already has a card with the new front.
   Applying a fix to one of the owner's own cards reloads the deck on screen.
 - **"Remove card"** archives the card: the card's `source` gets the prefix
-  `archived:`. The card leaves study and keeps its answers, and it is never
-  deleted. Claude suggests removing a card that shouldn't be in the deck, such
-  as "estar", which is a Spanish word.
+  `archived:`. Where the database has migration_016, the row also gets the
+  archive reason "removed", as a student's own Remove gives, so a lesson
+  update doesn't bring the card back. The card leaves study and keeps its
+  answers, and it is never deleted. Claude suggests removing a card that
+  shouldn't be in the deck, such as "estar", which is a Spanish word.
 - **Revert** puts the card back as it was and reopens the entry. Revert
   appears after Apply or Remove card, while the pane stays open. It is refused
   if the card has been edited since.
@@ -1753,7 +1946,11 @@ Nothing changes until the owner presses a button.
   doesn't list the lessons under Lessons. It shows the avatar, with the
   feedback icon beneath the avatar.
 - **Opening feedback widens a minimized sidebar** until the feedback panel
-  closes. The saved choice stays as it was.
+  closes. The saved choice stays as it was. A press elsewhere in the sidebar
+  closes the panel when the mouse button is released, not when it is
+  pressed. Closing puts a minimized sidebar back on its rail, which moves
+  everything under the pointer, so a close on the press made the click land
+  on nothing.
 - **The rail doesn't scroll** (`overflowY: visible`). The full sidebar scrolls
   with `overflowY: auto`, and that setting also cuts off content sideways. On
   the rail, it would cut off the profile menu, which is 200px wide. The
@@ -1764,7 +1961,23 @@ Nothing changes until the owner presses a button.
   list is open on the Lessons page and inside a lesson, and folded away on
   Cards and Stats. An arrow on Lessons points down or up to show whether the
   list is open. Clicking Lessons opens the Lessons page and the list together
-  (owner, 2026-09-30).
+  (owner, 2026-09-30). On the Lessons page, a click on Lessons folds the list
+  away, and a second click opens it again. The list is open again whenever
+  the page or the lesson changes.
+- **The lesson list lines up with the nav labels.** A stage heading is
+  indented 64px, where the labels' text starts (the nav item's 32px padding,
+  its 18px icon and a 14px gap). A lesson under a stage heading is one step
+  further in, at 80px, and a part of a lesson is at 96px. The list uses the
+  labels' 13px type size, so the first letters line up too. The lesson the
+  student is in is marked by the same 4px bar on its right edge that marks a
+  nav item.
+- **Every arrow in the sidebar is 12px, with its middle 42px in from the
+  sidebar's right edge**, so the arrows form one column. Before 2026-11-12,
+  the arrows sat 34, 38 and 42px in, and some were 14px.
+- **Sidebar buttons shade faintly under the pointer, and darker while
+  pressed** (`.side-btn` in `styles.css`). So every press shows, even one that
+  does nothing, such as Cards while on Cards. The current page keeps its own
+  shade under the pointer.
 - **Every nav item style declares all four border sides, as longhands**, never
   the `borderRight` shorthand. React updates style properties one at a time,
   so a shorthand plus an override left a stale marker (`layout` checks this).
@@ -1825,6 +2038,10 @@ Nothing changes until the owner presses a button.
   (`src/lib/lessonChoice.js`). The switch is hidden inside a lesson, where it
   means nothing, and in Spanish. Unlike the type filter, it is not cleared on
   entering a lesson, so Cards comes back as the student left it.
+- **The settings menu, the profile menu and the language menu close on a
+  click outside them and on Escape** (`useCloseOnOutside`). The language menu
+  is the flag that switches between French and Spanish. The menus close on
+  the mouse press, so a menu is gone before whatever was under it reacts.
 
 ### The first-visit tour
 
@@ -1871,7 +2088,15 @@ the owner's Mac only and not in the repository.
 
   Each caption says one thing plainly and names the card or button it is
   about. The captions use the owner's wording, which the owner approved in
-  the mockup.
+  the mockup. The Stats step opens the Stats page. The Tutor step opens the
+  tutor, and closes it when the tour moves on.
+
+  The Tutor step and the upload step each add a note for a student who pays
+  for their own Claude use. The note says to click **Connect Claude account**
+  in the menu under the user icon first. It says the student needs an API
+  key from console.anthropic.com, "paid for separately from a Claude
+  subscription". The admin and the accounts the server pays for on the test
+  app don't see the note (`serverPays` in `FlashcardApp.jsx`).
 - **Some steps ask the student to do something** (`until`). These steps ask
   the student to click Lessons, press Study, answer the card, press Continue,
   press Show answer and open Lesson notes. The thing to press gets a pulsing
@@ -1886,8 +2111,11 @@ the owner's Mac only and not in the repository.
 - **Highlights appear in place and never slide** (owner, 2026-10-06:
   "highlights shouldn't fly in"). Between steps, everything stays dimmed and
   nothing is lit. Then the highlight and the caption appear together in their
-  places. A step whose page is still moving waits for the movement to end
-  (`settle`). Examples are the notes sliding in, and the notes sliding out
+  places. The exception is two steps in a row that light the same part, such
+  as the card from answering it to its result. That part stays lit through
+  the change and only the caption fades, so the card doesn't go dark and
+  light again. A step whose page is still moving waits for the movement to
+  end (`settle`). Examples are the notes sliding in, and the notes sliding out
   before the Settings step. Once shown, the highlight follows its part in
   every frame. So the highlight stays on its part when a panel makes the page
   narrower or when the window is resized.
@@ -1904,6 +2132,11 @@ the owner's Mac only and not in the repository.
   record a miss on a card they know. Going Back past an answered card goes to
   the lesson, instead of to a caption that asks for an answer the student
   already gave.
+- **Taking the tour again, the lesson can open on a card typed and checked
+  before and still waiting for Continue.** The tour presses Continue for the
+  student, which records that answer as it stands, so there is a fresh card
+  to type. Once the student has answered during the tour, Back and Next pass
+  the answering step by and go to the result.
 - **Keys reach the app only on the steps where the student works the card**:
   answering, the result and Show answer. On every other step, the tour takes
   the keys and the app gets none. Enter or → goes to the next step, ← goes
@@ -2410,6 +2643,11 @@ in `LESSONS` order.
     (`src/lib/sameCard.js`), not only the exact front.
   - Since 2026-10-07, it counts every card of the student's own: in study or
     out of it, whatever took it out, and whether or not the row says why.
+  - A rewording follows the same rule. When a lesson rewords a card to a
+    front the deck already has, or to a card the student already has by the
+    matching rule, that card is skipped and keeps its old wording (`taken`).
+    The database allows one card per front, so the rename would be refused
+    and stop the whole update.
   - Before migration_016, no row says why. In that state, Leçon 2's "après"
     was written over the owner's card 16650, "après", which the clean-up had
     put away as a repeat of "ensuite / après". That card got the new English,
@@ -2436,6 +2674,15 @@ in `LESSONS` order.
 - Students enter a lesson from the Lessons page, or from the list that drops
   down under Lessons in the sidebar. They leave the lesson with Cards. The
   lesson's name in the top bar is a label and does nothing when clicked.
+- The Lessons page is a list, with one white panel for each stage and one
+  for the lessons in no stage (owner, 2026-11-26: "actually can we go with
+  option 3"). Each lesson is one row: its title, its card count (such as "43
+  cards"), a small switch labelled "Daily", then Test and Study as links.
+  Test reads "Carry on test" while the lesson's test is under way. Study
+  reads "Adding…" until the lesson's cards are in the deck.
+- A Mastered lesson's name on the Lessons page is grey, with the green
+  "Mastered" badge beside it (owner, 2026-11-28: "grey the lesson 1 text in
+  lessons to indicate it's mastered").
 - Since 2026-11-29, the Lesson notes panel shows Laura's own PDF of the
   lesson. pdf.js, a library that draws PDFs in the browser, draws every
   page. Where she split a lesson into parts (French Leçons 6 and 11), the
@@ -2456,29 +2703,41 @@ in `LESSONS` order.
   at while answering a card, with tables, two-column contrasts and the
   common mistakes called out. How to write them is in the lesson-building
   skill (`.claude/skills/building-lessons/SKILL.md`).
+- When the panel shows the rewritten notes, it puts French spacing in as it
+  draws them (`frenchSpace` in `src/LessonPanel.jsx`). The space before ! ?
+  ; : and inside « » becomes a narrow no-break space (U+202F), so the
+  punctuation can't wrap onto a line of its own. The lesson files keep
+  ordinary spaces.
+- A line of single-word examples separated by dots, such as "précisément ·
+  profondément", can break after each dot. So the line wraps instead of
+  running off the panel.
 - The only line inside the notes is the one under a table's column names. A
   subheading is set off by space alone (owner, 2026-10-04: there were too
   many lines). The `lessons` suite checked this rule on L'impératif's notes
   until 2026-11-29. That lesson shows its PDF now, so the suite checks the
   PDF's place instead.
-- Under the title, the panel names whose materials the lesson is from. A
-  lesson written for the app sets `creditInNotes: false` and shows no such
-  line (owner, 2026-10-04). The Lessons page still shows its `source`.
+- The Lesson notes panel and the Lessons page show no credit line, such as
+  "Adapted from the LFL METHOD by Laura Caufour", and the Lessons page shows
+  no description under a lesson's title. This holds in French and Spanish
+  (owner, 2026-11-26: "remove this everywhere" and "remove the grey explainer
+  text everywhere"). `adverbes.js` still sets `creditInNotes: false`, which
+  nothing reads.
 - The notes panel stays open while the student answers, so only its ✕ and
   the Lesson notes button close it. It also closes when the student leaves
   the lesson, and it reopens on its first tab.
 
 ### Which lessons come up on Cards
 
-Not every class has reached every lesson. So each lesson has a switch, "In
-my daily cards", on the Lessons page (`data-lesson-include`), and Cards can
+Not every class has reached every lesson. So each lesson has a switch,
+labelled "Daily", on the Lessons page (`data-lesson-include`), and Cards can
 be narrowed to My cahier (owner, 2026-10-04; `src/lib/lessonChoice.js`).
 
 - **When a lesson is switched off, its cards are not dealt on Cards.**
   Nothing is deleted. The cards keep their schedules and answers, Study still
   opens the lesson, and switching it back on picks up where the student was.
-  While the lesson is off, the line beside the switch says how many of its
-  cards are due.
+  No line under the lesson says that it is off. Pointing at the switch says
+  what it does: "Its cards come up on Cards each day" when it is on, and
+  "Its cards come up only when you study the lesson" when it is off.
 - **Without a choice, a lesson is on if the student has answered any of its
   cards in either direction** (`startedLessons`). That way nobody's reviews
   went missing when the switches were added. A lesson the student hasn't
@@ -2508,6 +2767,13 @@ be narrowed to My cahier (owner, 2026-10-04; `src/lib/lessonChoice.js`).
   are the same on every computer, and they need no migration. The app reads
   them from the session, and once from the server on opening (`getUser`). If
   a save fails, the switch goes back and the app says so.
+- **Lesson tests are kept on the student's account the same way**, in
+  `user_metadata.lesson_tests` for French and
+  `user_metadata.es_lesson_tests` for Spanish. Each lesson has the test under
+  way, if any, and the last test finished (`src/lib/lessonTest.js`). The app
+  reads them from the server again on opening, unless a test is being saved.
+  So a result changed on another computer, or a corrected result, shows
+  after a reload.
 - **A student who has studied every card that is switched on** sees "You're
   all caught up" on Cards. While any lesson is off, a line there says that
   lessons come up once they are switched on (`data-lessons-off-note`).
@@ -2705,8 +2971,9 @@ checkpoint, the lesson top bar and the Stats page, so the three always agree.
 - A word met only one way round counts for nothing yet. Its other way round
   waits for a later day.
 - A way round whose last recorded answer was wrong counts for nothing until a
-  later recorded answer is right (owner, 2026-09-25). A retry on the same day
-  is not a recorded answer.
+  later recorded answer is right (owner, 2026-09-25). The retry after a
+  counted miss is a recorded answer, because FSRS counts it. Any other later
+  answer on the same day is not.
 - The time since the last answer is measured exactly, in fractions of a day
   (`scheduler.forgetting_curve`). The library's own `get_retrievability`
   rounds down to whole days, which made every card answered in the last 24
@@ -2755,9 +3022,13 @@ side by side add up.
   the form "N of M exercise items · N of M dialogue sentences".
 - **Streak** is the number of consecutive study days in `user_review_dates`.
 - **~N remembered, day by day** is a line chart of "Last 7 days" or of every
-  day since the first answer on record. Its headline reads "In the last 7
-  days: ~70 more remembered, 121 new cards met." Hollow dots are days not
-  studied. Hovering over a day shows its figure and its cards split in three.
+  day since the first answer on record. With "Last 7 days" chosen, the large
+  figure above the chart is the week's gain, such as "+36 remembered", or
+  "No change". With every day chosen, it is the total, such as "~69
+  remembered". On "Last 7 days", the line under that figure reads "In the
+  last 7 days: ~70 more remembered, 121 new cards met." Hollow dots are days
+  not studied. Hovering over a day shows its figure and its cards split in
+  three.
 - **All your cards** is one bar in three bands: remembered, seen but not
   remembered now, and not yet seen. Under the bar, "At your current pace, all
   seen by May 2029" appears after a week of answers. The pace is the number
@@ -2766,10 +3037,16 @@ side by side add up.
   September", or "since 14 September" when the streak's days go back further
   than the record. A calendar of the last six weeks is shaded by cards
   studied each day (under 50, 50–69, 70 or more), with a legend.
-- **Progress by Lesson** folds away. Basic Lessons is one row, its lessons
-  added together, and it folds open to show each lesson. Every other lesson
-  follows, then two rows of class cards: "Last two weeks of class", under the
-  line "Classes since <date>", and "Older classes", under "<month> to <date>".
+- **Progress by Lesson** folds away. A key beside its heading says what the
+  bars' two colours mean: navy is "Remembered or right", and pale navy is
+  "Seen or tried". Until the Exercises and Dialogues answers have been read,
+  the key says "Remembered" and "Seen". The key folds away with the section.
+  Each stage, such as "Lessons 1–5 · The present", is one row, its lessons
+  added together, and it folds open to show each lesson. The lessons in no
+  stage follow, one row each. Only a lesson with cards in the student's deck
+  gets a row. Two rows of class cards come last: "Last two weeks of class",
+  under the line "Classes since <date>", and "Older classes", under
+  "<month> to <date>".
   A lesson with Exercises or Dialogues shows its Vocab, Grammar and Sentences
   rows, its rating or "Mastered" badge, and its last test (see *Spanish
   lessons on Stats*). Each row shows its change, such as "+12 remembered in 7
@@ -2816,7 +3093,12 @@ The work is split across four files:
   and how a lesson is rated.
 - `src/lib/courseMastery.js` reads a student's Exercises and Dialogues
   answers (`loadMastery`) and works out each lesson's rows (`lessonRowsFor`).
-  It is shared by both languages.
+  It is shared by both languages. It works out rows only for a lesson with
+  cards in the student's deck, because Stats shows no other. It works out a
+  lesson's questions once for the same cards, because they change only when
+  a card of the lesson is added, removed or reworded. Working out every
+  lesson each time the page drew took French Stats about a second
+  (2026-12-01).
 - `src/lib/spanishMastery.js` and `src/lib/frenchMastery.js` hand it each
   language's own exercise sheets and dialogues.
 - The answers are read when Stats opens, and each language loads only its own
@@ -2883,8 +3165,8 @@ The work is split across four files:
 - Under the lesson's name, a line gives its last test (owner, 2026-11-29),
   in the form "Test passed <date>: Vocab N/M, Grammar N/M, ..." or "Test not
   passed <date>: ...".
-- A group row, such as Basic Lessons, adds its lessons' Grammar rows together,
-  and their Sentences rows together.
+- A stage's row, such as "Lessons 1–5 · The present", adds its lessons'
+  Grammar rows together, and their Sentences rows together.
 
 **Study days**
 
@@ -3090,6 +3372,11 @@ keeps track of which page is showing)
   check, nothing is saved, and the next opening tries again.
 - **A failure is kept on the episode as a short code** ("busy:429"), never as
   Claude's own message, because every signed-in user can read the row.
+- **While the questions are being written, the Transcript tab can already
+  show the transcript**, because the server reads RFI's page first. The page
+  reads the episode's saved transcript every 3 seconds until it is there.
+  When the episode failed to open, the page reads it once and stops, because
+  nothing more is coming.
 - **The words to learn** follow the notes reader's card rules: the
   dictionary form, with the article on a noun. A noun that is normally
   plural keeps its plural, with "les" ("les vacances", "les dégâts"). This
@@ -3213,6 +3500,11 @@ and sync the transcript "only if you can accurately sync")
 - The tutor is told the episode's name, RFI's transcript (cut to 12,000
   characters), the passage on screen, and whether that passage has been
   answered (`api/chat.js`, "A podcast episode").
+- The passages on an episode's page are numbered "Question 1", "Question 2"
+  and so on. The tutor is told the number of the passage on screen, and
+  every question of the episode with its number and whether it has been
+  answered. So "question 2" in the chat means the second question, whichever
+  passage is on screen (2026-10-18).
 - The tutor doesn't translate or summarise an unanswered passage, even when
   asked, just as it doesn't for an unanswered card. It helps with a word or
   the grammar instead. Once the passage is answered, the tutor may explain it
@@ -3429,6 +3721,11 @@ button, Podcasts. Spanish has no Podcasts (owner, 2026-10-22).
     checks the Spanish decks of the owner and Laura, the two people who study
     on the test app. It raises each problem as "Test app (Spanish):". It asks
     Claude nothing and reads the verdicts the daily run kept.
+  - The admin's View users list (`api/admin-users.js`) counts French and
+    Spanish separately for Deck, Studied and Mastered. It leaves out cards
+    taken out of study. Last active is the time of the person's latest
+    answer, in `card_reviews` or `es_card_reviews`. If any part of the list
+    can't be read, the route returns an error instead of short figures.
 - **"My answer should be accepted" works in Spanish.** The request says
   `course: "es"`, and Claude is asked about a Spanish learner (the
   `language` of `answerPrompt`). The French question is unchanged, at version
@@ -3455,6 +3752,13 @@ button, Podcasts. Spanish has no Podcasts (owner, 2026-10-22).
   tested pronouns on exact cards until the grammar cards were taken out on
   2026-10-25. Since then only irregular verb forms, numbers and months are
   held exact (see *Words and phrases only*, below).
+
+  When Spanish is typed on a card or in a lesson's test, auto and carro
+  answer for each other, and so do autos and carros
+  (`src/lib/spanishSameWords.js`). The "un auto" card's answer is auto, but
+  the lessons use carro ("en carro"), and both words are said across Latin
+  America. On 2026-11-30 the owner typed "un carro" on that card and had to
+  accept it by hand.
 
   **Accents are checked on Spanish answers only where they change a verb's
   tense.** The owner said on 2026-10-22: "accents must be checked". On
@@ -3489,7 +3793,12 @@ button, Podcasts. Spanish has no Podcasts (owner, 2026-10-22).
   not "They are teachers / They're teachers / You are teachers (ustedes)". A
   bracketed note for the whole card, like "(tú)", stays. Marking reads the
   whole card, so every answer is still accepted (`firstAnswer` in
-  `src/lib/cardText.js`). French cards show the whole list.
+  `src/lib/cardText.js`). An answer typed exactly as one of the card's
+  answers is right, even when an earlier answer was a near match. So
+  "muchas" is right, not close enough, on "mucho / mucha / muchos / muchas"
+  (feedback #65, owner, 2026-11-18). The matcher (`matchAnswer` in
+  `FlashcardApp.jsx`) does the same for French. French cards show the whole
+  list.
 - **No masculine/feminine cards** (owner, 2026-10-25: "don't test simple
   masculine/fem matching it's too easy", then "remove the noun-gender cards
   too"). Every card whose only job was to choose or make the masculine or
@@ -3554,7 +3863,13 @@ button, Podcasts. Spanish has no Podcasts (owner, 2026-10-22).
   Spanish it adds the numbers, first to tenth, the months, and four verbs
   that sentences to translate depend on (llovía, estaba, tenía, pude). For
   typed English it adds the English numbers (each also as its figure), the
-  ordinals and the months. Any word with a figure in it counts too.
+  ordinals, the months and the subject pronouns I, you, he, she, we and
+  they. So "he danced" is wrong for "I danced", the English of "Bailé"
+  (owner, 2026-11-18: "he danced and i danced are different persons").
+  Contractions such as "I'm" and "he's" aren't held exact. Any word with a
+  figure in it counts too. A number typed without its hyphen counts as the
+  same words, so "forty five" is right for forty-five, but "forty four" is
+  still wrong.
   `exactWordsTyped` (`exactWords` in `matchAnswer`) fails an answer that is
   missing one of these words. When only an accent that changes the tense is
   wrong, it calls the miss a wrong accent. Other accents on these words are
@@ -3571,7 +3886,9 @@ button, Podcasts. Spanish has no Podcasts (owner, 2026-10-22).
   code still reads them. A drill reads "tener (presente) → yo", and its
   answer is the bare form, "tengo". "yo tengo" is accepted too, and so are
   "él fue" and "ella fue" for an él/ella drill. The instruction line says
-  "Present tense, yo form" (`src/lib/cardInstruction.js`). The Spanish tenses
+  "Present tense, yo form" (`src/lib/cardInstruction.js`). A participio drill's
+  line reads "Past participle", as a French participle drill's does, and a
+  gerundio drill's line reads "Gerund (-ando / -iendo form)". The Spanish tenses
   it knows are presente, pretérito, imperfecto, pretérito perfecto,
   condicional, imperativo, imperativo negativo, ir a and estar + gerundio,
   plus gerundio and participio. A French tense name on a Spanish person is
@@ -3696,7 +4013,12 @@ were last on, which is kept in this browser (`es-exercises-place:<user id>`).
   - true or false (`truth`): Verdadero or Falso, then a sentence that
     confirms or corrects the statement.
 - **Marking**: the answer key marks first, on the page and again on the
-  server, at no cost. Capitals, punctuation, ¿ and ¡ don't count. Accents
+  server, at no cost. Capitals, punctuation, ¿ and ¡ don't count. One comma
+  counts: the comma after a "No" that starts a sentence. So "No, tengo
+  tiempo" ("No, I have time") is not "No tengo tiempo", for the key and in
+  what Claude is told when it marks an answer or looks at it again. "pm" and
+  "p.m." in any spelling are the same word, and so are "am" and "a.m.". A
+  dash alone in a blank counts as "nada". Accents
   don't count either, except those that change a verb's tense, as on the
   cards. So "Hoy don Rafael esta de mal humor" is right, and "sólo" and
   "éste" are right, as on the cards.
@@ -3764,9 +4086,19 @@ were last on, which is kept in this browser (`es-exercises-place:<user id>`).
   Claude is given that text (`texts.js`, made from the lesson sheets by
   `scripts/es-exercise-texts.mjs`).
 - **The page**: Enter checks an answer and puts the cursor in the next item,
-  so a whole sheet can be done without the mouse. Claude's verdict arrives
-  while you type the next answer. "Lesson text" shows the dialogue that the
-  comprehension questions are about. An answered item stays answered. It had
+  so a whole sheet can be done without the mouse. In a sentence with blanks,
+  Enter in a filled blank moves the cursor to the next empty blank, or else
+  to the first empty blank before it, and checks the item once every blank
+  is filled. That sentence's Check sits on the sentence's row, greyed until
+  every blank is filled, with Hint right under it. Claude's verdict arrives
+  while you type the next answer. If an answer the key marked couldn't be
+  saved, the item says "This answer was marked but not saved, so it won't be
+  here next time.", followed by the reason. "Lesson notes" above a lesson's
+  exercises opens the lesson's notes beside them, in the same panel that
+  Flashcards opens beside the cards. There is no "Lesson text" button (owner,
+  2026-11-03: "remove lesson text from exercises"). The tutor and Claude's
+  marking still get the text when an exercise is about it. An answered item
+  stays answered. It had
   a "Try again" button until the owner had it taken off (2026-11-02: "get rid
   of try again, it's not useful"). "Start this exercise again" adds new
   answers and hides the old ones from the page. It removes nothing.
@@ -3787,8 +4119,10 @@ were last on, which is kept in this browser (`es-exercises-place:<user id>`).
   (owner, 2026-11-28). Claude's notes and its replies to disputes are told
   to do the same. Nothing new is kept for the key's reason.
 - **Hint** (owner, 2026-10-26: "exercises should have a hint option"): an
-  item not yet answered has "Hint" at its right. Pressing it shows, under
-  the boxes, the key's first answer as a pattern. Each word shows its first
+  item not yet answered has "Hint" under its answer box, at the box's left
+  edge (owner, 2026-11-02: "what about Hint bottom left aligned to your
+  answer type space"). Pressing it shows the key's first answer as a
+  pattern, on the same line as Hint. Each word shows its first
   letter and a _ for every other letter, so prefiero shows as "p_______".
   Two blanks are numbered, as in "1. m_   2. n___". Punctuation, ¿ and ¡
   show as they are. "Show more" then adds one letter to every word. When the
@@ -3820,7 +4154,12 @@ were last on, which is kept in this browser (`es-exercises-place:<user id>`).
   same button as we have for the flashcards". It replaced an "Ask the tutor"
   button, which is gone and should not be put back. An accepted answer shows
   as Right, counts as right, and is right from then on
-  (`es_exercise_disputes`, migration_027).
+  (`es_exercise_disputes`, migration_027). If Claude accepts the answer but
+  the acceptance can't be saved, the answer shows as Right on that page with
+  "Accepted for now, but it couldn't be kept. Try again later." Before
+  migration_027 is run, the line reads "Accepted for now, but not kept: the
+  database needs one update (migration_027)." The page keeps that line with
+  the answer, so it still shows when the lesson is opened again.
 - **Kept**: every answer is kept in `es_exercise_answers` (migration_022).
   A row holds the item, its prompt as shown, what was typed, how far the
   hint went (migration_026), the verdict, who marked it, and Claude's note
@@ -3908,15 +4247,19 @@ switch has a third button, **Dialogues**, after **Flashcards** and
 its own lessons and its own saved place. Folding the lessons on one folds
 them on the other.
 
-- **The texts**: 25 of the 26 sheets have a text. Lesson 15 has none, and
-  Lesson 8's annex shares Lesson 8's text. The texts hold 570 sentences,
-  13–40 sentences per text. `scripts/es-dialogues.mjs` writes
+- **The texts**: each of the 26 lessons and lesson parts has a text, and
+  Lesson 8's annex shares Lesson 8's text. Lesson 15's sheet has no
+  dialogue, so its text is
+  a 20-line dialogue that Claude wrote and the owner approved on 2026-11-26.
+  It shows on Dialogues and is the lesson's text for the tutor. The texts
+  hold 612 sentences, 13–42 sentences per text. `scripts/es-dialogues.mjs` writes
   `src/data/exercises/es/dialogueTexts.js` from the course's HTML sources.
   It pairs each line of a text with the same line of the sheet's Traducción
   (translation) page, after cutting both into sentences the same way. The
   script stops if a line doesn't pair. A one-word sentence ("¡Claro!") goes
   with the sentence beside it. An independent reader checked all 570 pairs
-  on 2026-11-07 and found no problems. `dialogues.js` gives each text the
+  there were on 2026-11-07, before Lesson 15 had a text, and found no
+  problems. `dialogues.js` gives each text the
   shape of a sheet with one exercise. So the key, Claude's marking and the
   hints work on a text unchanged.
 - **Answers are kept under a sentence's place in the text.** So a sentence
@@ -4056,6 +4399,13 @@ Checks 10–12 test how well the scheduling works:
     fit was due when the student last studied, one must have happened that
     day.
 
+When check 10 or 11 fails, only its failing groups are problems. The groups
+that pass, or are too small to judge, show beneath them as notes. The
+flashcards check raises each failing group under its check and the group's
+name, which stays the same from day to day (`failingGroups` in
+`src/lib/statusChecks.js`, 2026-11-13). So a group that keeps failing is
+reported as raised before, not as a new problem each morning.
+
 Checks 13 and 14 test the deck itself. They were added on 2026-10-06, after
 the owner said "there should be NO duplicates from reuploading an updated
 cahier" and "make sure the evaluation harness is catching this properly".
@@ -4068,7 +4418,9 @@ cahier" and "make sure the evaluation harness is catching this properly".
     in `es_card_pairs` for a Spanish deck. A verdict counts only while both
     cards still read as they did when Claude judged them, and the latest
     verdict on a pair wins. Look-alike pairs are found by the near search,
-    the same search a new card goes through. When Claude hasn't judged some
+    the same search a new card goes through. On a Spanish deck, that search
+    adds the Spanish near search (`cardIndex(…, { language: "es" })`), so
+    "el cuarto" and "un cuarto" are a look-alike pair. When Claude hasn't judged some
     look-alike pairs yet, the check waits and says how many there are. Before
     migration_016, the check can't read Claude's verdicts, so it waits then
     too. A pair that the exact rule joins still fails before migration_016.
@@ -5421,9 +5773,13 @@ app. The owner ran `migration_017` on 2026-10-09 and is trying Podcasts.
   frame. The tests run Chrome headless, without a window, and on the Mac
   headless Chrome delivers too few frames. Reading the running animation, as
   `motion` does, would likely fix the problem.
-- **`FeedbackAdminView` is never shown.** It holds the review of answer
-  disputes, which has no other screen. "View feedback" opens
-  `FeedbackReviewModal` instead. Wire the view up or remove it.
+- **The old answer disputes have no screen.** These are the disputes kept in
+  `feedback_submissions`, all raised on or before 2026-04-15. Only
+  `scripts/resolve-disputes.mjs` works through them. The app has no view of
+  them, because `FeedbackAdminView` was removed as unused on 2026-11-25
+  (commit 7c3ad12). "View feedback" opens `FeedbackReviewModal`, which lists
+  the notes in `beta_feedback`. That window shows a failed load as "Couldn't
+  load the feedback:" with the error, not as an empty list.
 - **The Anthropic SDK never updates itself.** The SDK is Anthropic's code
   library for calling Claude. Below version 1.0, a caret (`^`) pins the minor
   version, so `^0.124.0` stays at 0.124.x through every reinstall. Update the
@@ -5528,8 +5884,9 @@ checking while signed in to the live app.
   answered cards.
 - **Two-way study.** In Mixed, words should come up both ways. Under EN→FR,
   grammar cards should still be asked as written.
-- **"Due today" shown apart from "older still waiting"** on the checkpoint and
-  on Stats (2026-09-14).
+- **"Due today" shown apart from "older still waiting"** (2026-09-14) has
+  nothing left to check. Neither the checkpoint nor Stats shows that split
+  today.
 - **The FSRS fit on Vercel.** A fit recalculates a student's FSRS weights
   from their own answers. The optimizer package that does it is a native
   Linux binary, a program compiled for Linux. It loads only when a student's

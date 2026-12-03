@@ -138,7 +138,9 @@ the model for a lesson's structure.
     "(1) a room" and "(2) a quarter". A Spanish card shows only the first
     wording of each meaning. A French card shows every wording, so
     `"a starter / a first course // an entrance"` shows "(1) a starter / a
-    first course" and "(2) an entrance".
+    first course" and "(2) an entrance". When the app reads a Spanish card
+    aloud, it reads the first wording of each meaning one after another,
+    without the numbers.
     " // " is only for meanings that are truly different, like cuarto ("room"
     and "quarter"). It is never for other translations of the same meaning.
     It is also never for the different people a word can refer to. A verb
@@ -155,29 +157,42 @@ the model for a lesson's structure.
 12. **Pin down English that several French answers fit**, with a hint in
     brackets on the English side, as in `"How are you? (tu, with aller)"`. The
     brackets show on the prompt, and the marking ignores them.
-13. **On word and phrase cards, commas split answers too.** Take English
-    typed for a French word or phrase that has no comma and four words or
-    fewer. Every comma-separated piece of that English is accepted on its
-    own, however long, so "that serves no purpose, that's useless" accepts
-    "that's useless". A sentence has a comma or more than four words. In a
-    sentence's answer, a piece is accepted on its own only when every piece is
-    short, meaning under four words and under 20 characters. So "Salut, ça va
+13. **On word and phrase cards, commas and semicolons split answers too.**
+    Take English typed for a French word or phrase that has no comma and four
+    words or fewer. Every piece of that English between commas or semicolons
+    is accepted on its own, however long, so "that serves no purpose, that's
+    useless" accepts "that's useless". A grammar card works the same way when
+    its French has four words or fewer and its English is a list separated by
+    semicolons, so "en même temps" = "at the same time; meanwhile" accepts
+    "at the same time". A drill's answer is never split this way. A sentence
+    has a comma or more than four words. In a sentence's answer, a piece is
+    accepted on its own only when every piece is short, meaning under four
+    words and under 20 characters. So "Salut, ça va
     ?" would accept "Salut". Avoid short comma-separated pieces on either side
     of a `V` or `E` card. Also avoid a comma in the English when the shown
     side has none. `lessoncheck.mjs` warns of both.
 14. **Typo tolerance on phrase cards lets a one-letter verb swap through.**
     "Je suis bien" passes for "Je vais bien", which is the être / aller
     mistake Leçon 2 is about. Put a contrast like that on exact (arrow) cards.
-    On a Spanish card, the app instead requires certain words to be typed
-    exactly and still forgives a slip anywhere else (2026-10-25). The words
-    are listed in `src/data/lessons/es/exactWords.js`. In Spanish answers,
-    they are every irregular verb form (from `irregularForms.js`), the
+    On a Spanish card, the app instead marks certain words strictly and still
+    forgives a slip anywhere else (2026-10-25). The words are listed in
+    `src/data/lessons/es/exactWords.js`. In Spanish answers, they are every
+    irregular verb form (from `irregularForms.js`), the
     numbers, the ordinals first to tenth, the months, the verbs llovía,
     estaba, tenía and pude, and the forms of americano and estadounidense. In
     English answers, they are the numbers, the ordinals up to ninety-ninth,
     the months and the subject pronouns I, you, he, she, we and they. In both
     languages, any word with a figure in it must also be exact. So "Soy aquí"
-    fails for "Estoy aquí", and "julio" fails for junio.
+    fails for "Estoy aquí", and "julio" fails for junio. A misspelling of one
+    of these words is close enough (owner, 2026-11-29: "this is literally a
+    misspelling"). A misspelling is one letter missing, extra, wrong, or
+    swapped with the letter next to it, as in "buqué" for busqué. It is still
+    wrong in three cases. The first is when the misspelt word is another
+    word on the list, as "setenta" is for sesenta. The second is when it
+    changes the word's last two letters, which carry the person and the
+    tense, as "pusa" does for puse. The third is when it undoes the irregular
+    part of the form, as "quero" does for quiero. A word of three letters or
+    fewer, such as "soy", must always be typed exactly.
 15. **A front belongs to one lesson only.** The sync (`src/lib/lessonSync.js`)
     copies each lesson's cards into every student's deck, and it stores one
     row per student and front. Two lessons with the same front would

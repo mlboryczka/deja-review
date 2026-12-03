@@ -74,7 +74,13 @@ Every morning the daily run asks the same question about cards already in a
 deck that look alike and that Claude hasn't judged yet. This catches a repeat
 that got into the deck another way. When Claude calls two cards the same, the
 daily run takes one copy out of study and keeps the copy that has the
-student's answers. When the run keeps both copies, for example because both
+student's answers. When neither copy has answers, the run keeps a list card
+over a card that is one of its items, such as "énervé / fâché" over "énervé",
+so that no word leaves study. Next, it keeps a lesson card over the student's
+own copy, so that the lesson stays whole. Otherwise it keeps the older copy.
+The run keeps both copies when the copy without answers is the list card,
+because taking the list card out of study would take its other words out too.
+When the run keeps both copies, for example because both
 have answers, the pair fails the morning status check. The status
 check tests each student's deck for problems such as a card that is in it
 twice. The question itself is tested on repeats the owner put away and on
@@ -88,12 +94,22 @@ should be accepted". Claude is shown the card and what the student typed. It
 answers accept, reject or uncertain, with a one-sentence reason that appears
 on the card straight away.
 
+Claude's question quotes the side of the card the student saw. On a card
+shown English side first, that is the English. On a drill, such as "vivre →
+je", the question calls the expected answer French or Spanish, because a
+drill is answered in the language being learned. The question also tells
+Claude that in English answers "got", "became" and "was" before a word for a
+feeling or state are interchangeable, so "he got annoyed" and "he was
+annoyed" are both right.
+
 - **Accept:** The answer counts as right. From then on the app accepts it for
   that student. Nobody has to approve it, and the app doesn't have to be
   released again.
 - **Reject or uncertain:** The app shows Claude's reason and an "Accept
   anyway" button. That button accepts the answer without asking Claude, so it
-  costs nothing.
+  costs nothing. If the app can't save the accepted answer for the student,
+  it tells the student that the answer wasn't accepted. It then records
+  nothing else, so no decision for every student comes from that press.
 
 A student's accepted answer counts only for that student. The reason is that
 a shared list of accepted answers once let one student's loose synonym be
@@ -103,7 +119,10 @@ The owner's decisions are different, because they count for every student.
 An answer the owner has accepted is right for every student who has that
 card. An answer the owner has marked wrong is wrong for every student, even
 one who had it accepted before. A decision counts from each student's next
-answer, and answers already marked are not marked again. When a student
+answer, and answers already marked are not marked again. The Cards page,
+Exercises, Dialogues and Stats share one read of the owner's decisions: a page
+that asks within a minute of an earlier read gets the same list. A read that
+failed isn't kept. When a student
 disputes an answer the owner has already decided, the app gives the owner's
 decision without asking Claude. An answer the owner marked wrong can't be
 accepted with "Accept anyway". When the owner disputes an answer, the result
@@ -147,8 +166,48 @@ itself. The student sees each suggested card and can edit it before adding
 it. The student's own browser then saves the card, with the student's own
 permissions.
 
+The tutor's suggestions follow the card rules, and the server checks them
+again. The server keeps at most 4 suggested cards from one answer. It drops a
+card whose category isn't one of the course's, such as a pronunciation card.
+It also drops a French grammar card without an arrow, such as "vivre
+(présent) → je", and in Spanish it drops every grammar drill.
+
+When the student asks the tutor to change a card already in the deck, the
+tutor calls its edit tool, `edit_flashcard`. The student's browser makes the
+change at once, through the same server route as the card editor, and the
+change is logged as an edit in the card editor is. The chat shows the new
+card, what the card said before and an Undo button. When the student asks the
+tutor to remove a card, the tutor calls its remove tool, `remove_flashcard`
+(owner, 2026-10-28: "the tutor should be able to remove cards"). The card
+leaves study with its answers kept, as with the card editor's Remove. The
+chat shows "Removed from your deck" with an Undo button that puts the card
+back. A removal by the tutor isn't logged as a correction, because the test
+of how Claude reads class notes would read every logged removal as a class
+Claude misread.
+
+The student can add pictures to a question, such as screenshots of the app.
+The page shrinks each picture to 1,568 pixels on its long side, as a JPEG.
+Only the latest three pictures of a conversation go back to Claude with the
+history, and each older picture goes as a note that it was there. These
+limits keep each request under 4.5 MB, the most that Vercel, the service that
+hosts the app, accepts.
+
+Each question sends the conversation so far to Claude, so the server keeps
+only the last 20 messages, counting the student's and the tutor's. Past that,
+the oldest messages are dropped 10 at a time. Dropping them in tens keeps the
+start of the conversation the same over several questions, so Anthropic's
+prompt caching works. Prompt caching charges less for the start of a request
+when it matches a recent request. The server marks the tutor's instructions
+and the second-to-last message for caching. The tutor's reply is capped at
+8,000 tokens, which are units of a few characters of text. That cap leaves
+room for Claude's reasoning, the answer and any suggested cards. When the
+student closes the tutor panel, the server stops Claude's reply, so the rest
+of an answer that nobody will read costs nothing.
+
 On Exercises and Dialogues, in French and in Spanish, the tutor is told the
-exercise or the dialogue on screen in place of a card.
+exercise or the dialogue on screen in place of a card. The tutor is also told
+that an answer marked almost right counts as right, so it never calls such an
+answer a mistake the student must fix.
 
 On Podcasts the tutor is told the episode and the passage on screen in place
 of a card. Until the passage has been answered, the tutor won't translate or
@@ -162,6 +221,10 @@ In Spanish the tutor has its own instructions:
 - The tutor uses ustedes for "you" to several people, and never vosotros.
 - The Spanish deck holds only words and phrases, so the tutor suggests no
   grammar drills.
+- The tutor is told that the app forgives a missing accent unless the accent
+  changes a verb's tense or person. "hablo" for "habló" is marked wrong, but
+  "esta" for "está" is not. The tutor therefore never calls a forgiven accent
+  a mistake.
 
 ## Listening questions in Podcasts
 
@@ -247,10 +310,27 @@ Students pay for their own requests with their own Anthropic API key. An API
 key is a secret code that lets a program use a Claude account, and the
 account it belongs to pays for each request. The student enters the key under
 "Connect Claude account" in the profile menu. The key stays in the student's
-browser, which sends it with each of the student's own requests. The key is
-never stored on the server or in the database, so the app holds nobody's
+browser, which sends it with each of the student's own requests. Signing out
+removes the key from the browser, with everything else the browser kept for
+that person. A sign-out that fails says so and removes nothing, so the
+student's language and place in the app stay as they were. The key is never
+stored on the server or in the database, so the app holds nobody's
 credentials. Without a key, the server refuses the request and the app asks
-for one.
+for one, with a "Connect Claude account" button that opens the key dialog.
+
+Anthropic can also reject a key the student entered. The tutor, Exercises,
+Dialogues and Podcasts then show an "Update your key" button, which opens the
+same dialog. The server can't check the key before it sends the tutor's
+request, so the tutor learns of the rejection partway through its reply. The
+server then sends an error with the code `bad_key`, and the tutor shows the
+same button.
+
+Two other problems with Claude get a plain sentence in the tutor and in
+Podcasts. When Claude is overloaded, the message says so and asks the student
+to try again in a minute. When the Anthropic account that pays has run out of
+credit or has a billing problem, the message says so and asks for credit to be
+added to that account. For a billing problem, the tutor also shows a
+"Check your key" button that opens the key dialog.
 
 The owner's key is set on the server. It pays for the owner's own requests
 and for work that no student asks for:

@@ -54,6 +54,10 @@ The reports give the fourteen checks these names:
    The record doesn't say which later answer was the repeat after the miss.
    A card asked again after the student went into a lesson and came back is
    not one. So the check passes a later answer that was left uncounted.
+   An answer left uncounted in a set dealt for practice or for a lesson's
+   test isn't the day's first answer. The card's next answer that day, in
+   the daily cards, is the first answer, and it counts. A card counted a
+   second time on the same day after a right answer still fails the check.
    Before 2026-10-15 only the day's first answer counted.
 3. *Every card's schedule is its last answer's result.*
 
@@ -71,7 +75,11 @@ The reports give the fourteen checks these names:
    the app ordered cards this way, or dealt from a copy of the deck loaded
    before the counts, is judged by the order the app used before the counts.
    A card counted after the set was dealt isn't judged by its count. A
-   counted card isn't judged against an uncounted one.
+   counted card isn't judged against an uncounted one. A lesson card that the
+   app's lessons no longer have isn't judged against another lesson card,
+   because its place in its lesson when the set was dealt can't be read now.
+   A card from class notes must still come before it, as before any lesson
+   card.
 7. *A new word met one way at a time.* A word's French-to-English and
    English-to-French questions are never both new on the same day.
 8. *A word was asked one way a day.* This check was added on 2026-10-14.
@@ -172,6 +180,14 @@ a class's notes arrived seconds after a set was dealt. So the checks don't
 judge a set that was replaced before any of it was answered. And a class date
 counts only from the moment that class's notes arrived.
 
+The set that replaced a set is the next set dealt in the same place, such as
+the daily cards. A set dealt somewhere else in between, such as a lesson's
+test opened from the daily cards, is passed over. An answer to a card that
+such a set dealt is passed over too. On 2026-11-28 the owner's Spanish app
+dealt a daily set from an old copy of the deck just before a lesson's test
+opened, twice. Nothing in those two sets was answered, so the checks don't
+judge them.
+
 ## Testing Claude's work
 
 Claude makes three judgments in the app that change what students learn:
@@ -268,6 +284,10 @@ and the Spanish instructions (`api/_lib/caderno.js`). The run counts each
 language separately. The owner had corrected no Spanish card by that day,
 so Spanish cases will appear as the owner corrects Spanish cards.
 
+For each language, the test reads up to 2,000 corrections, oldest first. It
+reads them 1,000 rows at a time, because the database returns at most 1,000
+rows for each request.
+
 Until 2026-12-01 the test judged a deleted card's case wrongly. Any card the
 reading made that started with the same two letters as the deleted card
 counted as the deleted card made again. In the run of 2026-12-01, 17 of the 32
@@ -325,14 +345,23 @@ Claude's own verdict. So that card is no right answer to test against, as
 in French. Spanish cases are asked the Spanish question, and the run counts
 each language separately.
 
+For each language, the test reads up to 2,000 cards put away as repeats. It
+reads them 1,000 rows at a time, as the notes test does.
+
 ### When the tests run, and when they warn
 
 The tests run by themselves on the server, once a week. A test also runs at
 the next scheduled run after the question Claude is asked changes. Each
 version of the question has a fingerprint, a code made from its wording and
 the model. For the notes test, the fingerprint also covers all the code that
-turns Claude's reply into cards. Results are kept for each version, so a new
-version can be compared with the last one. There is no button to press.
+turns Claude's reply into cards. For the test of the Exercises and Dialogues
+marking, the fingerprint also covers both languages' answer keys, the marking
+function, and the four functions the marking function calls (`plain`, `bare`,
+`kindOf` and `answersOf`). `plain` and `bare` decide the form in which two
+answers are compared. `kindOf` and `answersOf` decide which answers a sentence
+has. An edit to any of them therefore starts a new run. Results are kept for
+each version, so a new version can be compared with the last one. There is no
+button to press.
 
 The flashcards check raises a case only when the case passed before a change
 of version and fails after it. Claude can answer the same question

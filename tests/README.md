@@ -83,6 +83,11 @@ suite needs and sends nothing outside the machine.
     "same" verdict merges two cards, and its "different" verdict labels them
     apart. When Claude gives no answer, the card waits instead of being added
     on a guess.
+  - When the student types Spanish on a card or in a lesson's test,
+    estadounidense and americano answer for each other. So do americana and
+    the plurals (owner, 2026-11-29: "any card that asks for american should
+    accept either spanish translation"). Another nationality, such as
+    mexicano, is still wrong. The pairs are in `src/lib/spanishSameWords.js`.
 - `apply-splits` tests `scripts/lib/multiSenseWrites.mjs`, the part of the
   card-splitting script that writes to the database. The card-splitting script
   splits a card that teaches two different words into one card for each. The
@@ -321,7 +326,10 @@ suite needs and sends nothing outside the machine.
     most-said first, and the check judges this by the count each set
     records, as the app knew it. A set from before the counts, or from a deck
     loaded before them, is judged by the old order. A card counted after the
-    set, or never counted, is not judged by count.
+    set, or never counted, is not judged by count. A lesson card that the
+    lessons no longer have isn't judged against another lesson card, because
+    its place in its lesson when the set was dealt can't be read now. A notes
+    card must still come before it.
   - Both first meetings of a word happen at once.
   - A card is asked twice running, or is never dealt.
   - Predictions are far from results.
@@ -509,17 +517,23 @@ suite needs and sends nothing outside the machine.
     deck twice fails, and so does a deleted card made again. The check names
     each one.
   - `--everyone` runs the flashcards check of every student who has answered.
-    It reports what the server's daily run last asked Claude about
-    look-alikes, and what is left for tomorrow. It also reports the three
+    It reads every line of every check, where a report otherwise keeps the
+    first six lines of each check. A problem past the sixth line, such as the
+    seventh repeated card, is therefore raised too. `--test-app` reads every
+    line in the same way. `--everyone` also reports what the server's daily
+    run last asked Claude about look-alikes, and what is left for tomorrow.
+    It also reports the three
     tests of Claude's work. It names a slip after a change to the question,
     and it says when a daily run couldn't ask Claude. When either of these is
     new, the script exits with code 1.
   - With `--record`, the script keeps a record of what it raised, and the
     suite gives the script a home folder of its own for that record. The next
     run then says nothing new and exits with code 0. A daily run that couldn't
-    ask Claude is raised again when its error's count and request id differ
-    the next morning. The error is printed on its own line beneath the
-    problem's line.
+    ask Claude is raised under a line whose text never changes, and the error
+    is printed on its own line beneath it. The error holds a count of pairs
+    and a request id that change every morning. Keeping them out of the line
+    means the same failure the next morning is reported as raised before, not
+    as new, and the script exits with code 0.
 - `feedback-review` tests Claude's review of feedback and what the owner does
   with it, in `api/_lib/feedbackReview.js`. It runs against an in-memory store
   and a stand-in for Anthropic that counts calls.
@@ -709,8 +723,42 @@ suite needs and sends nothing outside the machine.
   student passes at 80% in every part.
   - Up to 20 questions of each part are asked, and a smaller part is asked in
     full. Exercise items come from every sheet.
-  - Something answered in the last 7 days isn't asked, and it counts as it
-    was answered. A card never studied counts as not known.
+  - Every question picked is asked (owner, 2026-11-26: "you are supposed to
+    give me 20 questions for each section"). Nothing counts without being
+    asked: neither something answered in the last 7 days nor a card never
+    studied. A test begun before 2026-11-26 asks what it had counted without
+    asking.
+  - Every Spanish lesson's test has three sections: Vocab, Grammar and Sentences
+    (owner, 2026-11-28: "update all lesson tests to match lesson 1 test
+    format"). A test begun before that day keeps its own design.
+    - Vocab asks up to 20 of the lesson's word and short-phrase cards. A
+      sentence card is never in Vocab.
+    - Grammar asks only the sheet's rule exercises, Conjugación and
+      Gramática. Each rule exercise gets an equal share of the 20 questions.
+      Lesson 1 has one rule exercise, ser in the present, with 16 sentences,
+      so its test asks all 16.
+    - Sentences asks up to 20 whole sentences to translate. They come from
+      the dialogue's lines, the sheet's sentences to translate and the
+      sentence cards. Sentences also takes the Lectura and Comprensión
+      escrita exercises, which are answered into English. A sentence written
+      in more than one of these places is asked once.
+    - A sentence card is any card in a section of sentences, such as
+      "phrases" or "estarphrases", or any card of 5 words or more.
+    - The sheet's word list ("How do you say … in Spanish?") is left out,
+      because its words are the cards'.
+  - The test leaves out every exercise that can only be answered with the
+    lesson's text in front of the student. Such an exercise has a
+    true-or-false item or a free-writing item, or its instruction sends the
+    student to the text or the dialogue (owner, 2026-11-26: "don't ask me
+    questions about the dialogue, it's just a translation exercise from
+    english to spanish. the dialogue isn't even loaded"). Examples are
+    Lessons 1–6's true-or-false Comprensión escrita and Lesson 17's pronouns
+    in the dialogue.
+  - Of the picked word cards that go both ways round, half show the English
+    for the student to type the Spanish, and half show the Spanish for the
+    student to type the English, at random (owner, 2026-11-26: "should be a
+    mix"). A card that goes one way only, such as a drill, is asked its one
+    way.
   - Passing needs 16 of 20 in every part, so one weak part fails the test.
   - A card's first test answer counts, and a correction replaces it.
   - In a passed lesson, the cards answered right are scheduled about 3.5
@@ -718,8 +766,9 @@ suite needs and sends nothing outside the machine.
   - The test's flashcards are dealt as a test's cards, and their answers can
     count, through `testCards.record` in `FlashcardApp`. Until 2026-11-29,
     they were dealt as practice.
-  - No question repeats another in the same test. Grammar takes only the
-    phrases of a word list, never its single words (2026-11-28).
+  - No question repeats another in the same test. In a test that keeps the
+    design from before the three sections, Grammar takes only the phrases of
+    a word list, never its single words (2026-11-28).
 - `es-mastery` tests how well each Spanish lesson is known (2026-11-25). The
   Grammar and Text figures come from the Exercises and Dialogues answers, and
   each lesson gets a rating.
@@ -785,7 +834,11 @@ suite needs and sends nothing outside the machine.
   table's forms go to their own persons, and a drill accepts "je hais" and
   never "j'hais". The owner's rejected answers stay rejected whatever their
   punctuation, and a Wrong set by the owner's decision stays Wrong after a
-  reload.
+  reload. The suite also checks how lesson tests and lesson switches are
+  saved. Each is kept whole on the student's account, as one setting for
+  all lessons. So each save first reads the account's copy, then changes in
+  it only the lessons that this page has changed. A test passed on a second
+  computer therefore stays passed when this page saves its older copy.
 
 The `code-check-` suites test the fixes from the code check of 7 November
 2026. That code check read all of the test app's code and listed 411 numbered
@@ -984,12 +1037,29 @@ page or a hook by reading its source for the rule that the fix put there.
 - `es-lesson-test-page` tests a Spanish lesson's test in the browser
   (2026-11-26). Everything is answered on the test page itself, flashcards
   too (owner: "the test should be self-contained"). Opening the test leaves
-  the page at its top (owner: "it took me to part 4 first").
+  the page at its top (owner: "it took me to part 4 first"). A reload brings
+  the student back to the same place on the page (owner, 2026-11-28: "every
+  time i hard reset the page it goes to the vocab section"). The page
+  remembers, for that browser tab only, which question is at the top of the
+  screen and how far it sits from the top. The answers load after the page
+  draws and push the questions down. So for 5 seconds after a reload, or
+  until the student scrolls, the page puts that question back in place on
+  every frame. The page also has a "Restart this test" link (owner, 2026-11-28:
+  "also need a way to restart test"). After the student confirms, the app
+  starts a new test with fresh questions. The answers already given are
+  kept, but they make no result, and the last result stays as it is.
   - Lessons has "Test this lesson" on a Spanish lesson, and it opens the test.
   - After Start, the page is still at its top, and no answer box has the
     cursor.
   - The flashcards are asked on the page, one at a time. The right answer is
     marked Correct, a wrong one is not, and Next moves to the next card.
+  - Under a missed flashcard, the test has the "My answer should be
+    accepted" link, as Cards has (owner, 2026-11-26: "there should be a my
+    answer should be accepted link, as with the flashcards"). Claude judges
+    the answer. An accepted answer counts as right, and the app keeps it as
+    one of the card's answers from then on. When Claude refuses, the page
+    offers "Accept anyway". The card's answer is kept when the student
+    presses Next, with the verdict as it stands then.
   - There is no button that sends the student to Cards, and there is no Hint
     anywhere.
 
@@ -1027,7 +1097,9 @@ page or a hook by reading its source for the rule that the fix put there.
   happens after a release, when a tab still knows the old file's name. On
   2026-11-26, the lesson test went blank with "Failed to fetch dynamically
   imported module". The app reloads instead of going blank
-  (`src/lib/lazyPage.js`).
+  (`src/lib/lazyPage.js`). It reloads at most once a minute in each browser
+  tab, so a page that is really missing shows its error instead of
+  reloading for ever.
 - `sidebar-tabs` tests the sidebar in every tab. On 2026-11-26 the owner
   asked: "cards, exercises, dialogues change from tab to respective tab, but
   lessons, stats, and tutor should be the same for each ... for both spanish
