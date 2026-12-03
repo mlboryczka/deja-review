@@ -34,6 +34,23 @@ export function choicesOf(user) {
   return c && typeof c === "object" && !Array.isArray(c) ? c : {};
 }
 
+// What to save of a map kept whole on the account (the lesson switches, the
+// lesson tests): the account's copy as it is now, with only the lessons this
+// page has changed laid over it. Saving this page's whole copy let a second
+// computer, open since before a test was passed on the first, write its older
+// copy back and erase the pass (code review, 2026-12-03).
+//   onAccount  the map as just read from the account
+//   mine       the map as this page holds it
+//   touched    the lesson ids this page has changed since it opened
+export function mergedOver(onAccount, mine, touched) {
+  const out = { ...(onAccount || {}) };
+  for (const id of touched || []) {
+    if (mine && id in mine) out[id] = mine[id];
+    else delete out[id];
+  }
+  return out;
+}
+
 // The lessons with a card answered either way round. 0 is FSRS's New.
 export function startedLessons(cards) {
   const started = new Set();

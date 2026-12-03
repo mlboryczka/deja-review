@@ -52,4 +52,14 @@ ck("the packed deck reads back the same, field for field", JSON.stringify(unpack
 ck("and is smaller than the cards written as objects", JSON.stringify(packCards([...deck, ...deck, ...deck])).length < JSON.stringify([...deck, ...deck, ...deck]).length);
 ck("a copy that isn't packed is not read", unpackCards(deck) === null && unpackCards(null) === null);
 
+// Lesson tests and switches are saved over the account's copy, lesson by lesson.
+const { mergedOver } = await import("../../src/lib/lessonChoice.js");
+const passedElsewhere = { leccion1: { result: { passed: true } }, leccion2: { result: { passed: false } } };
+const thisPage = { leccion2: { result: { passed: true } }, leccion3: { test: { items: [] } } };
+const saved = mergedOver(passedElsewhere, thisPage, ["leccion2", "leccion3"]);
+ck("a test passed on another computer stays when this page saves an older copy", saved.leccion1?.result?.passed === true);
+ck("the lessons this page changed are written", saved.leccion2.result.passed === true && !!saved.leccion3);
+ck("a lesson this page didn't change keeps the account's value", mergedOver(passedElsewhere, { leccion2: { result: { passed: true } } }, []).leccion2.result.passed === false);
+ck("a lesson this page removed is removed", !("leccion2" in mergedOver(passedElsewhere, {}, ["leccion2"])));
+
 ck.done();

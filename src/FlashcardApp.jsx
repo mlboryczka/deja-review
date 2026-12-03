@@ -11,7 +11,7 @@ import { courseOf } from "./lib/course";
 import { reconcileLessons, ADOPTED_SOURCE } from "./lib/lessonSync";
 import { archivedSource, ARCHIVE_PREFIX } from "./lib/archive";
 import { readPlace, writePlace, dropSets, packSet, unpackEntries } from "./lib/studyPlace";
-import { CHOICE_KEY, choicesOf, startedLessons, lessonsInCards, onCards, setKeyOf, dealScopeOf } from "./lib/lessonChoice";
+import { CHOICE_KEY, choicesOf, mergedOver, startedLessons, lessonsInCards, onCards, setKeyOf, dealScopeOf } from "./lib/lessonChoice";
 import { testsKeyOf, testsOf, masteredOf, withCardAnswer, PASSED_TARGET, partsOf, dailySwitches } from "./lib/lessonTest";
 import { lessonOfExercises, lessonOfSheet as sheetLessonOf } from "./lib/lessonMastery";
 import { lazyPage } from "./lib/lazyPage";
@@ -1473,6 +1473,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // the session changes; an echo of an earlier save, taken while a later tap
   // is still being saved, would put that tap's older map back.
   const choiceSavesRef = useRef(0);
+  const choicesTouchedRef = useRef(new Set()); // lessons switched on this page
   useEffect(() => {
     if (choiceSavesRef.current > 0) return;
     setLessonChoices(JSON.parse(sessionChoices));
@@ -1489,14 +1490,41 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     if (testSavesRef.current > 0) return;
     setLessonTests(JSON.parse(sessionTests));
   }, [sessionTests]);
+  // Saved over the account's copy as it is at that moment, lesson by lesson
+  // (lib/lessonChoice.js mergedOver): only the lessons this page has changed
+  // are written, so a test passed on another computer in the meantime stays.
+  // One save at a time, and a save overtaken by a later one is skipped: the
+  // later one writes everything this page has changed.
+  const testsTouchedRef = useRef(new Set());
+  const testSaveSeqRef = useRef(0);
+  const testSaveChainRef = useRef(Promise.resolve());
   const saveLessonTests = useCallback((update) => {
-    const next = update(lessonTestsRef.current);
-    if (next === lessonTestsRef.current) return;
+    const was = lessonTestsRef.current;
+    const next = update(was);
+    if (next === was) return;
+    for (const id of new Set([...Object.keys(was), ...Object.keys(next)])) if (was[id] !== next[id]) testsTouchedRef.current.add(id);
     lessonTestsRef.current = next;
     setLessonTests(next);
     testSavesRef.current += 1;
-    supabase.auth.updateUser({ data: { [testsKeyOf(course.id)]: next } })
-      .then(({ error }) => { if (error) console.error("Saving the lesson test failed:", error); })
+    const seq = ++testSaveSeqRef.current;
+    testSaveChainRef.current = testSaveChainRef.current
+      .then(async () => {
+        if (seq !== testSaveSeqRef.current) return;
+        // If the account can't be read, this page's copy is saved, as before.
+        const mine = lessonTestsRef.current;
+        const ids = [...testsTouchedRef.current];
+        let out = mine;
+        try {
+          const { data } = await supabase.auth.getUser();
+          if (data?.user) out = mergedOver(testsOf(data.user, course.id), mine, ids);
+        } catch { /* this page's copy */ }
+        const { error } = await supabase.auth.updateUser({ data: { [testsKeyOf(course.id)]: out } });
+        if (error) { console.error("Saving the lesson test failed:", error); return; }
+        // Saved: these lessons are the account's now, unless changed again
+        // meanwhile. A later save leaves them as the account has them then.
+        for (const id of ids) if (lessonTestsRef.current[id] === mine[id]) testsTouchedRef.current.delete(id);
+      })
+      .catch((e) => console.error("Saving the lesson test failed:", e))
       .finally(() => { testSavesRef.current -= 1; });
   }, [course.id]);
   const mastered = useMemo(() => masteredOf(lessonTests), [lessonTests]);
@@ -1562,9 +1590,20 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     setLessonChoices(next);
     setChoiceFailed(null);
     choiceSavesRef.current += 1;
+    choicesTouchedRef.current.add(id);
     let error;
     try {
-      ({ error } = await supabase.auth.updateUser({ data: { [CHOICE_KEY]: next } }));
+      // Over the account's copy as it is now, so a switch made on another
+      // computer since this page opened stays (mergedOver).
+      const mine = lessonChoicesRef.current;
+      const ids = [...choicesTouchedRef.current];
+      let out = mine;
+      try {
+        const { data } = await supabase.auth.getUser();
+        if (data?.user) out = mergedOver(choicesOf(data.user), mine, ids);
+      } catch { /* this page's copy */ }
+      ({ error } = await supabase.auth.updateUser({ data: { [CHOICE_KEY]: out } }));
+      if (!error) for (const x of ids) if (lessonChoicesRef.current[x] === mine[x]) choicesTouchedRef.current.delete(x);
     } finally {
       choiceSavesRef.current -= 1;
     }
