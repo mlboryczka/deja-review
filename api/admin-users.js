@@ -83,10 +83,19 @@ export default async function handler(req, res) {
     const countLanguage = async (prefix) => {
       const stats = {};
       const validIdsByUser = {};
-      const deckRows = await fetchAllRows(
-        `${SUPABASE_URL}/rest/v1/${prefix}user_cards?select=user_id,front,source&order=user_id,front`,
-        sbHeaders
-      );
+      // The two lists are read at the same time, and so are the two languages
+      // below: read one after another, the Users window waited on every
+      // student's cards four times over (code review, 2026-12-03).
+      const [deckRows, progRows] = await Promise.all([
+        fetchAllRows(
+          `${SUPABASE_URL}/rest/v1/${prefix}user_cards?select=user_id,front,source&order=user_id,front`,
+          sbHeaders
+        ),
+        fetchAllRows(
+          `${SUPABASE_URL}/rest/v1/${prefix}card_progress?select=user_id,card_id,score&order=user_id,card_id`,
+          sbHeaders
+        ),
+      ]);
       for (const row of deckRows) {
         if (isArchived(row)) continue;
         if (!stats[row.user_id]) stats[row.user_id] = { deck: 0, studied: 0, mastered: 0 };
@@ -95,10 +104,6 @@ export default async function handler(req, res) {
         // card_progress.card_id is the lowercased, trimmed front text.
         validIdsByUser[row.user_id].add(String(row.front || "").toLowerCase().trim());
       }
-      const progRows = await fetchAllRows(
-        `${SUPABASE_URL}/rest/v1/${prefix}card_progress?select=user_id,card_id,score&order=user_id,card_id`,
-        sbHeaders
-      );
       for (const row of progRows) {
         const validIds = validIdsByUser[row.user_id];
         if (!validIds) continue;
@@ -109,8 +114,7 @@ export default async function handler(req, res) {
       }
       return stats;
     };
-    const fr = await countLanguage("");
-    const es = await countLanguage("es_");
+    const [fr, es] = await Promise.all([countLanguage(""), countLanguage("es_")]);
 
     // Time of each person's latest answer, French or Spanish.
     const latestAnswer = async (table, userId) => {
