@@ -11,35 +11,41 @@ card was shown on the right day. Every week it also tests Claude's work
 against decisions already made by the app's owner, who also studies with the
 app.
 
-Live at [dejareview.vercel.app](https://dejareview.vercel.app).
+The app is live at [dejareview.vercel.app](https://dejareview.vercel.app).
 
 ![Studying a lesson card, with the lesson's notes open beside it](docs/screenshots/studying.png)
 
 ## What a student gets
 
-- **Cards from their own classes.** A student links the Google Doc that holds
-  their class notes, and each new class becomes cards within a day, without
-  anyone pressing anything.
-- **Two full courses.** French has 34 lessons: a 20-lesson beginner course from
-  Laura Caufour's LFL METHOD and 14 lessons on single subjects, such as the
-  subjunctive. Spanish has a 23-lesson Latin American Spanish course adapted
-  from the same method. Each lesson's notes open beside the card.
-- **Three ways to practise a lesson.** Flashcards ask its words and phrases.
-  Exercises ask the items of its exercise sheets. In Dialogues the student
-  types the lesson's text back into the language from its English.
-- **A test for each lesson.** A test asks up to 20 questions in each section of
-  the lesson, and 80% right in every section passes it. The lesson's cards
-  then leave the daily cards and come back less often.
-- **A tutor.** Claude answers questions about the card on screen, in French or
-  Spanish, and the cards it suggests can be added with a click.
-- **Progress figures that say what they count.** Every number on the Stats
-  page names what it counts, such as "37 of 50 cards". "Remembered" is FSRS's
-  estimate of how many cards the student would get right today, so the figure
-  falls when the student stops studying.
-- **Feedback reviewed by Claude.** A student can report a bad card from the
-  card itself. Claude reviews each report and proposes a corrected card,
-  removing the card, or a brief for changing the app, and the owner applies
-  the proposal with one click.
+- **Each class becomes cards.** A student links the Google Doc that holds
+  their class notes. Each new class in that Doc becomes cards within a day,
+  and nobody has to press anything.
+- **The app has two full courses.** French has 34 lessons. Twenty of them are
+  the beginner course of the LFL METHOD, by the teacher Laura Caufour. The
+  other 14 each teach one subject, such as the subjunctive. Spanish has a
+  23-lesson Latin American Spanish course, adapted from the same method. Each
+  lesson's notes open beside the card.
+- **Each lesson can be practised in three ways.** Flashcards ask the lesson's
+  words and phrases. Exercises ask the items of its exercise sheets. In
+  Dialogues, the student sees the lesson's text in English and types it in
+  French or Spanish.
+- **Each lesson has a test.** The test asks up to 20 questions in each section
+  of the lesson: its flashcards, its exercise items and its dialogue
+  sentences. A student passes with 80% right in every section. The lesson's
+  cards then leave the daily cards, which are the cards the app asks each
+  day. They also come back less often.
+- **A tutor answers questions.** Claude answers questions about the card on
+  screen, in French or Spanish. A student can add a card the tutor suggests
+  with one click.
+- **Every figure on the Stats page says what it counts.** For example, a
+  figure reads "37 of 50 cards". "Remembered" is FSRS's estimate of how many
+  cards the student would get right today. FSRS predicts that the chance of
+  remembering a card falls with each day without study, so this figure falls
+  when the student stops studying.
+- **Claude reviews feedback.** A student can report a bad card from the card
+  itself. Claude reviews each report. It proposes a corrected card, the
+  card's removal, or a note for the developer on what to change in the app.
+  The owner applies the proposal with one click.
 
 A flag in the top-right corner switches between French and Spanish. Each
 language keeps its own deck, its own progress and its own scheduling settings.
@@ -130,48 +136,80 @@ were marked wrong.
 
 ## How it's built
 
-- React 18 and Vite, with no router and no CSS framework.
-- Capacitor, which wraps the same pages as an iPhone app (`ios/`).
-- Supabase: a Postgres database in which each student can read and write only
-  their own rows (row-level security), and sign-in by emailed link.
-- Vercel: 11 server functions, one fewer than its free plan allows, and four
-  scheduled runs a day.
-- Claude, called only from the server. Haiku 4.5 reads French class notes, and
-  Sonnet 5.5 reads Spanish ones. Opus 5 judges disputed flashcard marks. Opus
-  5.5 marks Exercises and Dialogues, settles look-alike cards, reviews
-  students' feedback, and writes and marks the listening questions in
-  Podcasts, a module on RFI's French podcasts that only the owner has so far.
-  Sonnet 5 is the tutor.
+- The pages are written with React 18, a JavaScript library for building web
+  pages. Vite, a build tool, bundles them for the browser. The app uses no
+  router, which is a library that maps web addresses to pages. It also uses
+  no CSS framework, which is a ready-made set of page styles.
+- Supabase, a hosted service, holds the data and handles sign-in. Its Postgres
+  database lets each student read and write only their own rows. This feature
+  is called row-level security. A student signs in with a code or a link that
+  Supabase emails to them.
+- Vercel, a hosting service, serves the app. It runs 11 server functions,
+  which are small programs that run on Vercel's servers when the app calls
+  them. That is one fewer than the 12 that Vercel's free plan allows. Vercel
+  also starts four scheduled runs a day. One run reads every student's linked
+  class notes, and one checks every student's answers. The other two run the
+  tests of Claude's work when those tests are due.
+- Only the server calls Claude. Each job uses one of these Claude models, and
   [Claude's jobs, models and costs](docs/claude-jobs-models-and-costs.md)
-- Spending on Claude is guarded. For what a student asks of Claude, such as
-  the tutor, the student brings their own Anthropic API key, which is sent
-  with each request and never stored on the server. One test counts the
-  requests that leave for Anthropic, to prove that a caller without a verified
-  sign-in cannot cause a single one.
-- ts-fsrs for scheduling, and the FSRS team's optimizer for fitting each
-  student's settings.
-- 70 test suites, run by GitHub Actions on every push together with the build
-  and the simulated students. 43 suites need no browser and use stand-ins for
-  the database and for Claude. The stand-in database refuses what the real
-  database refuses, because a more lenient one twice passed a write that then
-  failed on the live app. The other 27 suites drive the real app in headless
-  Chromium, using Playwright, against a mock database.
+  gives the details:
+  - Haiku 4.5 reads French class notes.
+  - Sonnet 5.5 reads Spanish class notes.
+  - Opus 5 judges a flashcard answer when the student disputes its mark.
+  - Opus 5.5 marks answers in Exercises and Dialogues.
+  - Opus 5.5 decides whether a new card repeats a card the student already
+    has.
+  - Opus 5.5 reviews students' feedback.
+  - Opus 5.5 writes and marks the listening questions in Podcasts. Podcasts is
+    a module built on the French podcasts of RFI (Radio France
+    Internationale), and only the owner can open it.
+  - Sonnet 5 is the tutor.
+- The app limits what it spends on Claude. When a student asks Claude for
+  something, such as an answer from the tutor, the request uses the student's
+  own Anthropic API key. An API key is a secret code that lets a program use
+  Claude and charges the key owner's account. The key stays in the student's
+  browser, which sends it with each request. The server never stores it. One
+  test counts the requests that go out to Anthropic. That test proves that a
+  caller without a verified sign-in cannot cause a single request.
+- The app schedules cards with ts-fsrs, a code library that implements FSRS.
+  The FSRS team's optimizer fits FSRS's settings to each student's past
+  answers.
+- The app has 70 test suites. GitHub Actions, GitHub's service for running
+  checks, runs them on every push. The same run checks that the app builds
+  and runs the simulated students. Of the 70 suites, 43 need no browser. They
+  use stand-ins for the database and for Claude. The stand-in database refuses
+  what the real database refuses, because a more lenient stand-in twice passed
+  a write that then failed on the live app. The other 27 suites drive the real
+  app in Chromium, the browser that Google Chrome is built on, with no window
+  open. These suites control Chromium through Playwright, a tool that drives a
+  browser from code. They use a second stand-in database, which runs as a
+  small local server.
 
 ## Built with Claude Code
 
-The app is built with Claude Code. Each working session starts from the
-[working notes](dejareview%20design%20and%20decisions.md), which describe the app as it
-is, record each of the owner's decisions with its date and reason, and list
-what is still open. How a lesson is made is written down as a
-[skill](.claude/skills/building-lessons/SKILL.md) that Claude follows.
+The app is built with Claude Code, Anthropic's tool for writing code with
+Claude. Each working session starts from the working notes in
+[dejareview design and decisions](dejareview%20design%20and%20decisions.md).
+The notes describe the app as it is. They record each of the owner's
+decisions with its date and reason, and they list what is still open. The
+steps for making a lesson are written down as a
+[skill](.claude/skills/building-lessons/SKILL.md), a set of instructions that
+Claude follows.
 
 ## More
 
-- [Evaluation harness](docs/evaluation-harness.md)
-- [How cards are scheduled](docs/scheduling.md)
-- [Class notes to flashcards](docs/class-notes-to-flashcards.md)
+- [Evaluation harness](docs/evaluation-harness.md) describes the four ways
+  the app checks its own work: the morning status check, the tests of
+  Claude's work, the simulated students and the test suites.
+- [How cards are scheduled](docs/scheduling.md) explains how FSRS picks the
+  day each card comes back.
+- [Class notes to flashcards](docs/class-notes-to-flashcards.md) explains how
+  Claude turns each class in a student's notes into cards.
 - [Claude's jobs, models and costs](docs/claude-jobs-models-and-costs.md)
-- [Running your own copy](docs/setup.md)
-- [The tests guide](tests/README.md): every test suite, and what each checks
-- [dejareview design and decisions](dejareview%20design%20and%20decisions.md): the full design
-  history
+  lists each job Claude does, the model it uses and what it costs.
+- [Running your own copy](docs/setup.md) gives the steps for setting up a
+  copy of the app.
+- [The tests guide](tests/README.md) lists every test suite and what each
+  suite checks.
+- [dejareview design and decisions](dejareview%20design%20and%20decisions.md)
+  holds the working notes and the full design history.
