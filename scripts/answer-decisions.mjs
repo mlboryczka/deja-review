@@ -222,7 +222,11 @@ async function main(argv) {
   // for themselves only (2026-11-29: two Accept anyway answers left out).
   const skip = new Set(argv.flatMap((a, i) => (a === "--skip" ? [argv[i + 1]] : [])));
   const skipped = [...mine.values()].filter((d) => skip.has(`${d.from_table}:${d.from_id}`));
-  const toWrite = [...mine.values()].filter((d) => !skip.has(`${d.from_table}:${d.from_id}`) && existing.get(identityOf(d))?.says !== d.says);
+  // Only an answer with no decision yet. One already in the shared list stands:
+  // it may be newer than the earlier call found here (made on the Daily Review
+  // page, say), and writing the call again put the older one back (code
+  // review, 2026-12-03).
+  const toWrite = [...mine.values()].filter((d) => !skip.has(`${d.from_table}:${d.from_id}`) && !existing.has(identityOf(d)));
   const decided = new Set([...existing.keys(), ...mine.keys()]);
   const waiting = unsettled({ cards, exercises, adminEmail, ownerId, decided });
 
