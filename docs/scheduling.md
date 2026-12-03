@@ -86,6 +86,10 @@ card", a second set later the same day, a card shown again after a reload, and
 a card answered again on another computer. The app still keeps every answer in
 its record.
 
+The app moves to the next card as soon as the student answers. It saves the
+answer to the database in the background and doesn't wait for the save to
+finish, so the next card never waits for a slow connection.
+
 ## The study day runs from 4am to 4am
 
 The app's study day starts at 4am in the student's own time zone, as in Anki
@@ -154,11 +158,17 @@ The choices are Lighter load (85%), Standard (90%), Remember more (95%) and
 Automatic. Automatic is the default, and it starts at 90%. When the student has
 started 5 of their last 7 study days with due cards left over from earlier
 days, Automatic lowers the target by 2 percentage points, but never below 85%.
-When the student is keeping up again, Automatic raises the target. The
+Two kinds of due card don't count as left over. The first is a word's other
+way round, held back for the next day because the word was answered one way
+that day. That way still doesn't count as left over when its other way was
+answered again the next morning. The second is a card in a lesson the student has switched
+off. When the student is keeping up again, Automatic raises the target. The
 automatic target moves at most once a week. A higher target means more reviews
 each day, and in return the student remembers more. A simulation of the four
 choices found that 95% was never the best use of a student's time
-([details](evaluation-harness.md#simulated-students)).
+([details](evaluation-harness.md#simulated-students)). When a choice fails to
+save, the window says "Your choice couldn't be saved. Check your connection and
+try again."
 
 ## What goes into a set
 
@@ -168,6 +178,10 @@ Cards are studied in sets of 50 cards. The student can choose sets of 20, 30 or
 1. Cards the student missed last time that are due today come first.
 2. The other cards due today come next, the most overdue first.
 3. New cards come last, and only once the due cards have run out.
+
+A card is new one way round when the student has never answered it that way
+round (its FSRS state is New). A card also carries the dates of the classes
+where its word came up, and those dates don't count as answers.
 
 There is no daily limit on new cards. When reviews build up, new cards wait. No
 card is ever shown before it is due, however well the student knows it.
@@ -203,9 +217,13 @@ The app then shuffles the set. The reason is that practising one kind of card
 several times in a row feels easier at the time, but students remember those
 cards worse afterwards.
 
-A missed card comes back as a retry 20 cards later. The retry takes the place
-of the set's last card, and that card moves to the next set. A set therefore
-never grows.
+A missed card comes back as a retry 20 cards later. When the set already holds
+as many cards as the set size, the retry takes the place of the set's last card
+not yet shown, and that card moves to the next set. A full set therefore never
+grows. A set dealt with fewer cards than the set size takes each retry as an
+extra card until it reaches the set size. For example, a lesson with 52 cards
+to give, dealt into a set of 100 cards, keeps all 52 cards however many the
+student misses.
 
 The app saves the set on screen in the browser each time the set changes. Every
 update to the app reaches a student through a reload. After a reload, the
@@ -352,7 +370,19 @@ lesson has. A French lesson with nothing for a section is tested only on the
 sections it has. For example, Leçon 8 has no grammar exercise, so its test has
 no Grammar section. To pass, the student needs 80% right in each section, and
 the lesson is then marked Mastered. The lesson's cards then leave the daily
-cards. When the student answers one of those cards right after that, the app
+cards (the owner, 2026-11-28: "once the test is mastered, the cards should
+automatically be removed from daily cards").
+
+The app turns off the lesson's Daily switch on the Lessons page once for each
+pass, and the test result records that the switch is done. A student who
+switches Daily back on for the lesson afterwards therefore keeps it on. Lessons
+passed before 2026-11-28 had their Daily switch turned off the next time the
+app loaded. When the student fails a later test of a lesson they had passed,
+the app switches Daily back on for that lesson, and its cards return to the
+daily cards. The app does this once for each failed test, so a lesson the
+student switches off again by hand stays off.
+
+When the student answers one of a Mastered lesson's cards right, the app
 schedules the card with a target of 80% instead of the student's own target.
 The card therefore comes back after a gap about 3.5 times longer. A card
 answered wrong is scheduled as usual. The full rules are in

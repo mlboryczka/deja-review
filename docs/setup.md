@@ -142,6 +142,11 @@ Only the three `VITE_` settings above reach the browser. The file
 
 Deploying takes about a minute. Every push to `main` deploys the app again.
 
+`vercel.json`, Vercel's settings file for this app, tells browsers to keep the
+files under `/assets` for a year (`Cache-Control: public, max-age=31536000,
+immutable`). Vite gives each of those files a new name whenever its content
+changes, so a browser fetches a changed file under its new name.
+
 Keep two things in mind on Vercel's free Hobby plan:
 
 - The Hobby plan deploys at most 12 server functions. This app has 11, one for
@@ -182,7 +187,10 @@ reads Spanish aloud with the browser's own Spanish voice. It picks a Mexican
 Spanish voice first, then a United States or Latin American Spanish voice,
 then any Spanish voice. If a browser has no voice for the language, the app
 stays silent. Otherwise the browser would read the words with the wrong voice,
-such as French with an English voice.
+such as French with an English voice. When the student presses the speaker
+button on such a browser, the card shows a note: "This browser has no French
+voice, so it can't read the card aloud." In the Spanish module, the note names
+a Spanish voice.
 
 ## Tests
 
