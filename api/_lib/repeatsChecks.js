@@ -189,8 +189,19 @@ export function supabaseRepeatsStore(db) {
   const cardsTable = (course) => (course === "es" ? "es_user_cards" : "user_cards");
   return {
     async duplicates(course = "fr") {
-      const ask = (cols) => db.from(cardsTable(course)).select(cols)
-        .eq("archived_reason", "duplicate").order("id", { ascending: true }).limit(2000);
+      // Up to 2,000, a page at a time: the database hands back at most 1,000
+      // rows a request, so .limit(2000) gave 1,000 (code review, 2026-12-03).
+      const ask = async (cols) => {
+        const rows = [];
+        for (let from = 0; from < 2000; from += 1000) {
+          const res = await db.from(cardsTable(course)).select(cols)
+            .eq("archived_reason", "duplicate").order("id", { ascending: true }).range(from, from + 999);
+          if (res.error) return res;
+          rows.push(...(res.data || []));
+          if (!res.data || res.data.length < 1000) break;
+        }
+        return { data: rows, error: null };
+      };
       // Before migration_029 there is no archived_by: ask without it.
       let res = await ask("id, user_id, source, front, back, merged_into, archived_reason, archived_at, archived_by");
       if (missingColumn(res.error)) res = await ask("id, user_id, source, front, back, merged_into, archived_reason, archived_at");
