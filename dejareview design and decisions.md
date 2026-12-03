@@ -1228,7 +1228,7 @@ that folder, because it holds other students' cards.
 |---|---|
 | `status-check.mjs` | It runs the fourteen status checks on a student's live record, and only reads. It never asks Claude anything. It checks the admin unless `--email` names someone else. `--from YYYY-MM-DD` judges answers from an earlier day, `--tz` sets the time zone for answers saved without one, and `--all` shows every detail. `--rules-from YYYY-MM-DD` applies the newer rules (from 2026-10-14) only to answers from that day on, for the tests' simulated students. `--everyone` is the flashcards check. It covers every student who has answered, what the server's daily run last asked Claude about look-alike cards, and the four tests of Claude's work, with any mistake named. `--caderno` shows, for each linked Spanish caderno, when it last synced, what came in and any error. `--test-app`, run from the test app's copy of the script, runs the test app's own version of the checks. See the next paragraph for how it reports problems. |
 | `answer-decisions.mjs` | It handles the owner's decided answers, which count for every student (migration_039). With no option, it only reads, and counts the owner's earlier calls and the students' answers waiting on the owner. `--unsettled --json` lists the answers waiting on the owner, for the Daily Review page. `--apply` writes the owner's earlier calls as decisions for every student. `--decide <id> accept` or `reject` writes the owner's answer on one Daily Review card. |
-| `class-check.mjs` | It keeps the exercises and dialogue sentences the owner says in his live Spanish classes with Laura (the teacher), recorded in Wispr, as answers that count on Spanish Stats (owner, 2026-11-25). `items` lists a lesson's exercise items with their keys. `check` runs the app's own marking on every sentence Laura accepted. `save` writes the answers to the database, unless it is given `--dry-run`. |
+| `class-check.mjs` | It keeps the exercises and dialogue sentences the owner says in live Spanish classes with Laura (the teacher), recorded in Wispr, as answers that count on Spanish Stats (owner, 2026-11-25). `items` lists a lesson's exercise items with their keys. `check` runs the app's own marking on every sentence Laura accepted. `save` writes the answers to the database, unless it is given `--dry-run`. |
 | `count-phrases.mjs` | It counts how often each of a student's cards is said as a whole phrase in French film and TV subtitles, and saves the number with the card (migration_019) when given `--apply`. `count-phrases-worker.mjs` is one of its helpers, and `phrases.mjs` holds the counting itself, with no files and no database. |
 | `record-cleanup-reasons.mjs` | It is a one-off script. It writes onto the 85 cards that the 2026-10-06 clean-up put away the reason they were put away. A repeated card gets `archived_reason` 'duplicate', with `merged_into` set to the card it repeats. For a list card whose words each kept a card of their own, `merged_into` is the card that the card-writers' rule finds closest. "Naza" and the registers card get 'removed'. Every card gets `archived_at`, the time the script ran. The script works from the clean-up's plan (`--plan`, its `cleanup-plan.json`) and backup (`--backup`). It needs migration_016. It touches only those three columns, and only on cards still out of study with no reason. It backs them up first, and a second run writes nothing. It has not been run yet. |
 | `resolve-feedback.mjs` | It lists open feedback. `<ids> --note "…" --apply` marks entries as resolved. It never deletes anything. |
@@ -3703,8 +3703,26 @@ were last on, which is kept in this browser (`es-exercises-place:<user id>`).
 
   The verdicts are Right, Almost and Wrong. Almost means right except for
   slips, however many there are. A slip is a word that isn't a verb and is
-  off by one letter ("quando"), an article or adjective of the wrong gender
-  or number ("la despertador"), or one word written as two ("por que").
+  off by one letter ("quando" for "cuando"), or one word written as two or
+  two as one ("por que" for "porque").
+
+  An article or demonstrative of the wrong gender, number or distance is
+  Wrong (owner, 2026-11-28). A demonstrative is a word for "this" or
+  "that". Este is for something near the speaker, ese for something near
+  the person spoken to, and aquel for something far away. So "la
+  despertador", "la mapa", "las problemas" and "este días" are Wrong. So is
+  "estos" where the answer is "esos" and the item says the thing is near the
+  person spoken to ("cerca de ti"). Of "la mapa, una mapa", the owner said:
+  "it's masculine and i said feminine. that's always wrong across the board
+  for all answers". Of "estos" for "esos", the owner said: "a single
+  mispelling in these contexts means a completely wrong error".
+
+  The key leaves three cases to Claude. The first is a word that is off only
+  by a final s, such as "nuevo" for "nuevos", because Claude can tell a slip
+  from a word that doesn't agree. The second is an article that differs only
+  in gender before a noun that can be either gender, such as "una turista"
+  for "un turista". The third is an ending that may be just as right, such
+  as "cansada" for "cansado".
 
   A verb in the wrong form is Wrong, even when it is only one letter off. On
   2026-11-15, of "pones" typed for "pone" with usted, the owner said: "you
@@ -3718,6 +3736,17 @@ were last on, which is kept in this browser (`es-exercises-place:<user id>`).
   file from Fred Jehle's verb database, leaving out vosotros. A verb that is
   one letter off and makes no real form goes to Claude. Claude tells a typo
   ("caminaro", Almost) from a made-up form ("fuemos", "tuvio", Wrong).
+
+  Where an item's English says "you" without saying which you, the tú and
+  usted forms are both right (owner, 2026-11-26: "accept tú where the
+  English doesn't say"). An item says which you with a note in brackets,
+  such as (tú), (usted), (formal) or (informal). Without such a note, the key
+  doesn't mark the tú form Wrong where its answer has the usted form, such
+  as "quieres" for "quiere", or the other way round. Nor does it mark the tú
+  form Wrong where its answer has the ustedes form, such as "tienes" for
+  "tienen" (2026-12-01). Claude judges these answers and accepts one that
+  keeps to one form. The ustedes form typed where the answer has the tú or
+  usted form stays Wrong. This rule is for Spanish only.
 
   An answer kept under an earlier rule shows the verdict the key gives it
   today (`markedNow`). The kept row itself is unchanged. So an Almost for
@@ -3753,7 +3782,10 @@ were last on, which is kept in this browser (`es-exercises-place:<user id>`).
   words whose accent changes the tense, as the key writes them: "Right but
   for the accent, which changes the tense: "llegué", not "llegue".". For a
   true-or-false miss it says: "The statement is false, so the answer is
-  Falso." Nothing new is kept for the key's reason.
+  Falso." Every reason the key gives says what is wrong, why, and the right
+  word, as in ""la" is feminine, but "mapa" is masculine, so it's "el"."
+  (owner, 2026-11-28). Claude's notes and its replies to disputes are told
+  to do the same. Nothing new is kept for the key's reason.
 - **Hint** (owner, 2026-10-26: "exercises should have a hint option"): an
   item not yet answered has "Hint" at its right. Pressing it shows, under
   the boxes, the key's first answer as a pattern. Each word shows its first
@@ -3847,8 +3879,13 @@ French word list (npm `french-verbs-lefff` 3.4.0, licensed LGPL-LR).
 it; rerun the script when the sheets change. Another form of the verb is
 Wrong, even one letter off. A typo in another word is Almost. An accent
 counts only where it makes another form of the same verb, as "parle" does
-for "parlé". Claude judges a participle that agrees with its subject or
-object, such as "allée" for "allé".
+for "parlé". An article or determiner of the wrong gender or number is
+Wrong, as in "le maison" or "ces livre", by the owner's Spanish ruling of
+2026-11-28. A determiner is a short word before a noun, such as ce, cette,
+mon or ma. Claude judges a participle that agrees with its subject or
+object, such as "allée" for "allé", and an ending that says who is meant,
+such as "contente" for "content". Claude also judges a word that is off
+only by a final s, such as "petit" for "petits".
 
 **Tests**: `tests/suites/fr-exercises.mjs` (no browser) and `fr-pages.mjs`.
 The test runner's ports can be set (`MOCK_PORT`, `APP_PORT`), so two

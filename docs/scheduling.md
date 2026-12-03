@@ -128,12 +128,12 @@ The first-gap numbers are tried on their own because a student's answers give
 evidence about them soonest. Every word the student has answered twice says
 something about the first-gap numbers. Most of the other numbers are about gaps
 of weeks and months, which a new student has not had yet. On the owner's 809
-answers (2026-10-14), words he got right the first time were right 112 of 119
-times at the next answer, where the starting numbers expected 88%. Words he
+answers (2026-10-14), words the owner got right the first time were right 112 of 119
+times at the next answer, where the starting numbers expected 88%. Words the owner
 missed the first time were right 60 of 103 times at the next answer, where the
-starting numbers expected 71%. A full fit predicted his newest answers slightly
+starting numbers expected 71%. A full fit predicted the owner's newest answers slightly
 worse than the starting numbers did. The first-gap numbers alone predicted them
-slightly better than both. With his own first-gap numbers, a word the owner gets
+slightly better than both. With first-gap numbers fitted to the owner's own answers, a word the owner gets
 right the first time comes back after about 14 days instead of 6 days.
 
 Before 2026-10-14, the server first tried a fit at 1,000 answers, then again
@@ -316,8 +316,9 @@ student chooses while studying Spanish applies to Spanish only. Spanish answers
 never change the French settings.
 
 On 2026-12-01, the owner had 1,584 Spanish answers that count and 994 French
-answers that count. His French settings were the starting numbers with his own
-first-gap numbers, fitted on 2026-10-18, and his automatic target was 85%. Until
+answers that count. The owner's French settings were the starting numbers with first-gap
+numbers fitted to the owner's own answers on 2026-10-18. The owner's automatic
+target was 85%. Until
 `migration_041` is run on the database, the app keeps spacing Spanish cards with
 the French settings.
 
