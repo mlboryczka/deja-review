@@ -47,7 +47,7 @@
 // eval_runs with kind 'marks' (migration_037).
 
 import { createHash } from "node:crypto";
-import { findItem, kindOf, plain, makeMarking, SPANISH_RULES } from "../../src/lib/exerciseMarking.js";
+import { findItem, kindOf, plain, bare, answersOf, makeMarking, SPANISH_RULES } from "../../src/lib/exerciseMarking.js";
 import { FRENCH_RULES } from "../../src/lib/frenchMarking.js";
 import { DIALOGUE_PREFIX } from "../../src/lib/dialogueRounds.js";
 import { MARK_MODEL, MARK_VERSION, FR_MARK_VERSION, markPrompt, askMark, readMark, courseOf } from "./exercises.js";
@@ -63,16 +63,23 @@ export const COURSES = ["es", "fr"];
 
 // Seven characters that change when Claude's instructions or model change, in
 // either language (MARK_VERSION, FR_MARK_VERSION), or when an answer key's
-// rules do, since both mark.
+// rules do, since both mark. The four functions the marking function calls
+// from outside itself count too (MARKS_HELPERS, 2026-12-03): plain() and
+// bare() decide what two answers are compared as, kindOf() and answersOf()
+// which answers a sentence has, so an edit to one of them changes marks and
+// has to start a new run like any other change to the marking.
 const ruleText = (k, v) => (v instanceof RegExp || typeof v === "function" ? String(v) : v instanceof Map ? [...v] : v);
-export const MARKS_VERSION = createHash("sha1")
+export const MARKS_HELPERS = [plain, bare, kindOf, answersOf];
+export const marksVersion = (helpers = MARKS_HELPERS) => createHash("sha1")
   .update(MARK_VERSION)
   .update(FR_MARK_VERSION)
   .update(makeMarking.toString())
+  .update(helpers.map(String).join("\n"))
   .update(JSON.stringify(SPANISH_RULES, ruleText))
   .update(JSON.stringify(FRENCH_RULES, ruleText))
   .digest("hex")
   .slice(0, 7);
+export const MARKS_VERSION = marksVersion();
 
 const WAITING = "Waiting for the database update (migration_037).";
 const courseOfCase = (course) => (course === "fr" ? "fr" : "es");

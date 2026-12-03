@@ -148,7 +148,8 @@ export function useFsrsSettings(user, { cards, freshSeq, dir, dealtFromRef, onEs
       .upsert({ ...start, user_id: userId, ...fields, updated_at: new Date().toISOString() }, { onConflict: "user_id" })
       .select()
       .maybeSingle();
-    if (error) { console.error("Save FSRS settings failed:", error); return null; }
+    // false, not null: the window that asked says the choice wasn't saved.
+    if (error) { console.error("Save FSRS settings failed:", error); return false; }
     seeded.current = false;
     // The row as saved; or, if the database didn't send it back, what was sent.
     setRow((prev) => data || { ...(prev || {}), ...start, user_id: userId, ...fields });
@@ -201,7 +202,12 @@ export function useFsrsSettings(user, { cards, freshSeq, dir, dealtFromRef, onEs
         const next = nextAutoTarget({ target, days, changedAt, today });
         if (next !== target) Object.assign(fields, { target: next, target_changed_at: new Date().toISOString() });
       }
-      await save(fields, current);
+      if ((await save(fields, current)) === false) {
+        // The day wasn't recorded: let the next look at the day try again.
+        dailyRan.current = null;
+        try { localStorage.removeItem(key); } catch {}
+        return;
+      }
 
       try {
         const { data: { session } } = await supabase.auth.getSession();

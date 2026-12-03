@@ -588,7 +588,10 @@ function EpisodeView({
         .from("podcast_episodes").select("transcript, stories").eq("id", episodeId).maybeSingle();
       if (cancelled) return;
       if (error || !Array.isArray(data?.transcript) || !data.transcript.length) {
-        id = setTimeout(read, EARLY_LOOK_MS);
+        // An episode that failed is looked at once: nothing more is coming,
+        // and it was asked about every 3 seconds for as long as the page
+        // stayed open (code review, 2026-12-03).
+        if (detail.status !== "error") id = setTimeout(read, EARLY_LOOK_MS);
         return;
       }
       setEarly(data);

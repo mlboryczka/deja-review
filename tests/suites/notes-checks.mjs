@@ -234,7 +234,7 @@ console.log("\n  the Spanish caderno, tested the same way (2026-12-01)");
     from(table) {
       tables.push(table);
       const res = table === "es_parse_corrections" ? { data: null, error: { code: "42P01", message: "relation does not exist" } } : { data: [{ id: "x" }], error: null };
-      const q = { select: () => q, order: () => q, limit: async () => res, in: async () => res, eq: () => q, maybeSingle: async () => res };
+      const q = { select: () => q, order: () => q, limit: async () => res, range: async () => res, in: async () => res, eq: () => q, maybeSingle: async () => res };
       return q;
     },
   };

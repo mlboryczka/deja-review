@@ -67,11 +67,12 @@ export function stopSpeaking() {
 // back FROM. The reasoning is kept because it is still the argument for
 // restoring Azure behind a fallback rather than in place of one.
 //
-// Resolves true if it actually spoke.
+// Resolves true if it actually spoke, false if the reading was cut short or
+// failed, and null when the browser has no voice for the language.
 function speakWithBrowser(text) {
   return new Promise((resolve) => {
     const synth = typeof window !== "undefined" && window.speechSynthesis;
-    if (!synth) return resolve(false);
+    if (!synth) return resolve(null);
 
     const speak = () => {
       try {
@@ -85,7 +86,7 @@ function speakWithBrowser(text) {
         // mouth, which is worse than useless for pronunciation practice.
         if (!voice) {
           console.warn(`No ${want.name} voice installed for browser speech.`);
-          return resolve(false);
+          return resolve(null);
         }
         utter.voice = voice;
         utter.onend = () => resolve(true);
@@ -111,7 +112,8 @@ function speakWithBrowser(text) {
   });
 }
 
-// Speak French text. Resolves when playback ends.
+// Speak French text. Resolves when playback ends: true if it spoke, null if
+// the browser has no voice for the language (the caller says so).
 //
 // This used to call /api/tts, which proxied Azure Speech on the deploy
 // owner's subscription — with no authentication, so anyone who found the URL
@@ -122,11 +124,11 @@ function speakWithBrowser(text) {
 // if it should not be the owner paying, a per-user credential like the
 // Anthropic one).
 export async function speakFrench(text) {
-  if (!text || typeof window === "undefined") return;
+  if (!text || typeof window === "undefined") return false;
   const clean = cleanForTts(text);
-  if (!clean) return;
+  if (!clean) return false;
   stopSpeaking();
-  await speakWithBrowser(clean);
+  return speakWithBrowser(clean);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

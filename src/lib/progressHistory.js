@@ -156,8 +156,12 @@ export function statsOverTime({ cards, rows, now = Date.now() }) {
       if (!day) continue;
       day.cards++;
       const way = `${rec.card_id}:${rec.direction === "en" ? "en" : "fr"}`;
-      const repeat = rec.counted && countedOn.get(way) === iso;
       const firstToday = answeredOn.get(way) !== iso;
+      // A counted answer is a retry when the way was already answered that
+      // day, counted or not: a card practised and then reviewed the same day
+      // was a practice and a review, and both counted towards Right first
+      // time (2026-12-03).
+      const repeat = rec.counted && (countedOn.get(way) === iso || !firstToday);
       answeredOn.set(way, iso);
       if (rec.counted) countedOn.set(way, iso);
       if (!rec.counted && firstToday) { day.practice++; if (rec.correct) day.right++; continue; }

@@ -11,7 +11,7 @@ import { courseOf } from "./lib/course";
 import { reconcileLessons, ADOPTED_SOURCE } from "./lib/lessonSync";
 import { archivedSource, ARCHIVE_PREFIX } from "./lib/archive";
 import { readPlace, writePlace, dropSets, packSet, unpackEntries } from "./lib/studyPlace";
-import { CHOICE_KEY, choicesOf, startedLessons, lessonsInCards, onCards, setKeyOf, dealScopeOf } from "./lib/lessonChoice";
+import { CHOICE_KEY, choicesOf, mergedOver, startedLessons, lessonsInCards, onCards, setKeyOf, dealScopeOf } from "./lib/lessonChoice";
 import { testsKeyOf, testsOf, masteredOf, withCardAnswer, PASSED_TARGET, partsOf, dailySwitches } from "./lib/lessonTest";
 import { lessonOfExercises, lessonOfSheet as sheetLessonOf } from "./lib/lessonMastery";
 import { lazyPage } from "./lib/lazyPage";
@@ -100,7 +100,9 @@ import { uploadResultText, yourClasses } from "./lib/uploadText";
 // The Podcasts module (owner, 2026-10-09). Its pages, their hooks and all of
 // the episode audio live in PodcastsPage; the shell here only owns which
 // module is showing, which podcasts page, and the sidebar that marks it.
-import PodcastsPage from "./PodcastsPage";
+// Downloaded when opened, as Exercises and Dialogues are: Podcasts is the
+// owner's alone, and every student was downloading it (code review, 2026-12-03).
+const PodcastsPage = lazyPage(() => import("./PodcastsPage"));
 import { usePodcastFollows } from "./usePodcasts";
 import { podcastBySlug } from "./lib/podcastCatalogue";
 import { testAppModulesOpenTo, podcastsOpenTo, usesOwnersKeyOnTestApp } from "./lib/testApp";
@@ -733,6 +735,9 @@ const AREA_LABEL = Object.freeze({ recent: "Last two weeks of class", earlier: "
 // "Your class of 24 September: 31 new cards" — said in classes, because that
 // is what the student recognises, with the count second.
 // What linking a cahier did, said in classes rather than in lessons parsed.
+// A class that couldn't be read while linking: said with the result, once.
+const classNote = ({ classError } = {}) => (classError ? `\n\nOne class couldn't be read this time: ${classError}` : "");
+
 function uploadDoneText({ cardsInserted = 0, datesCovered = 0, busy = false }, caderno = false) {
   // The Spanish caderno (2026-11-02): said the same way, of the caderno.
   if (caderno) {
@@ -1272,9 +1277,12 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // as well as vocab"). Lesson 8's time-and-date sheet opens Lesson 8's, as
   // it shows Lesson 8's text. Another lesson, or the list, closes them, as
   // another lesson does on Flashcards.
-  const exNotesLesson = exView.lesson
-    ? LESSONS.find((l) => l.id === (xs.textOf[exView.lesson] || exView.lesson)) || null
-    : null;
+  // A French lesson in parts keeps its notes under the lesson, not the sheet:
+  // "lecon6-1" opens Leçon 6's (2026-12-03: Leçon 6's and Leçon 11's sheets
+  // had no Lesson notes button).
+  const notesLessonOf = (id) =>
+    LESSONS.find((l) => l.id === id) || LESSONS.find((l) => l.id === sheetLessonOf(course.id)(id)) || null;
+  const exNotesLesson = exView.lesson ? notesLessonOf(xs.textOf[exView.lesson] || exView.lesson) : null;
   useEffect(() => { setShowLessonPanel(false); }, [exView.lesson]);
   // ── DIALOGUES (Spanish, 2026-11-07) ──
   // The switch's third part, for the same people as Exercises, with its own
@@ -1282,7 +1290,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   const dialoguesOn = hasExercises && mode === "dialogues";
   useEffect(() => { if (mode === "dialogues" && !hasExercises) setMode("study"); }, [mode, hasExercises]);
   const [dgView, setDgView] = useState(() => ({ lesson: dgPlaceRef.current?.lesson || null }));
-  const dgNotesLesson = dgView.lesson ? LESSONS.find((l) => l.id === dgView.lesson) || null : null;
+  const dgNotesLesson = dgView.lesson ? notesLessonOf(dgView.lesson) : null;
   useEffect(() => { setShowLessonPanel(false); }, [dgView.lesson]);
   // Going anywhere from the drawer puts it away: a page, a lesson, the tutor,
   // anything from the account menu. Folding Lessons goes nowhere, so the
@@ -1467,6 +1475,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // the session changes; an echo of an earlier save, taken while a later tap
   // is still being saved, would put that tap's older map back.
   const choiceSavesRef = useRef(0);
+  const choicesTouchedRef = useRef(new Set()); // lessons switched on this page
   useEffect(() => {
     if (choiceSavesRef.current > 0) return;
     setLessonChoices(JSON.parse(sessionChoices));
@@ -1483,14 +1492,41 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     if (testSavesRef.current > 0) return;
     setLessonTests(JSON.parse(sessionTests));
   }, [sessionTests]);
+  // Saved over the account's copy as it is at that moment, lesson by lesson
+  // (lib/lessonChoice.js mergedOver): only the lessons this page has changed
+  // are written, so a test passed on another computer in the meantime stays.
+  // One save at a time, and a save overtaken by a later one is skipped: the
+  // later one writes everything this page has changed.
+  const testsTouchedRef = useRef(new Set());
+  const testSaveSeqRef = useRef(0);
+  const testSaveChainRef = useRef(Promise.resolve());
   const saveLessonTests = useCallback((update) => {
-    const next = update(lessonTestsRef.current);
-    if (next === lessonTestsRef.current) return;
+    const was = lessonTestsRef.current;
+    const next = update(was);
+    if (next === was) return;
+    for (const id of new Set([...Object.keys(was), ...Object.keys(next)])) if (was[id] !== next[id]) testsTouchedRef.current.add(id);
     lessonTestsRef.current = next;
     setLessonTests(next);
     testSavesRef.current += 1;
-    supabase.auth.updateUser({ data: { [testsKeyOf(course.id)]: next } })
-      .then(({ error }) => { if (error) console.error("Saving the lesson test failed:", error); })
+    const seq = ++testSaveSeqRef.current;
+    testSaveChainRef.current = testSaveChainRef.current
+      .then(async () => {
+        if (seq !== testSaveSeqRef.current) return;
+        // If the account can't be read, this page's copy is saved, as before.
+        const mine = lessonTestsRef.current;
+        const ids = [...testsTouchedRef.current];
+        let out = mine;
+        try {
+          const { data } = await supabase.auth.getUser();
+          if (data?.user) out = mergedOver(testsOf(data.user, course.id), mine, ids);
+        } catch { /* this page's copy */ }
+        const { error } = await supabase.auth.updateUser({ data: { [testsKeyOf(course.id)]: out } });
+        if (error) { console.error("Saving the lesson test failed:", error); return; }
+        // Saved: these lessons are the account's now, unless changed again
+        // meanwhile. A later save leaves them as the account has them then.
+        for (const id of ids) if (lessonTestsRef.current[id] === mine[id]) testsTouchedRef.current.delete(id);
+      })
+      .catch((e) => console.error("Saving the lesson test failed:", e))
       .finally(() => { testSavesRef.current -= 1; });
   }, [course.id]);
   const mastered = useMemo(() => masteredOf(lessonTests), [lessonTests]);
@@ -1517,7 +1553,8 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     supabase.auth.getUser()
       .then(({ data }) => {
         if (!live || data?.user?.id !== user.id) return;
-        setLessonChoices(choicesOf(data.user));
+        // Unless a lesson switch is being saved: the account's copy is the old one.
+        if (choiceSavesRef.current === 0) setLessonChoices(choicesOf(data.user));
         // And the lesson tests, unless one is being saved: another computer,
         // or a correction to a result, may have changed them since.
         if (testSavesRef.current === 0) setLessonTests(testsOf(data.user, course.id));
@@ -1555,9 +1592,20 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     setLessonChoices(next);
     setChoiceFailed(null);
     choiceSavesRef.current += 1;
+    choicesTouchedRef.current.add(id);
     let error;
     try {
-      ({ error } = await supabase.auth.updateUser({ data: { [CHOICE_KEY]: next } }));
+      // Over the account's copy as it is now, so a switch made on another
+      // computer since this page opened stays (mergedOver).
+      const mine = lessonChoicesRef.current;
+      const ids = [...choicesTouchedRef.current];
+      let out = mine;
+      try {
+        const { data } = await supabase.auth.getUser();
+        if (data?.user) out = mergedOver(choicesOf(data.user), mine, ids);
+      } catch { /* this page's copy */ }
+      ({ error } = await supabase.auth.updateUser({ data: { [CHOICE_KEY]: out } }));
+      if (!error) for (const x of ids) if (lessonChoicesRef.current[x] === mine[x]) choicesTouchedRef.current.delete(x);
     } finally {
       choiceSavesRef.current -= 1;
     }
@@ -1928,31 +1976,53 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // { started, map: "row id:way" -> ms }, map null until read.
   const testSeenRef = useRef({ started: null, map: null });
   const [historyRows, setHistoryRows] = useState(null); // null until read, or if it can't be
+  // The record as last read, kept while the app is open: Stats opened again
+  // shows it at once and asks only for the answers saved since. Every opening
+  // used to read the whole record again, one trip to the database per 1,000
+  // answers (code review, 2026-12-03).
+  const historyKeptRef = useRef(null); // { key, rows }
   useEffect(() => {
     if (mode !== "stats" || !user?.id) return;
     let live = true;
+    const key = `${user.id}:${course.id}`;
+    const kept = historyKeptRef.current?.key === key ? historyKeptRef.current.rows : null;
+    // The rows as read, with this page's own record of an answer wherever the
+    // read hasn't just brought it: one still being saved, or corrected since.
+    const withAnswersHere = (rows, fresh) => {
+      const here = answersHereRef.current;
+      const out = rows.map((r) => (!fresh.has(r.id) && here.has(r.id) ? here.get(r.id) : r));
+      const have = new Set(rows.map((r) => r.id));
+      for (const [id, row] of here) if (!have.has(id)) out.push(row);
+      return out;
+    };
+    if (kept) setHistoryRows(withAnswersHere(kept, new Set()));
     (async () => {
+      // From the last answer kept on (that moment again: two can share it).
+      const since = kept?.length ? kept[kept.length - 1].answered_at : null;
       const rows = [];
       const PAGE = 1000;
       for (let from = 0; ; from += PAGE) {
-        const { data, error } = await supabase
+        const mine = supabase
           .from(tbl("card_reviews"))
           .select(HISTORY_COLUMNS)
-          .eq("user_id", user.id)
+          .eq("user_id", user.id);
+        const { data, error } = await (since ? mine.gte("answered_at", since) : mine)
           .order("answered_at", { ascending: true })
           .order("id", { ascending: true })
           .range(from, from + PAGE - 1);
         if (!live) return;
-        if (error || !Array.isArray(data)) { setHistoryRows(null); return; }
+        // What was kept stays on the page if the newer answers can't be read.
+        if (error || !Array.isArray(data)) { if (!kept) setHistoryRows(null); return; }
         rows.push(...data);
         if (data.length < PAGE) break;
       }
-      const have = new Set(rows.map((r) => r.id));
-      for (const [id, row] of answersHereRef.current) if (!have.has(id)) rows.push(row);
-      setHistoryRows(rows);
+      const fresh = new Set(rows.map((r) => r.id));
+      const all = kept ? [...kept.filter((r) => !fresh.has(r.id)), ...rows] : rows;
+      historyKeptRef.current = { key, rows: all };
+      setHistoryRows(withAnswersHere(all, fresh));
     })();
     return () => { live = false; };
-  }, [mode, user?.id]);
+  }, [mode, user?.id, course.id]);
   const statsHistory = useMemo(
     () => (mode === "stats" && historyRows ? statsOverTime({ cards: userCards, rows: historyRows, now: Date.now() }) : null),
     [mode, userCards, historyRows],
@@ -2322,14 +2392,19 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   }, [autoSpeak, cardSlot, flipped, mode, sessionDone, sayAnswer]);
 
   // Speak French manually (button handler)
+  // A press of the speaker button on a browser with no voice for the language
+  // used to do nothing at all: now the card says why.
+  const [noVoice, setNoVoice] = useState(false);
+  useEffect(() => { setNoVoice(false); }, [course.id]);
+  const speakAloud = useCallback((text) => {
+    speakFrench(text).then((spoke) => { if (spoke === null) setNoVoice(true); });
+  }, []);
   const speakCard = useCallback(() => {
-    if (card) speakFrench(sayAnswer(cleanFrenchPrompt(card.f, card.b)));
-  }, [card, sayAnswer]);
+    if (card) speakAloud(sayAnswer(cleanFrenchPrompt(card.f, card.b)));
+  }, [card, sayAnswer, speakAloud]);
 
   // Speak any specific text (used for "tap a word to hear it")
-  const speakText = useCallback((text) => {
-    speakFrench(text);
-  }, []);
+  const speakText = speakAloud;
 
   // ── PRONUNCIATION RECORDING ─────────────────────────────────────────
   const startRecording = async () => {
@@ -3587,6 +3662,8 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
       ...(spanish ? { course: "es" } : {}),
     });
 
+    // Shown at once; the reload behind it brings anything else the save changed.
+    if (rowId) patchDeckCard(rowId, { f: trimmedFront, b: trimmedBack, id: trimmedFront.toLowerCase().trim() });
     reloadDeck();
     return true;
   };
@@ -3623,6 +3700,8 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     disputeRef.current = null;
     setFeedbackState(null);
     setFeedbackVerdict(null);
+    // Gone at once; the reload behind it lists it among the cards out of study.
+    dropDeckCard(rowId);
     reloadDeck();
     return true;
   };
@@ -3787,7 +3866,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
           onSuccess={(result) => {
             setShowUpload(false);
             reloadDeck();
-            if (result.linked) return alert(uploadDoneText(result));
+            if (result.linked) return alert(uploadDoneText(result) + classNote(result));
             alert(uploadResultText(result));
           }}
         />
@@ -4434,7 +4513,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
         onSuccess={(result) => {
           setShowUpload(false);
           reloadDeck();
-          if (result.linked) return alert(uploadDoneText(result, spanish));
+          if (result.linked) return alert(uploadDoneText(result, spanish) + classNote(result));
           alert(uploadResultText(result));
         }}
       />
@@ -4560,6 +4639,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // would sit under the tutor instead.
   if (podcastsOn) {
     return modulePage(
+      <Suspense fallback={null}>
       <PodcastsPage
         user={user}
         view={podView}
@@ -4574,6 +4654,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
         openChat={openChat}
         onNeedKey={openKeyModal}
       />
+      </Suspense>
     );
   }
 
@@ -5367,6 +5448,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                         )}
                       </div>
                     )}
+                    {noVoice && card.shownDir === "fr" && <div style={S.cardVoiceNote} data-no-voice>This browser has no {course.language} voice, so it can&rsquo;t read the card aloud.</div>}
                     {!effectiveTypeMode && <div className="card-hint" style={S.cardHint}>Tap to reveal the answer</div>}
                     {effectiveTypeMode && !typeResult && <div className="card-hint" style={S.cardHint}>{typedAnswer.trim() ? "Tap to check your answer" : "Tap to show answer"}</div>}
                     {!effectiveTypeMode && <ShortcutsTooltip />}
@@ -5387,6 +5469,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                         </button>
                       </div>
                     )}
+                    {noVoice && card.shownDir === "en" && <div style={S.cardVoiceNote} data-no-voice>This browser has no {course.language} voice, so it can&rsquo;t read the card aloud.</div>}
                     {/* Spanish cards are edited in the Spanish deck, and the
                         edit logged as Spanish (2026-10-22). */}
                     <div style={S.cardActionsFloat}>
@@ -6788,6 +6871,7 @@ const S = {
   // ── Card content (eyebrow, hint, audio circles, hover actions) ────
   cardHint: { position:"absolute", bottom:14, left:"50%", transform:"translateX(-50%)", fontSize:10, color:T.color.onSurfaceVariant, fontFamily:T.font.sans, fontStyle:"italic", opacity:0.45 },
   cardAudio: { display:"flex", gap:14, marginTop:20, justifyContent:"center" },
+  cardVoiceNote: { marginTop:10, fontSize:13, opacity:0.75, textAlign:"center" },
   cardAudioBtn: { width:52, height:52, display:"flex", alignItems:"center", justifyContent:"center", border:"none", borderRadius:"50%", background:T.color.surfaceLow, cursor:"pointer", fontSize:20, color:T.color.primary, transition:"all 0.15s" },
   cardAudioMic: { background:T.color.surfaceLow, color:T.color.secondary },
   cardAudioMicActive: { background:T.color.secondary, color:T.color.onSecondary, animation:"pulse 1.2s infinite" },

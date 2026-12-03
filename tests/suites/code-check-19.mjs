@@ -40,6 +40,7 @@ const fakeDb = {
       in(c, v) { q.in = [c, v]; return b; },
       order() { return b; },
       limit() { return b; },
+      range() { return b; },
       then(res) {
         let rows = cards.filter((r) => q.f.every(([c, v]) => r[c] === v) && (!q.in || q.in[1].includes(r[q.in[0]])));
         res({ data: rows, error: null });

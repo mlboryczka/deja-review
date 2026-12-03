@@ -208,10 +208,11 @@ export function CahierUpload({ open, onClose, onSuccess, hasExisting, initialTab
       if (!result?.ok) { setStatus("error"); setError(result?.error || `Couldn't read that ${notes}.`); return; }
       setUrl("");
       // Linked, but a class couldn't be read this time: the link and the cards
-      // already added stand.
-      if (result.error) setError(`Your ${notes} is linked, but one class couldn't be read this time: ${result.error}`);
+      // already added stand. The window closes now, so the result says it;
+      // the linked notes' own line shows it when the window is opened again.
       onSuccess?.({
         linked: true,
+        classError: result.error || null,
         cardsInserted: result.cards,
         datesCovered: result.dates.length,
         busy: result.busy,

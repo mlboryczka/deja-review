@@ -133,7 +133,8 @@ if (cmd === "items") {
   console.log(`${file.date}: ${rows.length} sentences to keep (${right} Right, ${rows.length - right} Wrong); ${file.sentences.length - rows.length} left out.`);
   if (DRY) { rows.forEach((r) => console.log(`  ${r.item_key}\t${r.verdict}\t${r.typed}`)); process.exit(0); }
   loadEnv(ROOT);
-  const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ADMIN_EMAIL } = process.env;
+  const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env;
+  const ADMIN_EMAIL = process.env.ADMIN_EMAIL || process.env.VITE_ADMIN_EMAIL;
   if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !ADMIN_EMAIL) { console.error("Missing SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY or ADMIN_EMAIL."); process.exit(1); }
   const { createClient } = await import("@supabase/supabase-js");
   const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });

@@ -186,8 +186,12 @@ export function drillInstruction(front) {
 const isSubjunctive = (tense) => /^subj/.test(tense || "");
 const STARTS_WITH_SUBJECT = /^(?:que\s+|qu['’])?(?:(?:je|tu|il|elle|on|nous|vous|ils|elles)(?:\s|$)|j['’])|^qu['’]/i;
 // "je" + "irai" is "j'irai"; "que je" + "aille" is "que j'aille".
+// Not before a sounded h: "je hais", "que je hurle" (2026-12-03: "je hais"
+// was refused and only "j'hais" taken). The verbs whose h is sounded, by the
+// start of their forms; every other h is silent ("j'habite", "j'hésite").
+const SOUNDED_H = /^(?:ha[iï]|hach|hal[eè]t|handicap|hant|happ|harass|harc[eè]l|harnach|harponn|hasard|hât|hauss|henn|hériss|heurt|hiss|hoch|honn|hoquet|hoquèt|houspill|hurl|hum(?:e|es|ons|ez|ent|ai|a|é|er)\b)/i;
 const withSubject = (subject, form) =>
-  /(?:^|\s)(?:je|que)$/.test(subject) && /^[aeiouhéèêàâîôûœ]/i.test(form)
+  /(?:^|\s)(?:je|que)$/.test(subject) && /^[aeiouhéèêàâîôûœ]/i.test(form) && !SOUNDED_H.test(form)
     ? `${subject.slice(0, -1)}'${form}`
     : `${subject} ${form}`;
 const queForm = (pronoun) =>

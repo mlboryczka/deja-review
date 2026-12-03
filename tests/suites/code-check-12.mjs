@@ -102,7 +102,7 @@ ck("121 everything cleared before is still cleared", ["clearDeckCache", "clearPr
 ck("121 the key dialog says the key goes at sign-out", /after you sign out/.test(modal));
 
 // 115
-ck("115 the dialog tells people whose Claude account pays that no key is needed", /serverPays \? \(/.test(modal) && /already pays/.test(modal));
+ck("115 the dialog tells people whose Claude account pays that no key is needed", /serverPays \? \(/.test(modal) && /already paid for/.test(modal));
 ck("115 the owner anywhere and Laura on the test app are the ones it applies to", /serverPays = isAdmin \|\| usesOwnersKeyOnTestApp/.test(flash) && /hasKey\(user\?\.id\) \|\| serverPays \? "Claude account ✓"/.test(flash));
 const lesson = { id: "lecon1", title: "Lesson 1 · x" };
 const body = (list, id) => list.find((s) => s.id === id).body;

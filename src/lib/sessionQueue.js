@@ -117,7 +117,14 @@ function itemDirections(card, direction) {
 function answeredOtherWayToday(card, dir, now) {
   if (!isTwoWay(card)) return false;
   const other = sideOf(card, otherDirection(dir));
-  return (other.fsrs_state ?? State.New) !== State.New && reviewedToday(other.last_review, new Date(now));
+  if ((other.fsrs_state ?? State.New) === State.New) return false;
+  // Asked about a day already over (leftDueCards asks about yesterday), an
+  // other way answered since then no longer says whether it was answered that
+  // day. It is taken as answered: a way held back yesterday whose other way
+  // was answered again this morning was counted as left undone, and
+  // "Automatic" eased the target for it (2026-12-03).
+  const last = other.last_review ? new Date(other.last_review).getTime() : NaN;
+  return reviewedToday(other.last_review, new Date(now)) || last > new Date(now).getTime();
 }
 
 function shuffleInPlace(arr, rng = Math.random) {

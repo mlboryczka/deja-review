@@ -24,7 +24,7 @@
 import { keyHeaders } from "./anthropicKey.js";
 import { DIALOGUE_PREFIX } from "./dialogueRounds.js";
 import { missingTable } from "./dealLog.js";
-import { loadDecisions, itemAccepted } from "./answerDecisions.js";
+import { loadDecisions, itemAccepted, REJECTED, rejectedLinesOf } from "./answerDecisions.js";
 
 export const EXERCISE_ENDPOINT = "/api/review-answer";
 
@@ -101,6 +101,9 @@ export async function loadAccepted({ supabase, userId, course = "es" }) {
     const lines = itemAccepted(own[key], items, key);
     if (lines.size) accepted[key] = lines;
   }
+  // And the lines the owner marked wrong, for the pages' re-marking.
+  const rejected = rejectedLinesOf(items);
+  if (Object.keys(rejected).length) accepted[REJECTED] = rejected;
   return accepted;
 }
 

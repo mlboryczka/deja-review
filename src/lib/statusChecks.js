@@ -66,7 +66,24 @@ const MAX_INTERVAL = 3650;
 // ── Days ───────────────────────────────────────────────────────────────
 // A study day as a whole number, and as a date. FSRS counts the days between
 // two answers as the difference of these.
-const dayNo = (ms, tz) => studyDayNumber(ms, tz || undefined);
+// Both are asked the same thing over and over (every set against every card):
+// each answer is worked out once and kept. Measured on the owner's record,
+// reading the same few hundred dates again took 4.4 of the check's 11 seconds
+// of work (code review, 2026-12-03).
+const DAYS_KEPT = 200000;
+const dayNoKept = new Map(); // time zone -> (moment -> study day)
+const dayNo = (ms, tz) => {
+  const zone = tz || "";
+  let kept = dayNoKept.get(zone);
+  if (!kept) dayNoKept.set(zone, (kept = new Map()));
+  let n = kept.get(ms);
+  if (n === undefined) {
+    n = studyDayNumber(ms, tz || undefined);
+    if (kept.size >= DAYS_KEPT) kept.clear();
+    kept.set(ms, n);
+  }
+  return n;
+};
 const dayIso = (n) => new Date(n * DAY).toISOString().slice(0, 10);
 // How a day reads in a sentence: "Sep 27".
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -74,7 +91,16 @@ const dayLabel = (n) => {
   const d = new Date(n * DAY);
   return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
 };
-const labelNo = (iso) => Math.floor(Date.parse(`${iso}T00:00:00Z`) / DAY);
+const labelNoKept = new Map();
+const labelNo = (iso) => {
+  let n = labelNoKept.get(iso);
+  if (n === undefined) {
+    n = Math.floor(Date.parse(`${iso}T00:00:00Z`) / DAY);
+    if (labelNoKept.size >= DAYS_KEPT) labelNoKept.clear();
+    labelNoKept.set(iso, n);
+  }
+  return n;
+};
 const ms = (iso) => (iso ? Date.parse(iso) : NaN);
 
 // A card as the app's rules read it: the shape useUserDeck gives the app.

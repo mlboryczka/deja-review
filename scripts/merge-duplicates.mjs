@@ -44,6 +44,9 @@ import { loadEnv } from "./lib/loadEnv.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const [verdictsFile, email] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+// --es: the Spanish deck (es_user_cards). It used to be the French deck only,
+// with nothing to say so (code review, 2026-12-03).
+const CARDS = process.argv.includes("--es") ? "es_user_cards" : "user_cards";
 const APPLY = process.argv.includes("--apply");
 if (!verdictsFile || !email) {
   console.error("Usage: node scripts/merge-duplicates.mjs <verdicts.json> <email> [--apply]");
@@ -82,7 +85,7 @@ const ids = [...new Set(sets.flatMap((s) => s.ids))];
 const rows = new Map();
 for (let i = 0; i < ids.length; i += 150) {
   const chunk = ids.slice(i, i + 150);
-  for (const r of await call(`${base}/rest/v1/user_cards?select=*&id=in.(${chunk.join(",")})`)) rows.set(String(r.id), r);
+  for (const r of await call(`${base}/rest/v1/${CARDS}?select=*&id=in.(${chunk.join(",")})`)) rows.set(String(r.id), r);
 }
 
 const answered = (r) => (r.fsrs_state ?? 0) !== 0 || (r.en_fsrs_state ?? 0) !== 0;
@@ -100,7 +103,13 @@ function keeperOf(members) {
 
 const plan = [];
 const skipped = [];
+// A card named in two sets: the second set is left alone. Its plan would be
+// made from the card as it was read, before the first set changed it.
+const taken = new Set();
 for (const set of sets) {
+  const twice = set.ids.find((id) => taken.has(String(id)));
+  if (twice != null) { skipped.push({ ...set, why: `row ${twice} is already in another set` }); continue; }
+  for (const id of set.ids) taken.add(String(id));
   const members = set.ids.map((id) => rows.get(String(id)));
   const badAt = members.findIndex((r) => !r || r.user_id !== userId || isArchived(r) || String(r.source || "").startsWith("lesson:"));
   const bad = badAt === -1 ? undefined : members[badAt];
@@ -146,12 +155,12 @@ for (const p of plan) {
     ...(p.front ? { front: p.front } : null),
   };
   if (Object.keys(change).length) {
-    await call(`${base}/rest/v1/user_cards?id=eq.${p.keep.id}&user_id=eq.${userId}`, { method: "PATCH", body: JSON.stringify(change) });
+    await call(`${base}/rest/v1/${CARDS}?id=eq.${p.keep.id}&user_id=eq.${userId}`, { method: "PATCH", body: JSON.stringify(change) });
   }
   for (const r of p.drop) {
     // Why, when and into which card, as the flashcards check's own put-away
     // records it (migration_016); the source alone if the columns are missing.
-    const url = `${base}/rest/v1/user_cards?id=eq.${r.id}&user_id=eq.${userId}`;
+    const url = `${base}/rest/v1/${CARDS}?id=eq.${r.id}&user_id=eq.${userId}`;
     const put = { source: archivedSource(r.source) };
     try {
       await call(url, { method: "PATCH", body: JSON.stringify({ ...put, archived_reason: "duplicate", merged_into: p.keep.id, archived_at: new Date().toISOString() }) });

@@ -55,7 +55,7 @@ import { FRENCH_MARKING } from "../../src/lib/frenchMarking.js";
 import { UnreadableReply } from "./podcastQuestions.js";
 import { claudeError } from "./podcasts.js";
 import { missingTable } from "../../src/lib/dealLog.js"; // migration_022 missing
-import { DECISIONS_TABLE, answerKey, decisionRow, saveDecision, itemAccepted, itemRejected, DECIDED_WRONG, DECIDED_RIGHT_EXERCISE } from "../../src/lib/answerDecisions.js";
+import { DECISIONS_TABLE, decidedSays, decisionRow, saveDecision, itemAccepted, itemRejected, DECIDED_WRONG, DECIDED_RIGHT_EXERCISE } from "../../src/lib/answerDecisions.js";
 
 export const MARK_MODEL = "claude-opus-5-5";
 // The student is waiting on the page for this one sentence.
@@ -446,7 +446,7 @@ async function handleDispute({ body, user, store, apiKey, review, isOwner = fals
   // decision, with nobody asked and nothing kept; one decided wrong can't be
   // accepted anyway. The owner's own presses are their decisions.
   if (!isOwner) {
-    const says = (await decidedLines(store, body.key))[body.key]?.find((d) => d.key === answerKey(line))?.says;
+    const says = decidedSays((await decidedLines(store, body.key))[body.key], line);
     if (says === "reject") {
       if (body.force === true) return reply(409, { error: DECIDED_WRONG, code: "decided" });
       return reply(200, { verdict: "reject", reasoning: DECIDED_WRONG, decided: true, saved: false });

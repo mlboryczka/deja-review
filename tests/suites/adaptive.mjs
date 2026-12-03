@@ -69,6 +69,11 @@ console.log("\n  a day counts as behind only with due cards really left undone (
   };
   ck("a word's other way held back for the next day: not behind",
      leftDueCards([habiter], { now: at(6, 9), direction: "mix" }) === false);
+  // The French side answered again on Friday morning, before the check: its
+  // last answer no longer says Thursday, and the English side was counted as
+  // left undone (2026-12-03).
+  ck("the other way answered again this morning: still not behind",
+     leftDueCards([{ ...habiter, last_review: iso(at(6, 8)), next_due_at: iso(at(9, 9)) }], { now: at(6, 9), direction: "mix" }) === false);
   const skipped = { ...habiter, last_review: iso(at(2, 8)), next_due_at: iso(at(5, 7)) };
   ck("the same word not studied at all on Thursday: behind",
      leftDueCards([skipped], { now: at(6, 9), direction: "mix" }) === true);
@@ -374,7 +379,7 @@ console.log("\n  Spanish settings of their own, fitted from Spanish answers (202
     target_changed_at: fitted, days: [{ date: "2026-11-30", behind: true }] };
   const start = spanishStart(french);
   ck("Spanish starts on the French settings as they are: their numbers, what they are, and the target",
-     JSON.stringify(start.weights) === JSON.stringify(frWeights) && settingsKind(start) === "first-gaps" && start.computed_with === french.computed_with &&
+     JSON.stringify(start.weights) === JSON.stringify(frWeights) && settingsKind(start) === "first-gaps" && start.computed_with === null &&
      start.target_mode === "auto" && start.target === 0.85 && start.fitted_at === fitted, JSON.stringify(start));
   ck("but not the French fit's record or the French study days",
      start.fit_checked_at === undefined && start.fit_checked_answers === undefined && start.days === undefined);
@@ -409,8 +414,13 @@ console.log("\n  Spanish settings of their own, fitted from Spanish answers (202
   ck("a Spanish fit that predicts worse isn't used: Spanish stays on the French numbers, and says what they are and where from",
      kept.status === "kept" && JSON.stringify(row2.weights) === JSON.stringify(frWeights) && settingsKind(row2) === "first-gaps" &&
      row2.fit_result.inUse === "first-gaps" && row2.fit_result.from === "fr" && kept.fit.testAnswers > 0, JSON.stringify(row2.fit_result));
-  ck("and no estimate is worked out again, since the numbers in use didn't change", kept.recomputed === 0 && db2.calls.rpc === 0, `${kept.recomputed}`);
+  // The French fit worked out the French cards only, so Spanish cards answered
+  // before it hold estimates from the earlier numbers (code review, 2026-12-03).
+  ck("the Spanish estimates are worked out once with the numbers in use, on the Spanish cards only, and no due date moves",
+     kept.recomputed > 0 && db2.calls.fns.every((f) => f === "apply_es_memory_estimates") && row2.computed_with === `fit:${fitted}` &&
+     esSim.cards.every((c) => c.next_due_at === esDues.get(c.id)), `${kept.recomputed} ${row2.computed_with}`);
   const again = await fitUser({ admin: db2, userId: "u1", timeZone: TZ, optimizer: worse, course: "es", now: Date.now() + DAY });
+  ck("and not again the next day", again.recomputed === 0, `${again.recomputed}`);
   ck("a day later nothing is tried again: Spanish waits a week and 50 answers, as French does", again.status === "up-to-date" && !again.fit, JSON.stringify(again));
 
   const before = await fitUser({ admin: standIn({ ...frSim, settings: [{ ...french }], es: { cards: esSim.cards, reviews: esSim.reviews, noTable: true } }), userId: "u1", timeZone: TZ, optimizer: binding, course: "es" });

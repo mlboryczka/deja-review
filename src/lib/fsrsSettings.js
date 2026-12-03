@@ -161,9 +161,8 @@ export const SETTINGS_TABLE = Object.freeze({ fr: "fsrs_settings", es: "es_fsrs_
 // What a student's Spanish settings start as, before they have a row of
 // their own: the French settings as they are, which the Spanish deck was
 // spaced with until then, so nothing a student sees changes on the day.
-// That is the spacing numbers in use, with what they are (the kind, and the
-// settings the stored estimates were worked out with), and the "How much to
-// remember" choice. Not the French fit's record, so a Spanish fit is tried
+// That is the spacing numbers in use, with what they are (the kind), and the
+// "How much to remember" choice. Not the French fit's record, so a Spanish fit is tried
 // from the Spanish answers as soon as there are FIRST_FIT of them; and not
 // the French study days, so the automatic target moves with Spanish days from
 // then on. Null when there are no French settings either.
@@ -175,7 +174,14 @@ export function spanishStart(french) {
     fitted_at: weights ? french.fitted_at ?? null : null,
     fitted_answers: weights ? french.fitted_answers ?? null : null,
     fit_result: weights ? { inUse: settingsKind(french), from: "fr" } : null,
-    computed_with: french.computed_with ?? null,
+    // Not the French record of which numbers the stored estimates were
+    // worked out with: a French fit works out the French cards again, never
+    // the Spanish ones, so a Spanish card answered before the latest French
+    // fit kept the estimate the earlier numbers gave it. Copying the French
+    // record said those were up to date, and they were never worked out
+    // again (code review, 2026-12-03). With none, the first check works out
+    // every Spanish estimate once with the numbers in use. No due date moves.
+    computed_with: null,
     target_mode: french.target_mode ?? "auto",
     target: french.target ?? DEFAULT_TARGET,
     target_changed_at: french.target_changed_at ?? null,

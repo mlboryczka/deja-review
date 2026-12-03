@@ -332,9 +332,22 @@ export function supabaseNotesStore(db) {
     // Both languages' corrections, each saying which it is. The Spanish table
     // missing (before migration_021) leaves the French ones.
     async corrections() {
-      const fr = out(await db.from("parse_corrections").select("*").order("created_at", { ascending: true }).limit(2000));
+      // Up to 2,000 of each, a page at a time: the database hands back at most
+      // 1,000 rows a request, so .limit(2000) gave only the oldest 1,000
+      // (code review, 2026-12-03).
+      const read = async (table) => {
+        const rows = [];
+        for (let from = 0; from < 2000; from += 1000) {
+          const res = await db.from(table).select("*").order("created_at", { ascending: true }).range(from, from + 999);
+          if (res.error) return res;
+          rows.push(...(res.data || []));
+          if (!res.data || res.data.length < 1000) break;
+        }
+        return { data: rows, error: null };
+      };
+      const fr = out(await read("parse_corrections"));
       if (!fr.rows) return fr;
-      const es = out(await db.from("es_parse_corrections").select("*").order("created_at", { ascending: true }).limit(2000));
+      const es = out(await read("es_parse_corrections"));
       if (es.error) return es;
       return { rows: [...fr.rows.map((r) => ({ ...r, course: "fr" })), ...(es.rows || []).map((r) => ({ ...r, course: "es" }))] };
     },

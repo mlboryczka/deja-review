@@ -16,7 +16,10 @@
 // Environment (a .env.local in the repo root is read automatically):
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY   the deck to clean
 //   ANTHROPIC_API_KEY                         who pays for the audit
-//   DECK_USER_ID                              optional; omit for every user
+//   DECK_USER_ID                              whose deck. Without it the script stops, unless
+//                                             --every-student is given: it used to read every
+//                                             student's deck, and pay Claude for all of them,
+//                                             even on a dry run (code review, 2026-12-03).
 //
 // What a split does to scheduling: the original row is REWRITTEN as the first
 // sense and keeps its history — it is still the card you have been studying,
@@ -60,6 +63,10 @@ const missing = Object.entries({ SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ANTHRO
   .map(([k]) => k);
 if (missing.length) {
   console.error(`Missing: ${missing.join(", ")}\nPut them in .env.local or the environment.`);
+  process.exit(1);
+}
+if (!DECK_USER_ID && !process.argv.includes("--every-student")) {
+  console.error("No DECK_USER_ID: name the student whose deck to read, or pass --every-student to read every student's deck (Claude is paid for each card audited, on a dry run too).");
   process.exit(1);
 }
 
