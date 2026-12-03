@@ -150,12 +150,14 @@ export default async function handler(req, res) {
   // remembered". It wasn't. It is now.
   if (force === true) {
     const kept = await recordAlternate({ userId: user.id, card_id, direction, user_answer, table: alternatesTable });
-    const overridden = await answerStore()?.overridden({ user_id: user.id, card_id, direction, typed: user_answer, course: spanish ? "es" : "fr" });
-    if (overridden?.error) console.error("override not recorded:", overridden.error);
-    await ownerDecides("accept");
+    // Nothing else is recorded for an answer that wasn't kept: the student is
+    // told it wasn't accepted, so no decision for everyone is saved from it.
     if (!kept) {
       return res.status(500).json({ error: "Your answer couldn't be saved, so it wasn't accepted. Try again in a moment." });
     }
+    const overridden = await answerStore()?.overridden({ user_id: user.id, card_id, direction, typed: user_answer, course: spanish ? "es" : "fr" });
+    if (overridden?.error) console.error("override not recorded:", overridden.error);
+    await ownerDecides("accept");
     return res.status(200).json({
       ok: true,
       verdict: "accept",

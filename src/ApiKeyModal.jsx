@@ -85,7 +85,7 @@ export default function ApiKeyModal({ open, onClose, user, serverPays = false })
             <button style={S.linkBtn} onClick={disconnect}>Disconnect</button>
           </div>
         ) : serverPays ? (
-          <div style={S.connected}>Your Claude account already pays for these, so you don&rsquo;t need a key. Add one only to bill an account of your own.</div>
+          <div style={S.connected}>These features are already paid for, so you don&rsquo;t need a key. Add one only to bill a Claude account of your own.</div>
         ) : (
           <div style={S.notConnected}>Not connected &mdash; those features are turned off.</div>
         )}

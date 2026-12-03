@@ -42,4 +42,14 @@ ck("a rejected line is not raised to Almost", S.markedNow(item, stored, { [REJEC
 ck("a line nobody rejected still is", S.markedNow(item, stored, {}).verdict === "almost");
 ck("lineRejected reads the carried map", lineRejected({ [REJECTED]: { [key]: ["yo tabmién"] } }, key, "Yo tabmién!") && !lineRejected({}, key, "yo tabmién"));
 
+// The browser's copy of the deck: field names once, each card a list of values.
+const { packCards, unpackCards } = await import("../../src/lib/deckCopy.js");
+const deck = [
+  { f: "le port", b: "the port", dates: ["2026-10-01"], freq: 1, row_id: 7, flagged: false, stability: null, last_answer_correct: false, lapses: 0, next_due_at: "2026-12-04T10:00:00Z" },
+  { f: "la porte", b: "the door", dates: [], freq: 0, row_id: 8, flagged: true, stability: 3.5, last_answer_correct: null, lapses: 2, next_due_at: null },
+];
+ck("the packed deck reads back the same, field for field", JSON.stringify(unpackCards(JSON.parse(JSON.stringify(packCards(deck))))) === JSON.stringify(deck));
+ck("and is smaller than the cards written as objects", JSON.stringify(packCards([...deck, ...deck, ...deck])).length < JSON.stringify([...deck, ...deck, ...deck]).length);
+ck("a copy that isn't packed is not read", unpackCards(deck) === null && unpackCards(null) === null);
+
 ck.done();

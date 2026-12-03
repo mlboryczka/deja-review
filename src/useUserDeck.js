@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { packCards, unpackCards } from "./lib/deckCopy.js";
 import { supabase } from "./supabase";
 import { CAT_DB_TO_UI } from "./lib/cardCategories";
 import { isArchived } from "./lib/archive";
@@ -50,7 +51,22 @@ let askSaid = true;
 const CACHE_PREFIX = "deck-cache:";
 // 2: cards carry the English-side state (migration_010). A version-1 deck has
 // none, and would read every English-side question as never answered.
-const CACHE_VERSION = 2;
+// 3 (2026-12-03): the field names are written once and each card as a list
+// of its values. A French deck of several thousand cards written as objects
+// passed MAX_CACHE_BYTES, so it was never kept and every visit began with
+// "Loading…". The cards read back are the same, field for field.
+const CACHE_VERSION = 3;
+
+
+// How many rows the last load fetched, so the next asks for all its pages at
+// once instead of one after another.
+const COUNT_PREFIX = CACHE_PREFIX + "rows:";
+function knownRows(storeId) {
+  try { return Number(localStorage.getItem(COUNT_PREFIX + storeId)) || 0; } catch { return 0; }
+}
+function rememberRows(storeId, n) {
+  try { if (storeId) localStorage.setItem(COUNT_PREFIX + storeId, String(n)); } catch {}
+}
 
 function readCache(userId) {
   if (!userId) return null;
@@ -58,8 +74,8 @@ function readCache(userId) {
     const raw = localStorage.getItem(CACHE_PREFIX + userId);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (parsed?.v !== CACHE_VERSION || !Array.isArray(parsed.cards)) return null;
-    return parsed.cards;
+    if (parsed?.v !== CACHE_VERSION) return null;
+    return unpackCards(parsed.cards);
   } catch {
     return null;
   }
@@ -74,7 +90,7 @@ const MAX_CACHE_BYTES = 2_500_000;
 function writeCache(userId, cards) {
   if (!userId) return;
   try {
-    const payload = JSON.stringify({ v: CACHE_VERSION, cards });
+    const payload = JSON.stringify({ v: CACHE_VERSION, cards: packCards(cards) });
     if (payload.length > MAX_CACHE_BYTES) {
       try { localStorage.removeItem(CACHE_PREFIX + userId); } catch {}
       return;
@@ -223,8 +239,12 @@ export function useUserDeck(user, { table = "user_cards", store = user?.id } = {
       const PAGE = 1000;
       let allRows = [];
       let from = 0;
-      while (true) {
-        const { data, error } = await supabase
+      // Every page the last load needed, asked for together: a deck of
+      // several thousand cards took one trip to the database after another,
+      // about 0.4 s each. A deck that has grown past them is read on, a page
+      // at a time, as before.
+      let together = Math.max(1, Math.ceil((knownRows(storeId) + 1) / PAGE));
+      const page = (start) => supabase
           .from(table)
           .select(
             "id, front, back, category, dates, flagged_for_review, batch_id, source, " +
@@ -244,7 +264,10 @@ export function useUserDeck(user, { table = "user_cards", store = user?.id } = {
           // boundary: a card fetched twice, or silently not fetched at all. A
           // card that isn't fetched isn't scheduled, and nothing says so.
           .order("id", { ascending: true })
-          .range(from, from + PAGE - 1);
+          .range(start, start + PAGE - 1);
+      while (true) {
+        const pages = await Promise.all(Array.from({ length: together }, (_, i) => page(from + i * PAGE)));
+        const error = pages.find((p) => p.error)?.error || null;
 
         if (cancelled) return;
         if (error && askSaid && missingColumn(error)) {
@@ -276,11 +299,17 @@ export function useUserDeck(user, { table = "user_cards", store = user?.id } = {
           loadFailures.current += 1;
           return;
         }
-        allRows = allRows.concat(data || []);
-        // If we got fewer than PAGE rows, we've fetched everything
-        if (!data || data.length < PAGE) break;
-        from += PAGE;
+        // A page with fewer than PAGE rows is the last one.
+        let more = true;
+        for (const { data } of pages) {
+          allRows = allRows.concat(data || []);
+          if (!data || data.length < PAGE) { more = false; break; }
+        }
+        if (!more) break;
+        from += together * PAGE;
+        together = 1;
       }
+      rememberRows(storeId, allRows.length);
 
       if (cancelled) return;
       // Archived cards are out of circulation: not studied, listed or counted.

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { T } from "./theme";
 import { FIRST_FIT, DEFAULT_TARGET } from "./lib/fsrsSettings";
@@ -17,6 +17,10 @@ const pct = (x) => `${Math.round(x * 100)}%`;
 const day = (iso) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long" });
 
 export default function FsrsSettingsModal({ open, onClose, settings }) {
+  // A choice that couldn't be saved used to look like a press that did
+  // nothing: the window now says so.
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { if (open) setFailed(false); }, [open]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => { if (e.key === "Escape") onClose?.(); };
@@ -49,7 +53,7 @@ export default function FsrsSettingsModal({ open, onClose, settings }) {
                   aria-checked={on}
                   data-choice={key}
                   style={on ? { ...S.choice, ...S.choiceOn } : S.choice}
-                  onClick={() => setChoice(key)}
+                  onClick={async () => { setFailed(false); if ((await setChoice(key)) === false) setFailed(true); }}
                 >
                   <span style={on ? { ...S.dot, ...S.dotOn } : S.dot} />
                   <span>
@@ -64,6 +68,8 @@ export default function FsrsSettingsModal({ open, onClose, settings }) {
             })}
           </div>
         )}
+
+        {failed && <div style={S.failed} role="alert" data-fsrs-save-failed>Your choice couldn&rsquo;t be saved. Check your connection and try again.</div>}
 
         <p style={S.fine}>
           {fittedAt && fittedKind === "first-gaps"
@@ -119,6 +125,7 @@ const S = {
   dotOn: { border: `4px solid ${T.color.primary}` },
   choiceLabel: { display: "block", fontSize: 13.5, fontWeight: 600 },
   choiceText: { display: "block", fontSize: 12.5, lineHeight: 1.5, color: T.color.onSurfaceVariant, marginTop: 2 },
+  failed: { fontSize: 13, lineHeight: 1.5, color: T.color.error, margin: "12px 0 0" },
   fine: { fontSize: 11.5, lineHeight: 1.6, color: T.color.onSurfaceVariant, margin: "14px 0 0" },
   actions: { display: "flex", justifyContent: "flex-end", marginTop: 16 },
   done: {

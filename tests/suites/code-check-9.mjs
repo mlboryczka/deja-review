@@ -25,7 +25,11 @@ ck("64 French pairs still work, and the Spanish endings aren't used for French",
 const table = (tense) => cardsFromExtracted([{ front: "aller", back: "x", category: "G", conjugation: true, infinitive: "aller", tense, forms: ["vais", "vas", "va", "allons", "allez", "vont"] }]);
 const fronts = (cs) => cs.filter((c) => c.source === "conjugation-drill").map((c) => c.front);
 ck("65 an 'unknown' table makes no drills", fronts(table("unknown")).length === 0, JSON.stringify(fronts(table("unknown"))));
-ck("65 an imperative table is named as one", fronts(table("impératif"))[1] === "aller (impératif) → tu", JSON.stringify(fronts(table("impératif"))));
+// An imperative has three forms (tu, nous, vous): a table of six said to be
+// one can't be placed, and makes no drills (code review, 2026-12-03).
+const imperative = cardsFromExtracted([{ front: "aller", back: "x", category: "G", conjugation: true, infinitive: "aller", tense: "impératif", forms: ["va", "allons", "allez"] }]);
+ck("65 an imperative table is named as one", fronts(imperative)[0] === "aller (impératif) → tu" && fronts(imperative).length === 3, JSON.stringify(fronts(imperative)));
+ck("65 six forms said to be an imperative make no drills", fronts(table("impératif")).length === 0, JSON.stringify(fronts(table("impératif"))));
 ck("65 the table prompt lists the imperative", /"impératif", or "unknown"/.test(parse));
 
 // 66
@@ -54,7 +58,7 @@ ck("68 one front with two meanings stays two cards, for the matching step to ask
 ck("68 a final full stop goes, an ellipsis stays", two.some((c) => c.front === "Es que..."), JSON.stringify(two.map((c) => c.front)));
 
 // 69 to 73, 75: the hook and the dialog
-ck("69 a failed later run keeps what came before and reports the link", /const partial = \{ ok: true/.test(hook) && /result\.error\) setError\(`Your \$\{notes\} is linked/.test(dialog));
+ck("69 a failed later run keeps what came before and reports the link", /const partial = \{ ok: true/.test(hook) && /classError: result\.error \|\| null/.test(dialog) && /classNote\(result\)/.test(read("src/FlashcardApp.jsx")));
 ck("70 a failed check reads the link row again and the box shows the error", /await rereadLink\(\);\s*if \(added > 0\)/.test(hook) && /cahier\.error \|\| cahier\.link\.last_error/.test(dialog));
 ck("71 the check on open is guarded in memory and keyed on the user, not the row", /checkedOnOpen\.current === mark/.test(hook) && /\[loaded, linkedUser, userId, sync, checkKey\]/.test(hook));
 ck("72 the loop stops when a run leaves no fewer classes", /data\.remaining >= prevRemaining\) break/.test(hook));

@@ -733,6 +733,9 @@ const AREA_LABEL = Object.freeze({ recent: "Last two weeks of class", earlier: "
 // "Your class of 24 September: 31 new cards" — said in classes, because that
 // is what the student recognises, with the count second.
 // What linking a cahier did, said in classes rather than in lessons parsed.
+// A class that couldn't be read while linking: said with the result, once.
+const classNote = ({ classError } = {}) => (classError ? `\n\nOne class couldn't be read this time: ${classError}` : "");
+
 function uploadDoneText({ cardsInserted = 0, datesCovered = 0, busy = false }, caderno = false) {
   // The Spanish caderno (2026-11-02): said the same way, of the caderno.
   if (caderno) {
@@ -1520,7 +1523,8 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     supabase.auth.getUser()
       .then(({ data }) => {
         if (!live || data?.user?.id !== user.id) return;
-        setLessonChoices(choicesOf(data.user));
+        // Unless a lesson switch is being saved: the account's copy is the old one.
+        if (choiceSavesRef.current === 0) setLessonChoices(choicesOf(data.user));
         // And the lesson tests, unless one is being saved: another computer,
         // or a correction to a result, may have changed them since.
         if (testSavesRef.current === 0) setLessonTests(testsOf(data.user, course.id));
@@ -1931,31 +1935,53 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // { started, map: "row id:way" -> ms }, map null until read.
   const testSeenRef = useRef({ started: null, map: null });
   const [historyRows, setHistoryRows] = useState(null); // null until read, or if it can't be
+  // The record as last read, kept while the app is open: Stats opened again
+  // shows it at once and asks only for the answers saved since. Every opening
+  // used to read the whole record again, one trip to the database per 1,000
+  // answers (code review, 2026-12-03).
+  const historyKeptRef = useRef(null); // { key, rows }
   useEffect(() => {
     if (mode !== "stats" || !user?.id) return;
     let live = true;
+    const key = `${user.id}:${course.id}`;
+    const kept = historyKeptRef.current?.key === key ? historyKeptRef.current.rows : null;
+    // The rows as read, with this page's own record of an answer wherever the
+    // read hasn't just brought it: one still being saved, or corrected since.
+    const withAnswersHere = (rows, fresh) => {
+      const here = answersHereRef.current;
+      const out = rows.map((r) => (!fresh.has(r.id) && here.has(r.id) ? here.get(r.id) : r));
+      const have = new Set(rows.map((r) => r.id));
+      for (const [id, row] of here) if (!have.has(id)) out.push(row);
+      return out;
+    };
+    if (kept) setHistoryRows(withAnswersHere(kept, new Set()));
     (async () => {
+      // From the last answer kept on (that moment again: two can share it).
+      const since = kept?.length ? kept[kept.length - 1].answered_at : null;
       const rows = [];
       const PAGE = 1000;
       for (let from = 0; ; from += PAGE) {
-        const { data, error } = await supabase
+        const mine = supabase
           .from(tbl("card_reviews"))
           .select(HISTORY_COLUMNS)
-          .eq("user_id", user.id)
+          .eq("user_id", user.id);
+        const { data, error } = await (since ? mine.gte("answered_at", since) : mine)
           .order("answered_at", { ascending: true })
           .order("id", { ascending: true })
           .range(from, from + PAGE - 1);
         if (!live) return;
-        if (error || !Array.isArray(data)) { setHistoryRows(null); return; }
+        // What was kept stays on the page if the newer answers can't be read.
+        if (error || !Array.isArray(data)) { if (!kept) setHistoryRows(null); return; }
         rows.push(...data);
         if (data.length < PAGE) break;
       }
-      const have = new Set(rows.map((r) => r.id));
-      for (const [id, row] of answersHereRef.current) if (!have.has(id)) rows.push(row);
-      setHistoryRows(rows);
+      const fresh = new Set(rows.map((r) => r.id));
+      const all = kept ? [...kept.filter((r) => !fresh.has(r.id)), ...rows] : rows;
+      historyKeptRef.current = { key, rows: all };
+      setHistoryRows(withAnswersHere(all, fresh));
     })();
     return () => { live = false; };
-  }, [mode, user?.id]);
+  }, [mode, user?.id, course.id]);
   const statsHistory = useMemo(
     () => (mode === "stats" && historyRows ? statsOverTime({ cards: userCards, rows: historyRows, now: Date.now() }) : null),
     [mode, userCards, historyRows],
@@ -2325,14 +2351,19 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   }, [autoSpeak, cardSlot, flipped, mode, sessionDone, sayAnswer]);
 
   // Speak French manually (button handler)
+  // A press of the speaker button on a browser with no voice for the language
+  // used to do nothing at all: now the card says why.
+  const [noVoice, setNoVoice] = useState(false);
+  useEffect(() => { setNoVoice(false); }, [course.id]);
+  const speakAloud = useCallback((text) => {
+    speakFrench(text).then((spoke) => { if (spoke === null) setNoVoice(true); });
+  }, []);
   const speakCard = useCallback(() => {
-    if (card) speakFrench(sayAnswer(cleanFrenchPrompt(card.f, card.b)));
-  }, [card, sayAnswer]);
+    if (card) speakAloud(sayAnswer(cleanFrenchPrompt(card.f, card.b)));
+  }, [card, sayAnswer, speakAloud]);
 
   // Speak any specific text (used for "tap a word to hear it")
-  const speakText = useCallback((text) => {
-    speakFrench(text);
-  }, []);
+  const speakText = speakAloud;
 
   // ── PRONUNCIATION RECORDING ─────────────────────────────────────────
   const startRecording = async () => {
@@ -3590,6 +3621,8 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
       ...(spanish ? { course: "es" } : {}),
     });
 
+    // Shown at once; the reload behind it brings anything else the save changed.
+    if (rowId) patchDeckCard(rowId, { f: trimmedFront, b: trimmedBack, id: trimmedFront.toLowerCase().trim() });
     reloadDeck();
     return true;
   };
@@ -3626,6 +3659,8 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     disputeRef.current = null;
     setFeedbackState(null);
     setFeedbackVerdict(null);
+    // Gone at once; the reload behind it lists it among the cards out of study.
+    dropDeckCard(rowId);
     reloadDeck();
     return true;
   };
@@ -3790,7 +3825,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
           onSuccess={(result) => {
             setShowUpload(false);
             reloadDeck();
-            if (result.linked) return alert(uploadDoneText(result));
+            if (result.linked) return alert(uploadDoneText(result) + classNote(result));
             alert(uploadResultText(result));
           }}
         />
@@ -4437,7 +4472,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
         onSuccess={(result) => {
           setShowUpload(false);
           reloadDeck();
-          if (result.linked) return alert(uploadDoneText(result, spanish));
+          if (result.linked) return alert(uploadDoneText(result, spanish) + classNote(result));
           alert(uploadResultText(result));
         }}
       />
@@ -5370,6 +5405,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                         )}
                       </div>
                     )}
+                    {noVoice && card.shownDir === "fr" && <div style={S.cardVoiceNote} data-no-voice>This browser has no {course.language} voice, so it can&rsquo;t read the card aloud.</div>}
                     {!effectiveTypeMode && <div className="card-hint" style={S.cardHint}>Tap to reveal the answer</div>}
                     {effectiveTypeMode && !typeResult && <div className="card-hint" style={S.cardHint}>{typedAnswer.trim() ? "Tap to check your answer" : "Tap to show answer"}</div>}
                     {!effectiveTypeMode && <ShortcutsTooltip />}
@@ -5390,6 +5426,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                         </button>
                       </div>
                     )}
+                    {noVoice && card.shownDir === "en" && <div style={S.cardVoiceNote} data-no-voice>This browser has no {course.language} voice, so it can&rsquo;t read the card aloud.</div>}
                     {/* Spanish cards are edited in the Spanish deck, and the
                         edit logged as Spanish (2026-10-22). */}
                     <div style={S.cardActionsFloat}>
@@ -6791,6 +6828,7 @@ const S = {
   // ── Card content (eyebrow, hint, audio circles, hover actions) ────
   cardHint: { position:"absolute", bottom:14, left:"50%", transform:"translateX(-50%)", fontSize:10, color:T.color.onSurfaceVariant, fontFamily:T.font.sans, fontStyle:"italic", opacity:0.45 },
   cardAudio: { display:"flex", gap:14, marginTop:20, justifyContent:"center" },
+  cardVoiceNote: { marginTop:10, fontSize:13, opacity:0.75, textAlign:"center" },
   cardAudioBtn: { width:52, height:52, display:"flex", alignItems:"center", justifyContent:"center", border:"none", borderRadius:"50%", background:T.color.surfaceLow, cursor:"pointer", fontSize:20, color:T.color.primary, transition:"all 0.15s" },
   cardAudioMic: { background:T.color.surfaceLow, color:T.color.secondary },
   cardAudioMicActive: { background:T.color.secondary, color:T.color.onSecondary, animation:"pulse 1.2s infinite" },
