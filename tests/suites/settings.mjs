@@ -156,9 +156,9 @@ console.log("\n  Spanish settings of their own (2026-12-01)");
   const first = t.esSaves[0];
   ck("the Spanish study day is recorded in the Spanish settings, not the French ones",
      !!first && Array.isArray(first.days) && first.days.length === 1 && first.days[0].date === studyDay() && t.frWrites.length === 0, JSON.stringify(first)?.slice(0, 200));
-  ck("its first save carries the start it was spaced with: the French numbers and target, not the French days or fit record",
+  ck("its first save carries the start it was spaced with: the French numbers and target, not the French days, fit record or record of worked-out estimates",
      JSON.stringify(first?.weights) === JSON.stringify(FRENCH.weights) && first.target === 0.85 && first.target_mode === "auto" &&
-     first.computed_with === FRENCH.computed_with && first.fit_result?.from === "fr" && !("fit_checked_at" in first), JSON.stringify(first)?.slice(0, 300));
+     first.computed_with === null && first.fit_result?.from === "fr" && !("fit_checked_at" in first), JSON.stringify(first)?.slice(0, 300));
   ck("the server is asked to fit the Spanish deck", t.fits.length === 1 && t.fits[0].course === "es", JSON.stringify(t.fits));
   await t.browser.close();
 }
