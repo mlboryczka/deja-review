@@ -455,11 +455,18 @@ suite needs and sends nothing outside the machine.
 
 - `marking-checks` tests the test of how the app marks the owner's Spanish
   answers, `api/_lib/markingChecks.js`, with a stand-in for Claude.
-  - What the owner counted as right or wrong is taken from his disputes.
-    Accept anyway, or Claude's accept, means right. A refusal he moved on from
-    means wrong. It is also taken from the class sentences he decided himself.
+  - What the owner counted as right or wrong is taken from the owner's disputes.
+    Accept anyway, or Claude's accept, means right. A refusal the owner moved on from
+    means wrong. It is also taken from the class sentences the owner decided.
   - Each answer is marked again the app's way. The answer key goes first, and
     Claude is asked three times only where the key can't settle the answer.
+  - Where the English says only "you", the key doesn't mark the tú form
+    Wrong where it has the usted form, or the other way round, or the tú
+    form where it has the ustedes form (owner, 2026-11-26). Claude judges
+    those answers. With no "you" in the English, as in "He wants to buy the
+    house.", "quieres" stays Wrong. Another form of the verb is still Wrong
+    by the key. "LA" for Los Ángeles is Right by the key, after the owner's
+    Accept anyway.
   - The counts are kept apart for Exercises, Dialogues and class sentences.
   - Nothing is asked or kept before `migration_037`.
   - The red dot shows only for a case that passed before a change to the
@@ -605,7 +612,7 @@ suite needs and sends nothing outside the machine.
   database.
 - `caderno` tests the linked Spanish caderno (2026-11-02). The caderno is the
   Google Doc in which Laura Caufour, who teaches the owner's classes, writes
-  up his Spanish classes. The French sync reads it, on the Spanish tables
+  up the owner's Spanish classes. The French sync reads it, on the Spanish tables
   (`migration_023`). `syncUser` runs with the stand-in database
   `tests/fake-supabase.mjs`, a stand-in Google Doc and a stand-in Claude.
   - Each class Laura adds becomes Spanish cards on its own.
@@ -633,6 +640,13 @@ suite needs and sends nothing outside the machine.
     many (owner, 2026-11-07). Almost counts as right in the figures and stays
     "almost" in what is kept. Words that might be just as right, such as
     "cansada" for "cansado", go to Claude.
+  - An article or demonstrative of the wrong gender, number or distance is
+    Wrong (owner, 2026-11-28), as in "la despertador", "la mapa", "las
+    problemas" and "este días", and "estos" where the answer is "esos" and
+    the item says "cerca de ti" (near you). Why? says what is wrong, why, and
+    the right word. A word off only by a final s, such as "nuevo" for
+    "nuevos", goes to Claude. So does an article that differs only in gender
+    before a noun that can be either gender, such as "una turista".
   - Claude's marking instructions never contain a double quotation mark,
     because one cut Claude's replies short. A reply that ran out of room is
     still used.
@@ -737,7 +751,9 @@ suite needs and sends nothing outside the machine.
     capitals, punctuation, hyphens, and every accent except one that makes
     another form of the verb. So "parle" for "parlé" is Wrong, and "ete" for
     "été" is right. A typo is Almost. Another real form of the verb is Wrong.
-    A true-or-false pressed the wrong way is Wrong, with Vrai or Faux.
+    An article of the wrong gender is Wrong, as in "le maison", and Why?
+    says so (owner, 2026-11-28). A true-or-false pressed the wrong way is
+    Wrong, with Vrai or Faux.
   - A French request is marked against the French sheets. Claude gets the
     French instructions, which never contain a double quotation mark. The
     answers are kept in `exercise_answers`, and the disputes in
@@ -1015,7 +1031,7 @@ page or a hook by reading its source for the rule that the fix put there.
 - `sidebar-tabs` tests the sidebar in every tab. On 2026-11-26 the owner
   asked: "cards, exercises, dialogues change from tab to respective tab, but
   lessons, stats, and tutor should be the same for each ... for both spanish
-  and french". For Podcasts he asked: "my podcasts and episodes should all
+  and french". For Podcasts the owner asked: "my podcasts and episodes should all
   just be under my podcasts".
   - Flashcards has Cards, Lessons, Stats and Tutor. Exercises has Exercises,
     Lessons, Stats and Tutor. Dialogues has Dialogues, Lessons, Stats and
@@ -1199,7 +1215,7 @@ rewrite cards back up every row they change to `backups/` before writing.
 | `record-cleanup-reasons.mjs` | It is a one-off job. It writes why the clean-up of 2026-10-06 put each card away, from the clean-up's plan (`--plan`) and backup (`--backup`). The reason is `archived_reason` 'duplicate' with `merged_into`, or 'removed'. It needs `migration_016`. The `repeat-checks` suite covers this script. |
 | `merge-duplicates.mjs` | It merges cards that have already been judged, one by one, to be the same card. It takes `<verdicts.json> <email> [--apply]`. It keeps the answered card and archives the rest. |
 | `answer-decisions.mjs` | It makes the owner's decided answers count for every student (`migration_039`, `src/lib/answerDecisions.js`). With no option, it only reads. It counts the owner's earlier calls that would become decisions, and the answers waiting on the owner. `--unsettled --json` lists the answers waiting on the owner, for the owner's Daily Review page. `--apply` writes the owner's earlier calls as decisions for every student. `--decide <id>`, followed by `accept` or `reject`, writes the owner's answer on one Daily Review card. The script marks nothing twice and changes no card's schedule. |
-| `class-check.mjs` | It keeps the exercises and dialogue sentences that the owner says in his live Spanish classes with Laura as answers, so they count on Spanish Stats. The Daily Review's nightly run matches each sentence to its item and marks it, and this script does the parts that need no judgment. `items` lists a lesson's items with their keys and answers. `check <class.json>` runs the app's own marking on every sentence that Laura accepted. `save <class.json>` keeps each sentence that has a final verdict as an `es_exercise_answers` row, with `marked_by` set to 'class' (`migration_030`). `save` writes unless it is given `--dry-run`. It refuses when a sentence still needs the owner's call, or when the class was already saved. |
+| `class-check.mjs` | It keeps the exercises and dialogue sentences that the owner says in live Spanish classes with Laura as answers, so they count on Spanish Stats. The Daily Review's nightly run matches each sentence to its item and marks it, and this script does the parts that need no judgment. `items` lists a lesson's items with their keys and answers. `check <class.json>` runs the app's own marking on every sentence that Laura accepted. `save <class.json>` keeps each sentence that has a final verdict as an `es_exercise_answers` row, with `marked_by` set to 'class' (`migration_030`). `save` writes unless it is given `--dry-run`. It refuses when a sentence still needs the owner's call, or when the class was already saved. |
 
 The second group writes files in the repository and touches no database.
 

@@ -175,7 +175,9 @@ were marked wrong.
   The FSRS team's optimizer fits FSRS's settings to each student's past
   answers.
 - The app has 70 test suites. GitHub Actions, GitHub's service for running
-  checks, runs them on every push. The same run checks that the app builds
+  checks, runs them on every push to the `main` and `testing` branches, on
+  every pull request, and when someone starts a run by hand. The same run
+  checks that the app builds
   and runs the simulated students. Of the 70 suites, 43 need no browser. They
   use stand-ins for the database and for Claude. The stand-in database refuses
   what the real database refuses, because a more lenient stand-in twice passed
