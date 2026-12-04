@@ -89,11 +89,17 @@ const { browser, page } = await openApp({
       if (tokenRefused) return r.fulfill({ status: 400, json: { code: 400, error_code: "refresh_token_not_found", msg: "Invalid Refresh Token: Refresh Token Not Found" } });
       return r.fulfill({ json: { ...session, expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600 } });
     });
+    // The stand-in server keeps what every suite of a run saved for the
+    // account, and es-lesson-test-page, which runs before this one, leaves
+    // Lesson 1's test under way: the page then has no Start button (GitHub's
+    // run on bdb1a93 failed on that, 2026-12-04). So the account is answered
+    // here as a new one, whatever ran before.
     await p.route("**/auth/v1/user*", async (r) => {
       if (r.request().method() !== "GET") return r.continue();
       seen.user++;
       if (hold.user) await hold.user;
-      return r.continue();
+      const response = await r.fetch();
+      return r.fulfill({ response, json: { ...(await response.json()), user_metadata: {} } });
     });
   },
 });
