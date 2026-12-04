@@ -36,6 +36,7 @@ import { stageIds } from "./data/lessons/es/stages.js";
 import { itemKey, parseItemKey, hintText, hintLevels, findItem, countsAsRight } from "./lib/exerciseMarking.js";
 import { lineRejected } from "./lib/answerDecisions.js";
 import { markAnswer, loadAnswers, loadAccepted } from "./lib/exerciseApi.js";
+import { readAnswersCopy, writeAnswersCopy, keptAnswer } from "./lib/answersCopy.js";
 import { useAnswerDispute, acceptedLine } from "./useAnswerDispute";
 import { VerdictMark, VERDICT_INK, MARKED_STYLE as M } from "./VerdictMark";
 import { roundsOf, nextSentence, dialogueStatus, statusLine } from "./lib/dialogueRounds.js";
@@ -58,20 +59,64 @@ const markedNow = (...a) => P.marking.markedNow(...a);
 const acceptedNow = (...a) => P.marking.acceptedNow(...a);
 const isAccepted = (...a) => P.marking.isAccepted(...a);
 
+// The browser keeps a copy of the answers too (lib/answersCopy.js,
+// 2026-12-04), so the next visit shows them at once and not when the server
+// has sent them: every answer as the server keeps it, oldest first (`kept`),
+// and the accepted answers. The server's replace the copy's when they arrive.
+const sameAnswer = (a) => `${a.key}|${a.answeredAt}`;
 const stores = new Map();
 function storeFor(userId) {
   const sid = `${P.course}:${userId}`;
   if (!stores.has(sid)) {
-    const s = { rows: {}, accepted: {}, problems: {}, loading: true, missing: false, error: null, listeners: new Set(), version: 0, started: false };
+    const course = P.course, byId = P.DIALOGUES_BY_ID;
+    const s = { rows: {}, accepted: {}, problems: {}, loading: true, missing: false, error: null, listeners: new Set(), version: 0, started: false,
+      kept: [], keptHere: [], acceptedHere: {}, fromCopy: false };
     s.emit = () => { s.version++; s.listeners.forEach((l) => l()); };
+    s.keepCopy = () => { if (!s.missing) writeAnswersCopy("dialogues", course, userId, { answers: s.kept, accepted: s.accepted }); };
     // An answer given on this page carries a ticket: its mark replaces it.
     s.record = (row) => {
       const id = parseItemKey(row.key)?.lesson;
       if (!id) return;
-      const list = s.rows[id] || [];
+      let list = s.rows[id] || [];
+      // One the server has saved. If the server's answers arrived after it
+      // was saved and before its mark came back, it is among them already:
+      // that one goes, so the answer isn't counted twice.
+      const saved = row.unsaved === false && !s.missing;
+      if (saved) list = list.filter((r) => r.ticket || sameAnswer(r) !== sameAnswer(row));
       const at = row.ticket ? list.findIndex((r) => r.ticket === row.ticket) : -1;
       s.rows = { ...s.rows, [id]: at >= 0 ? list.map((r, i) => (i === at ? row : r)) : [...list, row] };
+      // And it goes into the browser's copy.
+      if (saved && !s.kept.some((a) => sameAnswer(a) === sameAnswer(row))) {
+        const a = keptAnswer(row);
+        s.kept = [...s.kept, a];
+        s.keptHere = [...s.keptHere, a];
+        s.keepCopy();
+      }
       s.emit();
+    };
+    // What the page shows of the answers as the server keeps them, oldest
+    // first: from the browser's copy when the page opens, then from the
+    // server. One kept under an earlier rule shows the verdict the key gives
+    // it now (markedNow), and one accepted since as Right. An answer given on
+    // this page (it carries a ticket) stays, after them, unless it is among
+    // them already; an answer accepted on this page stays accepted.
+    s.show = (answers, accepted) => {
+      const all = { ...accepted };
+      for (const [k, lines] of Object.entries(s.acceptedHere)) all[k] = new Set([...(all[k] || []), ...lines]);
+      s.accepted = all;
+      const sent = new Set(answers.map(sameAnswer));
+      const rows = {};
+      for (const a of answers) {
+        const k = parseItemKey(a.key);
+        if (k) (rows[k.lesson] ||= []).push({ ...acceptedNow(markedNow(findItem(byId, a.key)?.item, a, s.accepted), s.accepted), index: k.index, keptVerdict: a.verdict });
+      }
+      for (const [id, list] of Object.entries(s.rows)) {
+        for (const r of list) {
+          if (r.ticket && !(r.unsaved === false && sent.has(sameAnswer(r)))) (rows[id] ||= []).push(r);
+        }
+      }
+      s.rows = rows;
+      s.kept = [...answers, ...s.keptHere.filter((a) => !sent.has(sameAnswer(a)))];
     };
     // An answer accepted with "My answer should be accepted": right now, so it
     // isn't asked again, and the key takes it from now on (as on Exercises).
@@ -84,6 +129,8 @@ function storeFor(userId) {
         return;
       }
       s.accepted = { ...s.accepted, [key]: new Set([...(s.accepted[key] || []), line]) };
+      s.acceptedHere[key] = new Set([...(s.acceptedHere[key] || []), line]);
+      s.keepCopy();
       const id = parseItemKey(key)?.lesson;
       if (id) s.rows = { ...s.rows, [id]: (s.rows[id] || []).map((r) => (r.key === key ? { ...acceptedNow(r, s.accepted), keptVerdict: r.keptVerdict ?? r.verdict } : r)) };
       s.emit();
@@ -97,6 +144,13 @@ function storeFor(userId) {
       s.problems = { ...s.problems, [key]: problem };
       s.emit();
     };
+    // The browser's copy, on the page from its first drawing.
+    const copy = readAnswersCopy("dialogues", course, userId);
+    if (copy) {
+      s.show(copy.answers, copy.accepted);
+      s.fromCopy = true;
+      s.loading = false;
+    }
     stores.set(sid, s);
   }
   return stores.get(sid);
@@ -110,21 +164,21 @@ function useRows(userId) {
   useEffect(() => {
     if (s.started || !userId) return;
     s.started = true;
-    const course = P.course, byId = P.DIALOGUES_BY_ID;
+    const course = P.course;
     Promise.all([loadAnswers({ supabase, userId, dialogues: true, course }), loadAccepted({ supabase, userId, course }).catch(() => ({}))]).then(([{ answers, missing, error }, accepted]) => {
-      // Oldest first. One kept under an earlier rule shows the verdict the
-      // key gives it now (markedNow), and one accepted since as Right.
-      s.accepted = { ...accepted, ...s.accepted };
-      const rows = {};
-      for (const a of answers) {
-        const k = parseItemKey(a.key);
-        if (k) (rows[k.lesson] ||= []).push({ ...acceptedNow(markedNow(findItem(byId, a.key)?.item, a, s.accepted), s.accepted), index: k.index, keptVerdict: a.verdict });
+      // The server's couldn't be read: what the browser kept stays on the page.
+      if (error && !missing && s.fromCopy) {
+        s.error = "Your latest answers couldn’t be loaded, so these are the ones this browser kept. Reload the page to try again.";
+        s.emit();
+        return;
       }
-      s.rows = rows;
       s.missing = missing;
+      s.show(answers, accepted);
       s.error = error ? "Your earlier answers couldn’t be loaded. Reload the page to try again." : null;
       s.loading = false;
       s.emit();
+      // Kept in the browser for the next visit.
+      if (!error && !missing) s.keepCopy();
     });
   }, [s, userId]);
   return s;

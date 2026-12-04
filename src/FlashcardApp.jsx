@@ -1550,7 +1550,17 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   useEffect(() => {
     if (!user?.id) return;
     let live = true;
-    supabase.auth.getUser()
+    // Asked with the sign-in's pass in hand. getUser() with none keeps the
+    // sign-in software to itself until the server has answered, and every
+    // read of the cards, scores and answers needs the pass from it first: on
+    // each visit they all waited 0.3 to 1.1 s behind this one question
+    // (measured 2026-12-03 and 12-04). With the pass handed over, the
+    // question and the reads go out together.
+    supabase.auth.getSession()
+      .then(({ data }) => {
+        const pass = data?.session?.access_token;
+        return pass ? supabase.auth.getUser(pass) : { data: null };
+      })
       .then(({ data }) => {
         if (!live || data?.user?.id !== user.id) return;
         // Unless a lesson switch is being saved: the account's copy is the old one.

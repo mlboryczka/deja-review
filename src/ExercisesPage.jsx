@@ -49,6 +49,7 @@ import { stageIds } from "./data/lessons/es/stages.js";
 import { aboutTheText, lessonTextOf, itemKey, kindOf, hintText, hintLevels, findItem, countsAsRight } from "./lib/exerciseMarking.js";
 import { lineRejected } from "./lib/answerDecisions.js";
 import { markAnswer, loadAnswers, loadAccepted } from "./lib/exerciseApi.js";
+import { readAnswersCopy, writeAnswersCopy, keptAnswer } from "./lib/answersCopy.js";
 import { useAnswerDispute, acceptedLine } from "./useAnswerDispute";
 import { VerdictMark, VERDICT_INK, MARKED_STYLE as M } from "./VerdictMark";
 import { BYOK_REQUIRED, BAD_KEY } from "./lib/anthropicKey";
@@ -73,12 +74,20 @@ const isAccepted = (...a) => P.marking.isAccepted(...a);
 // ── The answers, kept per user for as long as the page is open ───────────
 // Outside React, so a mark still on its way lands when it comes back, even if
 // the page was left meanwhile, and coming back doesn't read them all again.
+//
+// The browser keeps a copy of them too (lib/answersCopy.js, 2026-12-04), so
+// the next visit shows them at once and not when the server has sent them:
+// each item's latest answer as the server keeps it (`kept`), and the accepted
+// answers. The server's replace the copy's when they arrive.
 const stores = new Map();
 function storeFor(userId) {
   const id = `${P.course}:${userId}`;
   if (!stores.has(id)) {
-    const s = { latest: {}, accepted: {}, loading: true, missing: false, error: null, listeners: new Set(), version: 0, started: false };
+    const course = P.course, byId = P.EXERCISES_BY_ID;
+    const s = { latest: {}, accepted: {}, loading: true, missing: false, error: null, listeners: new Set(), version: 0, started: false,
+      kept: {}, keptHere: {}, acceptedHere: {}, fromCopy: false };
     s.emit = () => { s.version++; s.listeners.forEach((l) => l()); };
+    s.keepCopy = () => { if (!s.missing) writeAnswersCopy("exercises", course, userId, { answers: Object.values(s.kept), accepted: s.accepted }); };
     // An answer given on this page carries a ticket, newer ones higher: a
     // result that comes back after the item was answered again is dropped.
     s.record = (answer) => {
@@ -86,7 +95,37 @@ function storeFor(userId) {
       const prev = s.latest[answer.key];
       if (prev?.ticket && answer.ticket && answer.ticket < prev.ticket) return;
       s.latest = { ...s.latest, [answer.key]: answer };
+      // One the server has saved goes into the browser's copy as well.
+      if (answer.unsaved === false && !s.missing) {
+        s.kept[answer.key] = s.keptHere[answer.key] = keptAnswer(answer);
+        s.keepCopy();
+      }
       s.emit();
+    };
+    // What the page shows of the answers as the server keeps them, oldest
+    // first, so each item ends on its latest: from the browser's copy when
+    // the page opens, then from the server. One kept under an earlier rule
+    // shows the verdict the key gives it now (markedNow), and one accepted
+    // since shows as Right (acceptedNow). An answer given on this page (it
+    // carries a ticket) is newer than any of them, and an answer accepted on
+    // this page stays accepted.
+    s.show = (answers, accepted) => {
+      const all = { ...accepted };
+      for (const [k, lines] of Object.entries(s.acceptedHere)) all[k] = new Set([...(all[k] || []), ...lines]);
+      s.accepted = all;
+      const kept = {};
+      for (const a of answers) kept[a.key] = a;
+      const latest = {};
+      for (const a of Object.values(kept)) {
+        const now = acceptedNow(markedNow(findItem(byId, a.key)?.item, a, s.accepted), s.accepted);
+        // "Start again", pressed while the copy was on the page, still hides
+        // the same answer when the server sends it.
+        const was = s.latest[a.key];
+        latest[a.key] = was?.cleared && was.answeredAt === a.answeredAt ? { ...now, cleared: true } : now;
+      }
+      for (const [k, a] of Object.entries(s.latest)) if (a.ticket) latest[k] = a;
+      s.latest = latest;
+      s.kept = { ...kept, ...s.keptHere };
     };
     // "Start again": this page stops showing what it holds for one exercise,
     // but for an answer still being marked. The saved rows stay; shownAnswer
@@ -111,7 +150,9 @@ function storeFor(userId) {
         return;
       }
       s.accepted = { ...s.accepted, [key]: new Set([...(s.accepted[key] || []), line]) };
+      s.acceptedHere[key] = new Set([...(s.acceptedHere[key] || []), line]);
       if (s.latest[key]) s.latest = { ...s.latest, [key]: acceptedNow(s.latest[key], s.accepted) };
+      s.keepCopy();
       s.emit();
     };
     s.forget = (key, ticket) => {
@@ -120,6 +161,13 @@ function storeFor(userId) {
       s.latest = rest;
       s.emit();
     };
+    // The browser's copy, on the page from its first drawing.
+    const copy = readAnswersCopy("exercises", course, userId);
+    if (copy) {
+      s.show(copy.answers, copy.accepted);
+      s.fromCopy = true;
+      s.loading = false;
+    }
     stores.set(id, s);
   }
   return stores.get(id);
@@ -133,21 +181,21 @@ function useAnswers(userId) {
   useEffect(() => {
     if (s.started || !userId) return;
     s.started = true;
-    const course = P.course, byId = P.EXERCISES_BY_ID;
+    const course = P.course;
     Promise.all([loadAnswers({ supabase, userId, course }), loadAccepted({ supabase, userId, course }).catch(() => ({}))]).then(([{ answers, missing, error }, accepted]) => {
-      // Oldest first, so each item ends on its latest; one answered on this
-      // page while they loaded is newer than any of them. One kept under an
-      // earlier rule shows the verdict the key gives it now (markedNow), and
-      // one accepted since shows as Right (acceptedNow).
-      s.accepted = { ...accepted, ...s.accepted };
-      const latest = {};
-      for (const a of answers) latest[a.key] = acceptedNow(markedNow(findItem(byId, a.key)?.item, a, s.accepted), s.accepted);
-      for (const [k, a] of Object.entries(s.latest)) latest[k] = a;
-      s.latest = latest;
+      // The server's couldn't be read: what the browser kept stays on the page.
+      if (error && !missing && s.fromCopy) {
+        s.error = "Your latest answers couldn’t be loaded, so these are the ones this browser kept. Reload the page to try again.";
+        s.emit();
+        return;
+      }
       s.missing = missing;
+      s.show(answers, accepted);
       s.error = error ? "Your earlier answers couldn’t be loaded. Reload the page to try again." : null;
       s.loading = false;
       s.emit();
+      // Kept in the browser for the next visit.
+      if (!error && !missing) s.keepCopy();
     });
   }, [s, userId]);
   return s;
