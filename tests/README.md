@@ -53,7 +53,7 @@ resize they wait for the page to stop moving.
 
 ## Suites
 
-There are 70 suites, and `npm test` runs all of them. The first list below
+There are 71 suites, and `npm test` runs all of them. The first list below
 holds the suites that run without a browser. The second holds the suites that
 drive the app in a browser.
 
@@ -1093,6 +1093,14 @@ page or a hook by reading its source for the rule that the fix put there.
   marked by the key at once. Spanish keeps its own pages. Claude and the
   database are stand-ins. The page's own server calls fail here, and the page
   must still show the verdict that the key gave.
+- `first-load` tests the first load of a visit (2026-12-04). With the
+  sign-in's pass run out, the app is on screen from the deck the browser
+  kept before the server has renewed the pass, with no "Loading…". The cards
+  are read while the question about the account is still unanswered. A
+  lesson's test can start from the answers the browser kept before the
+  server has sent them. A sign-in the server says has ended leads to the
+  sign-in page, and the browser's copies stay. It also tests the copy of the
+  answers itself: what is read back, the length limit, and signing out.
 - `lazy-page` tests a page loaded on demand that can't be fetched. This
   happens after a release, when a tab still knows the old file's name. On
   2026-11-26, the lesson test went blank with "Failed to fetch dynamically

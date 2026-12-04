@@ -10,6 +10,7 @@ import { clearStudyPlace } from "./lib/studyPlace";
 import { T } from "./theme";
 import { clearPodcastDrafts } from "./usePodcasts";
 import { clearKey } from "./lib/anthropicKey";
+import { clearAnswersCopies } from "./lib/answersCopy";
 
 // How long to wait for getSession() before giving up on it.
 //
@@ -47,13 +48,44 @@ function wipeLocalCopies(userId) {
   const es = COURSES.es.store(userId);
   if (es) { clearDeckCache(es); clearProgressCache(es); clearStudyPlace(es); }
   clearCourse(userId);
+  // The copies of their exercise and dialogue answers, both courses'.
+  clearAnswersCopies(userId);
   // The student's own Anthropic key spends real money on their account.
   clearKey(userId);
 }
 
+// The sign-in this browser kept from the last visit, read at once.
+//
+// getSession() waits for the sign-in software to start, and when the kept
+// pass has run out (it lasts an hour) starting means asking the server for a
+// new one. So the first visit of a day showed nothing, then "Loading…", for
+// as long as that took: 1.0 s when measured on 2026-12-04, with the deck
+// sitting in this browser all the while (owner, 2026-12-03: "it still has the
+// loading screens that take several seconds"). The app now opens on the kept
+// sign-in, so the kept deck is on screen at once, and the pass is renewed
+// meanwhile: everything sent to the server waits for the new pass by itself.
+// If the server says the sign-in has ended, the sign-in page takes over, as
+// it did before.
+//
+// Not when the address carries a sign-in (an emailed link): that one is for
+// the sign-in software to read first.
+function keptSession() {
+  try {
+    if (/[#?&](access_token|code|error|error_description)=/.test(window.location.href)) return null;
+    const kept = JSON.parse(localStorage.getItem(supabase.auth.storageKey) || "null");
+    return kept && kept.refresh_token && kept.user?.id ? kept : null;
+  } catch {
+    // No storage, or nothing readable in it: wait for getSession(), as before.
+    return null;
+  }
+}
+
 export default function App() {
-  const [session, setSession] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [session, setSession] = useState(keptSession);
+  const [loading, setLoading] = useState(() => !session);
+  // Whether the sign-in software has itself handed over a sign-in on this
+  // page. Until it has, the one on screen is only what the browser kept.
+  const confirmed = useRef(false);
   const [authError, setAuthError] = useState("");
   const [retry, setRetry] = useState(0);
   // French or Spanish, for someone who has the Spanish module, chosen with the
@@ -97,6 +129,10 @@ export default function App() {
     const timer = setTimeout(
       () =>
         finish(() => {
+          // The app opened on the sign-in the browser kept, and the server
+          // still hasn't answered: nothing can be read or saved, so say so.
+          // It comes back by itself once the server answers (below).
+          if (!confirmed.current) setSession(null);
           setAuthError("timeout");
           setLoading(false);
         }),
@@ -108,6 +144,7 @@ export default function App() {
       .getSession()
       .then(({ data: { session } }) =>
         finish(() => {
+          if (session) confirmed.current = true;
           setSession(session);
           setAuthError("");
           setLoading(false);
@@ -139,12 +176,17 @@ export default function App() {
       if (event === "SIGNED_OUT") {
         // Also when the sign-out came from another tab: this tab's copies
         // go too, before the app unmounts.
-        if (userIdRef.current) wipeLocalCopies(userIdRef.current);
+        // Not when the sign-in the browser kept turns out to have ended as
+        // the page opens: the copies stayed then, before the app opened on
+        // the kept sign-in, and they stay now.
+        if (userIdRef.current && confirmed.current) wipeLocalCopies(userIdRef.current);
+        confirmed.current = false;
         setSignOutError("");
         setSession(null);
         return;
       }
       if (!session) return;
+      confirmed.current = true;
       setSession(session);
       setAuthError("");
     });

@@ -495,6 +495,37 @@ deck and the tally have arrived. So the saved copy lets the first screen
 appear without waiting for a fetch. The fetch still runs, and its result
 replaces the copy.
 
+**The app opens on the sign-in the browser kept** (2026-12-04,
+`keptSession` in `src/App.jsx`). The sign-in's pass lasts an hour. On the
+first visit after that, the sign-in software asks the server for a new pass
+before it hands the sign-in over, and the app used to show nothing, then
+"Loading…", until it had: 1.0 s when measured on 2026-12-04. The app now
+reads the kept sign-in from the browser itself and shows the saved deck at
+once, while the pass is renewed. Everything sent to the server waits for the
+new pass by itself. If the server says the sign-in has ended, the sign-in
+page takes over and the browser's copies stay, as before. If the server
+hasn't answered after ten seconds, the app gives way to "Couldn't reach the
+server", and comes back by itself once the server answers.
+
+**The question about the account doesn't hold up the reads** (2026-12-04,
+`src/FlashcardApp.jsx`). On opening, the app asks the server for the
+account's details: the lesson switches, the lesson tests and whether the tour
+was shown. Asked the usual way, that question kept the sign-in software to
+itself until the server answered, and every read of the cards, scores and
+answers waited behind it, 0.3 to 1.1 s on each visit. It is now asked with the
+pass in hand, so the question and the reads go out together.
+
+**Exercise and dialogue answers are saved in the browser too** (2026-12-04,
+`answers-copy:<kind>:<course>:<user>`, `src/lib/answersCopy.js`). Exercises,
+Dialogues and a lesson's test used to show none of the student's earlier
+answers until the server had sent them: about 1.3 s on an ordinary visit and
+about 3 s on the first of a day. The pages now show the copy at once, and the
+server's answers replace it when they arrive. The copy holds the answers as
+the server keeps them, so they are marked under today's rules when read
+back. An answer the server saves on the page goes into the copy at once. A
+copy longer than 400,000 characters isn't kept, so the copies can't crowd
+the deck's copy out of the browser's storage. Signing out clears them.
+
 **Opening the app, or coming back to its tab, shows no "Loading…" frame.**
 While the app reads the sign-in from the browser, it paints its own
 background with no text. It writes "Loading…" only after 450 ms
