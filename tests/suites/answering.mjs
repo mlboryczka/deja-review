@@ -169,6 +169,38 @@ console.log("\n  an accepted dispute is recorded as right");
   await t.browser.close();
 }
 
+// Why? under a miss (owner, 2026-12-07: "clicking why shouldn't open the
+// tutor, it should provide the reason below"): Claude's reason comes from
+// /api/review-answer with `why` (api/_lib/cardWhy.js) and shows under the
+// answer. Asking records nothing.
+console.log("\n  Why? under a miss shows the reason under the answer, not the tutor");
+{
+  const t = await open();
+  const asked = [];
+  await t.page.route("**/api/review-answer", async (r) => {
+    asked.push(JSON.parse(r.request().postData() || "{}"));
+    await new Promise((res) => setTimeout(res, 400));
+    await r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, reason: "'Zzzz' is not a word; the answer is on the card." }) }).catch(() => {});
+  });
+  await t.click("Type answer"); await t.wait();
+  await t.page.fill("input[placeholder^='Type ']", "zzzz");
+  await t.click("Check"); await t.wait(500);
+  ck("the typed answer is marked wrong", await t.has(/You wrote: zzzz/));
+  await t.click("Why?"); await t.wait(100);
+  ck("while Claude answers, the card says so", await t.has(/Claude is working out why/));
+  await t.page.waitForSelector("[data-card-why-reason='shown']", { timeout: 5000 }).catch(() => {});
+  ck("the reason shows under the answer", await t.has(/Why: 'Zzzz' is not a word; the answer is on the card\./));
+  ck("the tutor stays closed", !(await t.page.$("textarea[placeholder*='Ask about']")));
+  ck("Why? is gone once the reason shows", !(await t.page.$("[data-card-why]")));
+  const why = asked[0]?.why;
+  ck("Claude is asked about this answer as it was marked", asked.length === 1 && why?.typed === "zzzz" && why?.result === "wrong" && !!why?.expected,
+     JSON.stringify(asked));
+  ck("and asking records no answer", t.grades().length === 0, JSON.stringify(t.grades()));
+  await t.click("Continue →"); await t.wait(600);
+  ck("the next card starts without the reason", !(await t.has(/Why: /)) && !(await t.page.$("[data-card-why-reason]")));
+  await t.browser.close();
+}
+
 console.log("\n  a mistaken grade can be corrected with Previous card");
 {
   const t = await open();

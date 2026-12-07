@@ -1720,11 +1720,17 @@ Several of these rules were "fixed" against an assumption and released broken.
   the width of Again and Got It), laid out as a grid. The first row holds the
   result banner and Continue side by side, with Continue at its own size. The
   second row is one centred row of 12px links across both columns, 32px apart:
-  "My answer should be accepted", "Mark for review" and "Why?", which opens
-  the tutor about the miss. Each link shows only where it applies. The two
-  rows are about 80px tall, inside the well. After a dispute, a reason and "Accept anyway" replace the links.
-  That state hasn't been measured, and a long reason grows the well and moves
-  the card. A correct answer gets a green banner.
+  "My answer should be accepted", "Mark for review" and "Why?". Each link
+  shows only where it applies. The two rows are about 80px tall, inside the
+  well. After a dispute, a reason and "Accept anyway" replace the links.
+  "Why?" shows Claude's reason for the miss in a box under the links: what is
+  wrong, why, and the right word, as the Exercises' "Why?" says it
+  (`api/_lib/cardWhy.js`, through `/api/review-answer` with `why`; nothing is
+  saved and the marking doesn't change). Until 2026-12-07 it opened the tutor
+  instead, which answered nothing until one of its questions was pressed
+  (owner: "clicking why shouldn't open the tutor, it should provide the reason
+  below"). These states haven't been measured, and a long reason grows the
+  well and moves the card. A correct answer gets a green banner.
 - **Card text is sized to the card, not to the window.** The two faces of the
   card are the elements that measure (`container-type: size`). The prompt
   (`clamp(19px, 10.7cqh, 40px)`), the answer and the instruction line scale

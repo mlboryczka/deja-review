@@ -1207,6 +1207,13 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   const [feedbackState, setFeedbackState] = useState(null); // null | 'submitting' | 'submitted' | 'error'
   const [feedbackErrMsg, setFeedbackErrMsg] = useState("");
   const [feedbackVerdict, setFeedbackVerdict] = useState(null); // {verdict, reasoning}
+  // "Why?" under a missed answer: Claude's reason, shown under the answer
+  // (owner, 2026-12-07: "clicking why shouldn't open the tutor, it should
+  // provide the reason below"). null, { step: "asking" }, { step: "shown",
+  // reason } or { step: "error", message }. whyRef holds the ask in progress
+  // for the card on screen; moving on drops it, as disputeRef does.
+  const [cardWhy, setCardWhy] = useState(null);
+  const whyRef = useRef(null);
   // The "My answer should be accepted" check in progress for the card on
   // screen, as a ticket its result must still hold when it arrives. Moving on
   // — Continue, Enter, Previous card — drops the ticket: the answer was saved
@@ -1825,6 +1832,8 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
         disputeRef.current = null;
         setFeedbackState(seen && face.accepted ? "accepted" : null);
         setFeedbackVerdict(null);
+        whyRef.current = null;
+        setCardWhy(null);
         requestAnimationFrame(() => { skipFlipAnim.current = false; });
         return;
       }
@@ -1884,7 +1893,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
       if (!kept[idx]) {
         skipFlipAnim.current = true;
         setFlipped(false); setTypedAnswer(""); setTypeResult(null);
-        disputeRef.current = null; setFeedbackState(null); setFeedbackVerdict(null);
+        disputeRef.current = null; setFeedbackState(null); setFeedbackVerdict(null); whyRef.current = null; setCardWhy(null);
         requestAnimationFrame(() => { skipFlipAnim.current = false; });
       }
       let next = patched;
@@ -1950,7 +1959,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     else if (preservedIdx < 0) {
       setFlipped(false); setTypedAnswer("");
       // A check on the card that was on screen is not about this one.
-      disputeRef.current = null; setFeedbackState(null); setFeedbackVerdict(null);
+      disputeRef.current = null; setFeedbackState(null); setFeedbackVerdict(null); whyRef.current = null; setCardWhy(null);
     }
     blockAnswersRef.current = new Map();
     dealtSeqRef.current = deckFreshSeq;
@@ -2911,7 +2920,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     setFlipped(false);
     setTypeResult(null);
     setTypedAnswer("");
-    disputeRef.current = null; setFeedbackState(null); setFeedbackVerdict(null);
+    disputeRef.current = null; setFeedbackState(null); setFeedbackVerdict(null); whyRef.current = null; setCardWhy(null);
     // Cap at last index. A miss on the last card adds nothing after it (a
     // retry needs a card between), so the last card stays put, and `sessionDone` below is
     // what turns that into a visible end — the clamp alone can't, since idx
@@ -3036,7 +3045,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     setIdx(i => Math.max(0, i-1));
     setTypedAnswer("");
     setTypeResult(null);
-    disputeRef.current = null; setFeedbackState(null); setFeedbackVerdict(null);
+    disputeRef.current = null; setFeedbackState(null); setFeedbackVerdict(null); whyRef.current = null; setCardWhy(null);
     requestAnimationFrame(() => { skipFlipAnim.current = false; });
   };
 
@@ -3053,7 +3062,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     setSessionDone(false);
     setTypedAnswer("");
     setTypeResult(null);
-    disputeRef.current = null; setFeedbackState(null); setFeedbackVerdict(null);
+    disputeRef.current = null; setFeedbackState(null); setFeedbackVerdict(null); whyRef.current = null; setCardWhy(null);
     // Refetch user_cards so the new session sees fresh box / next_due_at
     // values written by the previous session's answer() updates.
     reloadDeck();
@@ -3071,7 +3080,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     setSessionDone(false);
     setTypedAnswer("");
     setTypeResult(null);
-    disputeRef.current = null; setFeedbackState(null); setFeedbackVerdict(null);
+    disputeRef.current = null; setFeedbackState(null); setFeedbackVerdict(null); whyRef.current = null; setCardWhy(null);
     setBlockSeq(n => n + 1);
     // Dealt from the deck in memory, which has every answer given here; if
     // any were given elsewhere meanwhile, the deck is read again and the new
@@ -3292,6 +3301,50 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
       if (disputeRef.current !== ticket) return;
       setFeedbackErrMsg(e.message);
       setFeedbackState("error");
+    }
+  };
+
+  // "Why?": ask Claude why the typed answer was marked as it was, and show the
+  // reason under it (api/_lib/cardWhy.js). Nothing is saved and the marking
+  // doesn't change. A reply for a card already left changes nothing.
+  const askCardWhy = async () => {
+    if (!card || !typedAnswer.trim()) return;
+    const ticket = {};
+    whyRef.current = ticket;
+    setCardWhy({ step: "asking" });
+    const failed = "Couldn’t get the reason. Try again.";
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch("/api/review-answer", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session?.access_token}`,
+          ...keyHeaders(user?.id),
+        },
+        body: JSON.stringify({
+          why: {
+            direction: card.shownDir,
+            french: card.f,
+            english: card.b,
+            expected: card.shownDir === "fr" ? card.b : card.f,
+            typed: typedAnswer.trim(),
+            result: typeResult,
+            // As submitFeedback says it: a drill is answered in French or Spanish.
+            drill: card.shownDir === "fr" && String(card.f || "").includes("→") &&
+              (isConjugationDrill(card.f) || !!lessonIdOf(card)),
+            ...(spanish ? { course: "es" } : {}),
+          },
+        }),
+      });
+      let data = null;
+      try { data = JSON.parse(await res.text()); } catch { data = null; }
+      if (whyRef.current !== ticket) return;
+      if (!res.ok || !data?.reason) setCardWhy({ step: "error", message: data?.error || failed });
+      else setCardWhy({ step: "shown", reason: data.reason });
+    } catch (e) {
+      console.error("Why failed:", e);
+      if (whyRef.current === ticket) setCardWhy({ step: "error", message: failed });
     }
   };
 
@@ -3710,6 +3763,8 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     disputeRef.current = null;
     setFeedbackState(null);
     setFeedbackVerdict(null);
+    whyRef.current = null;
+    setCardWhy(null);
     // Gone at once; the reload behind it lists it among the cards out of study.
     dropDeckCard(rowId);
     reloadDeck();
@@ -5576,18 +5631,14 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                                     Mark for review
                                   </button>
                                 )}
-                                {missed && (
-                                  <button
-                                    data-tutor-toggle
-                                    style={S.typeLink}
-                                    onClick={() =>
-                                      // The miss reaches the tutor through tutorCard,
-                                      // which carries the typed answer and the
-                                      // verdict. Passing the card starts a fresh
-                                      // thread if the last one was about another.
-                                      openChat(card)
-                                    }
-                                  >
+                                {/* Why? shows Claude's reason under the
+                                    answer (askCardWhy). It used to open the
+                                    tutor, which answered nothing until one
+                                    of its questions was pressed. Gone while
+                                    the reason is coming or showing; back
+                                    after a failure, to try again. */}
+                                {missed && typedAnswer.trim() && (!cardWhy || cardWhy.step === "error") && (
+                                  <button data-card-why style={S.typeLink} onClick={askCardWhy}>
                                     Why?
                                   </button>
                                 )}
@@ -5614,6 +5665,17 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                                 <div style={S.feedbackMsg}>This answer will be accepted from now on.</div>
                               )}
                               {feedbackState === "error" && <span style={S.feedbackErr}>{feedbackErrMsg || "Couldn't send — try again"}</span>}
+                            </div>
+                          )}
+                          {/* The reason, under the links, whether or not
+                              "My answer should be accepted" was pressed. */}
+                          {missed && cardWhy && (
+                            <div style={S.feedbackRow} data-card-why-reason={cardWhy.step}>
+                              {cardWhy.step === "asking" && <span style={S.feedbackPending}>Claude is working out why…</span>}
+                              {cardWhy.step === "shown" && (
+                                <div style={{ ...S.feedbackMsg, ...S.feedbackReasoning, ...S.whyReason }}><b>Why:</b> {cardWhy.reason}</div>
+                              )}
+                              {cardWhy.step === "error" && <span style={S.feedbackErr}>{cardWhy.message}</span>}
                             </div>
                           )}
                         </>
@@ -7205,6 +7267,9 @@ const S = {
   feedbackPending: { color:T.color.onSurfaceVariant },
   feedbackMsg: { textAlign:"center", fontSize:12, fontFamily:T.font.sans, color:T.color.onSurfaceVariant, lineHeight:1.5, maxWidth:480, margin:"0 auto" },
   feedbackReasoning: { padding:"10px 16px", background:T.color.surfaceLow, borderRadius:T.radius.lg, marginBottom:8, fontSize:12, lineHeight:1.5 },
+  // Claude's reason for a miss, under the answer: the dispute's box, without
+  // its gap below, as it is the last thing in the well.
+  whyReason: { marginTop:4, marginBottom:0, textAlign:"left" },
   feedbackOverrideBtn: { padding:"6px 14px", background:"transparent", border:"1px solid rgba(3,22,50,0.15)", borderRadius:T.radius.md, cursor:"pointer", fontSize:11, fontWeight:600, fontFamily:T.font.sans, color:T.color.primary, letterSpacing:"0.02em" },
   feedbackErr: { color:T.color.secondary, fontWeight:500 },
   // Type-mode advance row (replaces Again/Got It). The matcher's verdict

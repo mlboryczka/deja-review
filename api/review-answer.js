@@ -17,7 +17,9 @@
 // and the owner's Apply and Dismiss: see _lib/feedbackReview.js. One with
 // `answerChecks` is the owner's list of these verdicts and the test made from
 // them: see _lib/answerChecks.js. One with `exercise` is an answer to the
-// Spanish Exercises, or the French ones when it says `course: "fr"`, marked and kept: see _lib/exercises.js. They live here
+// Spanish Exercises, or the French ones when it says `course: "fr"`, marked and kept: see _lib/exercises.js. One with
+// `why` is "Why?" under a missed flashcard: Claude's reason, shown under the
+// answer and saved nowhere (see _lib/cardWhy.js). They live here
 // because the Hobby plan deploys at most 12 routes.
 //
 // Every verdict is saved (answer_reviews, migration_015; es_answer_reviews
@@ -38,6 +40,7 @@ import { requireAnthropicKey, resolveAnthropicKey } from "./_lib/anthropicKey.js
 import { handleFeedbackRequest, supabaseFeedbackStore } from "./_lib/feedbackReview.js";
 import { askClaude, isDrillCard, verdictRow, handleAnswerChecks, supabaseAnswerStore } from "./_lib/answerChecks.js";
 import { handleExerciseRequest, supabaseExerciseStore } from "./_lib/exercises.js";
+import { askWhy } from "./_lib/cardWhy.js";
 import { testAppModulesOpenTo } from "../src/lib/testApp.js";
 import { allowIphoneApp } from "./_lib/cors.js";
 import { claudeError } from "./_lib/podcasts.js";
@@ -87,6 +90,7 @@ export default async function handler(req, res) {
   if (req.body?.feedback) return feedbackReview(req, res, user);
   if (req.body?.answerChecks) return answerChecks(req, res, user);
   if (req.body?.exercise) return exercises(req, res, user);
+  if (req.body?.why) return cardWhy(req, res, user);
 
   const {
     card_id,
@@ -271,6 +275,29 @@ async function exercises(req, res, user) {
     // The raw message is for the log, never for the page.
     console.error("exercise answer failed:", err);
     return res.status(500).json({ error: "Couldn’t mark that just now. Try again.", code: "server_error" });
+  }
+}
+
+// "Why?" under a missed flashcard (_lib/cardWhy.js). Paid for as "My answer
+// should be accepted" is: the caller's own key, or the server's for the owner
+// and the test app's accounts.
+async function cardWhy(req, res, user) {
+  const body = req.body.why;
+  if (!body || typeof body !== "object" || !String(body.typed || "").trim() || !String(body.expected || "").trim()) {
+    return res.status(400).json({ error: "Missing required fields" });
+  }
+  const apiKey = requireAnthropicKey(req, res, user);
+  if (!apiKey) return;
+  try {
+    const reason = await askWhy({ apiKey, body });
+    if (!reason) return res.status(502).json({ error: "Claude gave no reason. Try again." });
+    return res.status(200).json({ ok: true, reason });
+  } catch (err) {
+    console.error("card why failed:", err);
+    if (err instanceof Anthropic.RateLimitError) {
+      return res.status(429).json({ error: "Claude is busy. Try again in a minute." });
+    }
+    return res.status(500).json({ error: "Couldn’t get the reason just now. Try again." });
   }
 }
 
