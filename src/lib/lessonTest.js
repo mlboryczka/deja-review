@@ -648,7 +648,14 @@ export function scoreTest(test, answerOf = () => null) {
   const used = Object.values(parts).filter((p) => p.total > 0);
   const complete = used.length > 0 && used.every((p) => p.answered === p.total);
   const passed = complete && used.every((p) => p.right / p.total >= PASS_AT);
-  return { parts, complete, passed };
+  // A part that can no longer reach its figure fails the test at once, so
+  // the student doesn't answer on for nothing (owner, 2026-12-08: "the test
+  // should immediately indicate a fail when you cannot mathematically
+  // pass"). An answer still being marked may yet be right, so only answers
+  // already marked wrong count against the part.
+  const lost = Object.entries(parts).find(([, p]) => p.total > 0 && p.total - (p.answered - p.right) < needed(p.total));
+  const failed = !passed && !!lost;
+  return { parts, complete, passed, failed, ...(lost ? { failedPart: lost[0] } : null) };
 }
 
 // The figure each part needs: 16 of 20.
@@ -658,7 +665,12 @@ export const needed = (total) => Math.ceil(PASS_AT * total - 1e-9);
 export function resultOf(score, at = Date.now(), design = "source") {
   const parts = {};
   for (const [id, p] of Object.entries(score.parts)) if (p.total > 0) parts[id] = { right: p.right, total: p.total };
-  return { passed: !!score.passed, at: new Date(at).toISOString(), parts, ...(design === "kind" ? { design } : null) };
+  // A test stopped early keeps which part could no longer pass, and how many
+  // of each part were answered, so the result can say where it stopped.
+  const stopped = !score.complete && score.failed
+    ? { stopped: score.failedPart, answered: Object.fromEntries(Object.entries(score.parts).filter(([, p]) => p.total > 0).map(([id, p]) => [id, p.answered])) }
+    : null;
+  return { passed: !!score.passed, at: new Date(at).toISOString(), parts, ...(design === "kind" ? { design } : null), ...stopped };
 }
 
 // ── Attempts (owner, 2026-11-29) ─────────────────────────────────────────
