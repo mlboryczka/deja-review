@@ -78,17 +78,17 @@ import Anthropic from "@anthropic-ai/sdk";
 import { missingTable } from "../../src/lib/dealLog.js";
 import { isArchived } from "../../src/lib/archive.js";
 import { matchNewCards, plannedWrites } from "../../src/lib/cardMatch.js";
-import { PODCASTS, podcastBySlug, MAX_PASSAGES, MAX_TYPED, NOT_SET_UP } from "../../src/lib/podcastCatalogue.js";
+import { podcastBySlug, podcastLang, podcastsIn, podcastTimed, MAX_PASSAGES, MAX_TYPED, NOT_SET_UP } from "../../src/lib/podcastCatalogue.js";
 import { estimatePassageTimes, findPassage, normalizePassage } from "../../src/lib/podcastTiming.js";
 import { rfiTimingUrl, readRfiTiming, alignTiming } from "../../src/lib/podcastSync.js";
 import {
-  fetchText as fetchFromWeb, parseFeed, parseEpisodePage, parseSpotifyLink, spotifyTitle, matchTitle,
+  fetchText as fetchFromWeb, parseFeed, parseEpisodePage, parseTranscriptText, parseSpotifyLink, spotifyTitle, matchTitle,
 } from "./podcastSource.js";
 import {
   askQuestions, askMark, readMark, dropRepeatedAnswer, UnreadableReply,
-  QUESTIONS_MODEL, QUESTIONS_VERSION, MARK_MODEL, MARK_VERSION, MIN_PASSAGES, KINDS, IDEAS, PHRASES,
+  QUESTIONS_MODEL, questionsVersion, MARK_MODEL, markVersion, passagesFor, MIN_PASSAGES, KINDS, IDEAS, PHRASES,
 } from "./podcastQuestions.js";
-import { readDeck } from "./notesReading.js";
+import { readDeck, notesTables } from "./notesReading.js";
 import { askSameCard } from "./sameCardQuestion.js";
 import { indexOfWord } from "../../src/lib/podcastProgress.js";
 import { claudeProblem, OVERLOADED_TEXT, BILLING_TEXT } from "./claudeProblem.js";
@@ -125,7 +125,23 @@ export const MESSAGES = Object.freeze({
   longCard: "That card is too long to add.",
   badQuestions: "Claude’s questions for this episode didn’t check out. Try again.",
   unknownAction: "Unknown action.",
+  // Spanish (2026-12-08): the same sentences for the Spanish app's podcast.
+  notCuentame: "Only ¡Cuéntame! can be added for now.",
+  feedDown: "Couldn’t reach the podcast’s feed just now. Try again in a minute.",
+  badCardEs: "A card needs its Spanish and its English.",
 });
+
+// The language a request is about: the Spanish app sends course "es"; French
+// when absent, which is every request from before Spanish had Podcasts.
+const courseOf = (body) => (body?.course === "es" ? "es" : "fr");
+const notOurs = (course) => (course === "es" ? MESSAGES.notCuentame : MESSAGES.notRfi);
+const sourceDown = (course) => (course === "es" ? MESSAGES.feedDown : MESSAGES.rfiDown);
+// "RFI hasn’t published a transcript for this episode.", or the same sentence
+// with the podcast's own name.
+const noTranscriptFor = (slug) => {
+  const p = podcastBySlug(slug);
+  return p?.transcript ? `${p.name} hasn’t published a transcript for this episode.` : MESSAGES.noTranscript;
+};
 
 const reply = (status, json) => ({ status, json });
 const notSetUp = () => reply(503, { error: MESSAGES.notSetUp, code: "not_set_up" });
@@ -232,7 +248,11 @@ const isHeadlines = (story) => /^\s*les\s+titres\s*$/i.test(text(story?.title));
 // notes reader's rule, api/parse-cahier.js), curly apostrophes made straight
 // as the notes cards have them, and no full stop at the end (a "?" or "!"
 // stays). The English loses a final full stop too.
-const cardFront = (front, back) => noFullStop(clean(cleanFrenchFront(front, back)).replace(/[’‘ʼ]/g, "'"));
+const cardFront = (front, back, language = "fr") => (language === "es"
+  // A Spanish card's front is the Spanish as written: nothing French to take
+  // off, and no apostrophes to straighten.
+  ? noFullStop(clean(front))
+  : noFullStop(clean(cleanFrenchFront(front, back)).replace(/[’‘ʼ]/g, "'")));
 const cardBack = (back) => noFullStop(clean(back));
 
 // A gist idea is shown in a sentence ("You caught that X and that Y."), so it
@@ -269,7 +289,12 @@ function inPassage(fr, words) {
 //   - in the order of the episode, no passage twice, and never more than
 //     MAX_PASSAGES (a story's second passage goes first).
 // Returns { passages, storyStarts, dropped }.
-export function checkQuestions(raw, { paragraphs = [], stories = [], duration = null } = {}) {
+//
+// `timed: false` (a podcast whose passages can't be placed in its recording,
+// src/lib/podcastCatalogue.js): start and end are null, and the page shows no
+// Listen button for the passage. `language` says whose card rules the words
+// follow.
+export function checkQuestions(raw, { paragraphs = [], stories = [], duration = null, timed = true, language = "fr" } = {}) {
   const storyCount = stories.length;
   const starts = validStarts(raw?.storyStarts, storyCount, paragraphs.length);
   const out = [];
@@ -301,15 +326,15 @@ export function checkQuestions(raw, { paragraphs = [], stories = [], duration = 
     for (const ph of Array.isArray(p?.phrases) ? p.phrases : []) {
       // The French exactly as "Add to my cards" will write it, so the page's
       // "In your deck" check before any click compares like with like.
-      const pfr = cardFront(clean(ph?.fr), clean(ph?.en));
+      const pfr = cardFront(clean(ph?.fr), clean(ph?.en), language);
       const pen = noFullStop(clean(ph?.en));
       if (!pfr || !pen || phrases.some((x) => x.fr === pfr)) continue;
       phrases.push({ fr: pfr, en: pen, inText: inPassage(fr, ph?.inText) ?? inPassage(fr, pfr) });
       if (phrases.length >= PHRASES.max) break;
     }
-    const { start, end } = estimatePassageTimes({
-      paragraphs, stories, storyStarts: starts || [], duration, passage: { story, fr },
-    });
+    const { start, end } = timed
+      ? estimatePassageTimes({ paragraphs, stories, storyStarts: starts || [], duration, passage: { story, fr } })
+      : { start: null, end: null };
     out.push({ key, story, kind, fr, start, end, answer, ideas, phrases, _at: [found.paragraph, found.offset] });
   }
   out.sort((a, b) => a._at[0] - b._at[0] || a._at[1] - b._at[1]);
@@ -327,11 +352,11 @@ export function checkQuestions(raw, { paragraphs = [], stories = [], duration = 
   return { passages: out, storyStarts: starts || [], dropped };
 }
 
-const longDate = (published) => {
+const longDate = (published, timeZone = "Europe/Paris") => {
   const t = Date.parse(published || "");
   if (!Number.isFinite(t)) return null;
   return new Date(t).toLocaleDateString("en-GB", {
-    weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris",
+    weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone,
   });
 };
 
@@ -355,7 +380,7 @@ const episodeJson = (row) => ({
 async function readFeed(slug, { store, fetchText, now }) {
   const podcast = podcastBySlug(slug);
   if (!podcast) return { items: [], rows: [] };
-  const feed = parseFeed(await fetchText(podcast.feed));
+  const feed = parseFeed(await fetchText(podcast.feed), { transcript: podcast.transcript });
   return saveFeed(slug, feed, { store, now });
 }
 
@@ -394,14 +419,18 @@ export async function handlePodcastRequest({
 }
 
 // follow { link } | { slug }
+//
+// Only the podcasts of the app the request came from: a Spanish link pasted
+// in the French app (or the other way round) is not one of that app's.
 async function follow({ body, user, store, now, fetchText }) {
+  const course = courseOf(body);
   let slug = null;
   let feed = null;
   let item = null;
   let addedFrom = null;
   if (body.slug != null && body.link == null) {
     slug = podcastBySlug(body.slug)?.slug || null;
-    if (!slug) return reply(404, { error: MESSAGES.notRfi, code: "not_rfi" });
+    if (!slug || podcastLang(slug) !== course) return reply(404, { error: notOurs(course), code: "not_rfi" });
   } else {
     const link = text(body.link).trim().slice(0, 500);
     const parsed = parseSpotifyLink(link);
@@ -422,9 +451,9 @@ async function follow({ body, user, store, now, fetchText }) {
     // (Spotify's oEmbed, checked 2026-10-09), not the show's name.
     const feeds = {};
     const unread = [];
-    await Promise.all(PODCASTS.map(async (p) => {
+    await Promise.all(podcastsIn(course).map(async (p) => {
       try {
-        feeds[p.slug] = parseFeed(await fetchText(p.feed));
+        feeds[p.slug] = parseFeed(await fetchText(p.feed), { transcript: p.transcript });
       } catch (e) {
         unread.push(p.slug);
         console.warn(`[podcasts] feed ${p.slug} unreadable:`, e?.message || e);
@@ -437,8 +466,8 @@ async function follow({ body, user, store, now, fetchText }) {
     // learner podcasts… such as Journal en français facile" (found
     // 2026-10-09). Say RFI couldn't be reached instead, so trying again later
     // is what the owner does.
-    if (!match?.slug && unread.length) return reply(502, { error: MESSAGES.rfiDown, code: "rfi_unreachable" });
-    if (!match?.slug) return reply(404, { error: MESSAGES.notRfi, code: "not_rfi" });
+    if (!match?.slug && unread.length) return reply(502, { error: sourceDown(course), code: "rfi_unreachable" });
+    if (!match?.slug) return reply(404, { error: notOurs(course), code: "not_rfi" });
     slug = match.slug;
     feed = feeds[slug];
     item = parsed.type === "episode" ? match.item || null : null;
@@ -461,10 +490,12 @@ async function follow({ body, user, store, now, fetchText }) {
 }
 
 // refresh {}
-async function refresh({ user, store, now, fetchText }) {
+// The followed podcasts of the app the request came from.
+async function refresh({ body, user, store, now, fetchText }) {
+  const course = courseOf(body);
   const follows = await store.follows(user.id);
   if (follows.missing) return notSetUp();
-  const slugs = [...new Set((follows.rows || []).map((r) => r.podcast))].filter((s) => podcastBySlug(s));
+  const slugs = [...new Set((follows.rows || []).map((r) => r.podcast))].filter((s) => podcastBySlug(s) && podcastLang(s) === course);
   let count = 0;
   let failed = 0;
   for (const slug of slugs) {
@@ -477,7 +508,7 @@ async function refresh({ user, store, now, fetchText }) {
       console.warn(`[podcasts] feed ${slug} unreadable:`, e?.message || e);
     }
   }
-  if (slugs.length && failed === slugs.length) return reply(502, { error: MESSAGES.rfiDown, code: "rfi_unreachable" });
+  if (slugs.length && failed === slugs.length) return reply(502, { error: sourceDown(course), code: "rfi_unreachable" });
   return reply(200, { ok: true, count });
 }
 
@@ -489,17 +520,29 @@ async function openEpisode({ body, store, apiKey, now, fetchText }) {
   let row = got.row;
   if (!row) return reply(404, { error: MESSAGES.noEpisode, code: "no_episode" });
 
-  // 1. The transcript and the stories, read once from RFI's page.
+  const podcast = podcastBySlug(row.podcast);
+  const language = podcastLang(row.podcast);
+  const noTranscript = noTranscriptFor(row.podcast);
+
+  // 1. The transcript and the stories, read once from RFI's page, or for a
+  // podcast whose transcript is a Google Doc (¡Cuéntame!), from that document.
   if (!Array.isArray(row.transcript) || !row.transcript.length) {
     const readAt = Date.parse(row.page_read_at || "");
     const recentlyEmpty = row.page_error && Number.isFinite(readAt) && now - readAt < PAGE_RETRY_MS;
-    if (!row.page_url || recentlyEmpty) return reply(422, { error: MESSAGES.noTranscript, code: "no_transcript" });
+    if (!row.page_url || recentlyEmpty) return reply(422, { error: noTranscript, code: "no_transcript" });
     let page;
     try {
-      page = parseEpisodePage(await fetchText(row.page_url));
+      page = podcast?.transcript === "google-doc"
+        ? { paragraphs: parseTranscriptText(await fetchText(row.page_url)), stories: [] }
+        : parseEpisodePage(await fetchText(row.page_url));
     } catch (e) {
       console.warn(`[podcasts] page of ${row.id} unreadable:`, e?.message || e);
-      return reply(502, { error: plainFrom(e, MESSAGES.rfiDown), code: "rfi_unreachable" });
+      // A document that isn't shared with everyone answers with Google's
+      // sign-in page (another site, never followed) or a refusal: that is an
+      // episode with no transcript to read, not a site that is down.
+      const closed = podcast?.transcript === "google-doc" && (e?.code === "bad_host" || [401, 403, 404, 410].includes(e?.status));
+      if (!closed) return reply(502, { error: plainFrom(e, sourceDown(language)), code: "rfi_unreachable" });
+      page = { paragraphs: [], stories: [] };
     }
     const paragraphs = (page?.paragraphs || []).filter((p) => typeof p === "string" && p.trim());
     const stories = (page?.stories || [])
@@ -510,7 +553,7 @@ async function openEpisode({ body, store, apiKey, now, fetchText }) {
       : { transcript: null, page_read_at: iso(now), page_error: "no_transcript" };
     await store.savePage(row.id, { ...patch, updated_at: iso(now) });
     row = { ...row, ...patch };
-    if (!paragraphs.length) return reply(422, { error: MESSAGES.noTranscript, code: "no_transcript" });
+    if (!paragraphs.length) return reply(422, { error: noTranscript, code: "no_transcript" });
   }
 
   // 2. The questions, written once for everyone.
@@ -530,15 +573,19 @@ async function openEpisode({ body, store, apiKey, now, fetchText }) {
       const raw = await askQuestions({
         apiKey: key.key,
         episode: {
-          podcast: podcastBySlug(row.podcast)?.name || row.podcast,
+          podcast: podcast?.name || row.podcast,
           title: row.title,
-          date: longDate(row.published_at),
+          date: longDate(row.published_at, podcast?.zone),
           duration: row.duration_seconds,
           stories,
           paragraphs,
+          ...(language === "es" ? { count: passagesFor(paragraphs) } : null),
         },
+        language,
       });
-      set = checkQuestions(raw, { paragraphs, stories, duration: row.duration_seconds });
+      set = checkQuestions(raw, {
+        paragraphs, stories, duration: row.duration_seconds, timed: podcastTimed(row.podcast), language,
+      });
       if (set.passages.length < MIN_PASSAGES) {
         throw new UnreadableReply(`only ${set.passages.length} usable passages (${set.dropped} dropped)`);
       }
@@ -556,7 +603,7 @@ async function openEpisode({ body, store, apiKey, now, fetchText }) {
     const saved = await store.saveQuestions(row.id, {
       questions,
       stories: storiesWithStarts,
-      questions_version: QUESTIONS_VERSION,
+      questions_version: questionsVersion(language),
       questions_model: QUESTIONS_MODEL,
       questions_at: iso(now),
       updated_at: iso(now),
@@ -587,7 +634,8 @@ async function episodeTiming({ body, store, fetchText }) {
   if (got.missing) return notSetUp();
   const row = got.row;
   if (!row) return reply(404, { error: MESSAGES.noEpisode, code: "no_episode" });
-  const url = rfiTimingUrl(row.guid);
+  // RFI's alone: no other podcast publishes its words' times.
+  const url = podcastBySlug(row.podcast)?.transcript ? null : rfiTimingUrl(row.guid);
   if (!url || !Array.isArray(row.transcript) || !row.transcript.length) return reply(200, { timing: null });
   let words;
   try {
@@ -617,7 +665,7 @@ async function mark({ body, user, store, apiKey, now }) {
   if (!key.key) return reply(key.status, { error: key.error, code: key.code });
   let marked;
   try {
-    marked = readMark(await askMark({ apiKey: key.key, passage, typed }), passage.ideas);
+    marked = readMark(await askMark({ apiKey: key.key, passage, typed, language: podcastLang(got.row.podcast) }), passage.ideas);
     if (!marked) throw new UnreadableReply("no idea lists in the reply");
   } catch (e) {
     console.error(`[podcasts] marking ${got.row.id}/${passage.key} failed:`, e?.message || e);
@@ -639,7 +687,7 @@ async function mark({ body, user, store, apiKey, now }) {
     verdict: marked.verdict,
     feedback,
     model: MARK_MODEL,
-    prompt_version: MARK_VERSION,
+    prompt_version: markVersion(podcastLang(got.row.podcast)),
     answered_at: answeredAt,
     time_zone: timeZone,
   });
@@ -663,17 +711,20 @@ async function mark({ body, user, store, apiKey, now }) {
 async function addCard({ body, user, store, apiKey, ask }) {
   const rawFront = clean(body.front);
   const rawBack = clean(body.back);
-  if (!rawFront || !rawBack) return reply(400, { error: MESSAGES.badCard, code: "bad_card" });
+  if (!rawFront || !rawBack) return reply(400, { error: courseOf(body) === "es" ? MESSAGES.badCardEs : MESSAGES.badCard, code: "bad_card" });
   if (rawFront.length > MAX_FRONT || rawBack.length > MAX_BACK) return reply(400, { error: MESSAGES.longCard, code: "bad_card" });
   if (!uuidish(body.episodeId)) return reply(400, { error: MESSAGES.noEpisode, code: "no_episode" });
   const ep = await store.episode(body.episodeId, { light: true });
   if (ep.missing) return notSetUp();
   if (!ep.row) return reply(404, { error: MESSAGES.noEpisode, code: "no_episode" });
 
-  const front = cardFront(rawFront, rawBack);
+  // The episode's language decides the deck: a word from a Spanish episode
+  // goes to the Spanish cards (es_user_cards), by the Spanish same-card rule.
+  const language = podcastLang(ep.row.podcast);
+  const front = cardFront(rawFront, rawBack, language);
   const back = cardBack(rawBack);
-  if (!front || !back) return reply(400, { error: MESSAGES.badCard, code: "bad_card" });
-  const deck = await store.deck(user.id);
+  if (!front || !back) return reply(400, { error: language === "es" ? MESSAGES.badCardEs : MESSAGES.badCard, code: "bad_card" });
+  const deck = await store.deck(user.id, language);
 
   // Claude is asked only about a near look-alike, and only then is the key
   // that pays worked out. Without one, or if the call fails, the card waits.
@@ -688,7 +739,7 @@ async function addCard({ body, user, store, apiKey, ask }) {
     // at, which tests set to a fixed moment.
     // A key Anthropic turns down is said to the page too, so it can offer
     // "Update your key" (the card still waits, nothing is added on a guess).
-    return askSameCard({ apiKey: key.key, pairs, deadline: Date.now() + SAME_CARD_TIME_MS }).catch((e) => {
+    return askSameCard({ apiKey: key.key, pairs, deadline: Date.now() + SAME_CARD_TIME_MS, language }).catch((e) => {
       if (e instanceof Anthropic.AuthenticationError) {
         keyProblem = { code: "bad_key", error: "Anthropic rejected that API key. Check it in your profile menu." };
       }
@@ -699,7 +750,7 @@ async function addCard({ body, user, store, apiKey, ask }) {
   // New cards only (see below), so a different card with the same French is
   // a labelled card of its own, not a meaning added to the one there
   // (src/lib/cardMatch.js, labelSenses).
-  const { decisions, askError } = await matchNewCards({ incoming, deck: deck.rows || [], ask: question, labelSenses: true });
+  const { decisions, askError } = await matchNewCards({ incoming, deck: deck.rows || [], ask: question, language, labelSenses: true });
 
   const have = [];
   let removed = false;
@@ -726,7 +777,7 @@ async function addCard({ body, user, store, apiKey, ask }) {
     const rows = inserts.map((c) => ({
       user_id: user.id, front: c.front, back: c.back, category: c.category || "V", dates: [], source: c.source,
     }));
-    const saved = await store.addCards(rows);
+    const saved = await store.addCards(rows, language);
     if (saved.error) throw new Error(`Couldn't add the card: ${saved.error.message || saved.error}`);
     added = saved.rows || [];
     // A front written by someone else between reading the deck and now is
@@ -841,13 +892,14 @@ export function supabasePodcastStore(db) {
     // Every card the student has, archived and lesson cards too
     // (api/_lib/notesReading.js), since a new card is compared with all of
     // them.
-    deck: (userId) => readDeck(db, userId),
+    deck: (userId, course = "fr") => readDeck(db, userId, course),
 
     // New cards only. ignoreDuplicates: a front already in the deck is left
     // exactly as it is, never written over (a plain upsert would rewrite its
     // English and bring an archived card back).
-    async addCards(rows) {
-      const { data, error } = await db.from("user_cards")
+    // Into the deck of the episode's language (user_cards, or es_user_cards).
+    async addCards(rows, course = "fr") {
+      const { data, error } = await db.from(notesTables(course).cards)
         .upsert(rows, { onConflict: "user_id,front", ignoreDuplicates: true })
         .select();
       if (error) return { error };

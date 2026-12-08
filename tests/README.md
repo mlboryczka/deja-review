@@ -553,6 +553,19 @@ suite needs and sends nothing outside the machine.
 - `podcast-feed` tests how the Podcasts module reads RFI (Radio France
   Internationale) and Spotify, in `api/_lib/podcastSource.js`. It uses short
   made-up French written in RFI's own markup, in `tests/fixtures/podcasts`.
+  For the Spanish podcast ¡Cuéntame! it uses a made-up feed and a made-up
+  transcript document in the same folder, and checks that an episode's
+  transcript is the Google Doc its notes link, that the lines above the story
+  are dropped, that the story is cut into paragraphs of whole sentences, and
+  that Google's download host is read only when Google Docs sends the request
+  there. `podcast-marking` checks the Spanish app's side of the server: each
+  app follows and refreshes only its own language's podcasts, the questions
+  and the marking use the Spanish wording, a passage has no place in the
+  recording, and an added word goes to the Spanish cards. `podcasts`, the
+  browser suite, opens the owner's Spanish app on a made-up episode of
+  ¡Cuéntame!: My podcasts and Episodes list the Spanish podcast only, a
+  passage has no Listen button and the play bar no "Stop at questions", and
+  "Add to my cards" asks for a Spanish card.
   - A feed's episodes come newest first, each with its title, date, page, MP3
     and length. The page address has no tracking query. The MP3 address uses
     `&` and never `&amp;`.

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:content="http://purl.org/rss/1.0/modules/content/" version="2.0"><channel>
+<title><![CDATA[Test Spanish podcast | Learn Spanish]]></title>
+<description><![CDATA[A synthetic feed in the shape of an anchor.fm feed, written for the tests.]]></description>
+<link>https://podcasters.spotify.com/pod/show/test</link>
+<language>es</language>
+<item>
+<title><![CDATA[12. El mercado del sábado]]></title>
+<description><![CDATA[<p>In this episode, Ana goes to the market. <a href="https://docs.google.com/document/d/1TESTdocAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA12/edit?usp=sharing" target="_blank" rel="noopener noreferer">Transcript here!</a></p><p>Interested in classes? Complete <a href="https://docs.google.com/forms/d/e/1FAIpQLSdTESTformTESTformTESTformTESTformTESTformTESTform/viewform?usp=header">this form!</a></p>]]></description>
+<link>https://podcasters.spotify.com/pod/show/test/episodes/12-El-mercado-del-sbado-e0000a1</link>
+<guid isPermaLink="false">0c0ffee0-0000-4000-8000-000000000012</guid>
+<pubDate>Sat, 28 Nov 2026 18:58:25 GMT</pubDate>
+<enclosure url="https://anchor.fm/s/test/podcast/play/12/https%3A%2F%2Fd0000.cloudfront.net%2Fstaging%2Ftest12.mp3" length="1000" type="audio/mpeg"/>
+<itunes:duration>00:09:20</itunes:duration>
+</item>
+<item>
+<title><![CDATA[11. La casa de mi abuela]]></title>
+<description>&lt;p&gt;Ana remembers her grandmother&apos;s house.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;https://docs.google.com/document/d/1TESTdoc_BBBB-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB11/edit?tab=t.0&amp;amp;x=1&quot;&gt;Transcript here!&lt;/a&gt;&lt;/p&gt;</description>
+<link>https://podcasters.spotify.com/pod/show/test/episodes/11-La-casa-de-mi-abuela-e0000a0</link>
+<guid isPermaLink="false">0c0ffee0-0000-4000-8000-000000000011</guid>
+<pubDate>Sat, 31 Oct 2026 15:45:00 GMT</pubDate>
+<enclosure url="https://traffic.megaphone.fm/TEST0000000011.mp3" length="1000" type="audio/mpeg"/>
+<itunes:duration>00:16:23</itunes:duration>
+</item>
+<item>
+<title><![CDATA[10. Un anuncio]]></title>
+<description><![CDATA[<p>A short announcement, with no transcript. Complete <a href="https://docs.google.com/forms/d/e/1FAIpQLSdTESTformTESTformTESTformTESTformTESTformTESTform/viewform">this form!</a></p>]]></description>
+<link>https://podcasters.spotify.com/pod/show/test/episodes/10-Un-anuncio-e00009z</link>
+<guid isPermaLink="false">0c0ffee0-0000-4000-8000-000000000010</guid>
+<pubDate>Tue, 27 Oct 2026 00:11:18 GMT</pubDate>
+<enclosure url="https://anchor.fm/s/test/podcast/play/10/https%3A%2F%2Fd0000.cloudfront.net%2Fstaging%2Ftest10.mp3" length="1000" type="audio/mpeg"/>
+<itunes:duration>00:02:05</itunes:duration>
+</item>
+</channel></rss>

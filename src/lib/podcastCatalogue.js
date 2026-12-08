@@ -2,7 +2,8 @@
 // client reads it for names, the server (api/_lib/podcastSource.js and
 // api/_lib/podcasts.js) for the feeds it may read.
 //
-// RFI's learner podcasts only, for now (owner, 2026-10-09). A Spotify link is
+// RFI's learner podcasts for French (owner, 2026-10-09) and ¡Cuéntame! for
+// Spanish (owner, 2026-12-08), for now. A Spotify link is
 // accepted when its title matches an episode in one of these feeds, so the
 // list is also the whole of what a student can add: anything else gets "Only
 // RFI's learner podcasts can be added for now, such as Journal en français
@@ -17,6 +18,11 @@
 //   by     the byline under a podcast's name
 //   feed   RFI's own RSS feed (francaisfacile.rfi.fr, the only RFI host the
 //          server will read)
+//   lang   'es' for a Spanish podcast; French when absent
+//   transcript  'google-doc' when the transcript is a Google Doc linked in
+//          each episode's notes; RFI's episode page when absent
+//   timed  false when a passage can't be placed in the recording
+//   zone   the time zone its dates are shown in; Europe/Paris when absent
 //   dated  true for Journal en français facile, which is a news bulletin a
 //          day: its episode page is headed with the long date ("Tuesday 6
 //          October") and it has stories with start times. The others are one
@@ -36,9 +42,31 @@ export const PODCASTS = [
     feed: 'https://francaisfacile.rfi.fr/fr/podcasts/les-mots-de-l-info/podcast', dated: false },
   { slug: 'un-mot-une-histoire', name: 'Un mot, une histoire', by: 'RFI',
     feed: 'https://francaisfacile.rfi.fr/fr/podcasts/un-mot-une-histoire/podcast', dated: false },
+  // Spanish (owner, 2026-12-08: "add the podcast module to the spanish app
+  // and link the cuentame podcast"). ¡Cuéntame! is Marta Ruiz Yedinak's
+  // podcast for learners of Spanish. Its feed is on anchor.fm, and each
+  // episode's notes link the transcript as a Google Doc, which the server
+  // reads as plain text (api/_lib/podcastSource.js). The transcript is the
+  // story as written, 250 to 550 words for a recording of 7 to 19 minutes, so
+  // the recording says a good deal that the transcript doesn't and where a
+  // passage is said can't be worked out from the text: `timed: false`, and its
+  // passages have no Listen button of their own (the play bar plays the whole
+  // recording).
+  { slug: 'cuentame', name: '¡Cuéntame!', by: 'Marta Ruiz Yedinak',
+    feed: 'https://anchor.fm/s/4baec630/podcast/rss', dated: false,
+    lang: 'es', transcript: 'google-doc', timed: false, zone: 'America/Chicago' },
 ];
 
 export const podcastBySlug = (slug) => PODCASTS.find((p) => p.slug === slug) || null;
+
+// The language a podcast is in: "fr" unless its entry says otherwise. The
+// database keeps only the slug, so this is how every part of the module
+// tells a French podcast from a Spanish one: which app lists it, which
+// prompts write and mark its questions, and which deck its words go to.
+export const podcastLang = (slug) => podcastBySlug(slug)?.lang || 'fr';
+export const podcastsIn = (lang) => PODCASTS.filter((p) => (p.lang || 'fr') === (lang === 'es' ? 'es' : 'fr'));
+// False for a podcast whose passages can't be placed in its recording.
+export const podcastTimed = (slug) => podcastBySlug(slug)?.timed !== false;
 
 export const MAX_PASSAGES = 10;
 

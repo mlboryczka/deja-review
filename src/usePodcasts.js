@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import { missingTable } from "./lib/dealLog";
-import { podcastBySlug } from "./lib/podcastCatalogue";
+import { podcastBySlug, podcastLang } from "./lib/podcastCatalogue";
 import { podcastCall } from "./lib/podcastApi";
 
 // The Podcasts module's reads (owner-approved build, 2026-10-09).
@@ -87,11 +87,16 @@ export const followsState = (userId) => followsRead.get(userId) || "unknown";
 //
 //   → { follows: [{ podcast, followed_at }], missing, loading, reload }
 //   reload() reads again and resolves once the new list is in.
-export function usePodcastFollows(user, { enabled = true } = {}) {
+// `course` ("fr" or "es") picks the followed podcasts of that language: the
+// French app lists RFI's, the Spanish app ¡Cuéntame! (owner, 2026-12-08). The
+// cache keeps them all, so switching language reads nothing again.
+const followsIn = (all, course) => (all || []).filter((f) => podcastLang(f.podcast) === (course === "es" ? "es" : "fr"));
+
+export function usePodcastFollows(user, { enabled = true, course = "fr" } = {}) {
   const userId = user?.id ?? null;
   const on = !!(enabled && userId);
   const [state, setState] = useState(() => ({
-    follows: (on && followsCache.get(userId)) || [],
+    follows: on ? followsIn(followsCache.get(userId), course) : [],
     missing: false,
     loading: on && !followsCache.has(userId),
   }));
@@ -110,7 +115,7 @@ export function usePodcastFollows(user, { enabled = true } = {}) {
       .select("podcast, followed_at")
       .eq("user_id", userId)
       .order("followed_at", { ascending: true });
-    if (mine !== seq.current) return followsCache.get(userId) || [];
+    if (mine !== seq.current) return followsIn(followsCache.get(userId), course);
     if (error) {
       const missing = missingTable(error);
       followsRead.set(userId, missing ? "read" : "failed");
@@ -118,14 +123,15 @@ export function usePodcastFollows(user, { enabled = true } = {}) {
       setState((s) => ({ follows: missing ? [] : s.follows, missing, loading: false }));
       return [];
     }
-    const follows = (data || [])
+    const all = (data || [])
       .filter((r) => r && podcastBySlug(r.podcast))
       .map((r) => ({ podcast: r.podcast, followed_at: r.followed_at }));
-    followsCache.set(userId, follows);
+    followsCache.set(userId, all);
     followsRead.set(userId, "read");
+    const follows = followsIn(all, course);
     setState({ follows, missing: false, loading: false });
     return follows;
-  }, [on, userId]);
+  }, [on, userId, course]);
 
   useEffect(() => {
     load();
@@ -158,7 +164,9 @@ const REFRESH_EVERY_MS = 10 * 60 * 1000;
 
 const byNewest = (a, b) => (Date.parse(b.published_at || "") || 0) - (Date.parse(a.published_at || "") || 0);
 
-export function usePodcastEpisodes(user, slugs, { enabled = true } = {}) {
+// `course` goes with the refresh, so the server reads only that language's
+// feeds.
+export function usePodcastEpisodes(user, slugs, { enabled = true, course = "fr" } = {}) {
   const userId = user?.id ?? null;
   const key = [...(slugs || [])].sort().join(",");
   const on = !!(enabled && userId);
@@ -217,7 +225,7 @@ export function usePodcastEpisodes(user, slugs, { enabled = true } = {}) {
     if (!key || (fresh && !force)) return;
     refreshedAt.set(userId, { at: Date.now(), key });
     try {
-      await podcastCall({ action: "refresh" }, { supabase, user: { id: userId } });
+      await podcastCall({ action: "refresh", course }, { supabase, user: { id: userId } });
     } catch (e) {
       // The list already on screen stays; RFI being slow is not worth an
       // alarm. Shown only when there is nothing else to show.
@@ -229,7 +237,7 @@ export function usePodcastEpisodes(user, slugs, { enabled = true } = {}) {
     }
     if (mine !== seq.current) return;
     apply(await read(mine));
-  }, [on, userId, key, read, apply]);
+  }, [on, userId, key, read, apply, course]);
 
   useEffect(() => {
     const cached = cachedFor(key);

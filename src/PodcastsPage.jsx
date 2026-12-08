@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import { T } from "./theme";
-import { podcastBySlug, MAX_TYPED as MAX_ANSWER_CHARS, NOT_SET_UP as MISSING_TEXT } from "./lib/podcastCatalogue";
+import { podcastBySlug, podcastTimed, MAX_TYPED as MAX_ANSWER_CHARS, NOT_SET_UP as MISSING_TEXT } from "./lib/podcastCatalogue";
 import { podcastCall, PodcastError } from "./lib/podcastApi";
 import { checkTiming, sentencesOf, sentenceAt, passageTimes } from "./lib/podcastSync";
 import { BYOK_REQUIRED, BAD_KEY } from "./lib/anthropicKey";
@@ -168,7 +168,7 @@ function rowTitle(episode) {
 // back by an add here (owner, 2026-10-06/09). Answers "have", "removed" or
 // null. Worked out from the deck rather than remembered, so it is right after
 // a reload and after a card is removed elsewhere.
-function deckLookup(deckCards, archivedCards) {
+function deckLookup(deckCards, archivedCards, course = "fr") {
   const reasons = new Map();
   const rows = [];
   for (const c of deckCards || []) {
@@ -180,7 +180,8 @@ function deckLookup(deckCards, archivedCards) {
     reasons.set(row, c.reason ?? null);
     rows.push(row);
   }
-  const index = cardIndex(rows);
+  // The Spanish deck is compared by the Spanish same-card rule.
+  const index = cardIndex(rows, { language: course === "es" ? "es" : "fr" });
   const exact = new Map();
   for (const r of rows) {
     const had = exact.get(r.front);
@@ -216,6 +217,10 @@ export default function PodcastsPage({
   onTutorContext,
   openChat,
   onNeedKey,
+  // "fr" or "es" (owner, 2026-12-08: Podcasts in the Spanish app too). The
+  // shell hands over that language's followed podcasts and that language's
+  // deck; the course goes with each request so the server keeps to it.
+  course = "fr",
 }) {
   const v = normalView(view);
   const userId = user?.id ?? null;
@@ -223,7 +228,7 @@ export default function PodcastsPage({
     () => (follows || []).map((f) => f?.podcast).filter((s) => podcastBySlug(s)),
     [follows]
   );
-  const eps = usePodcastEpisodes(user, slugs, { enabled: !followsMissing });
+  const eps = usePodcastEpisodes(user, slugs, { enabled: !followsMissing, course });
   const ans = usePodcastAnswers(user, { enabled: !followsMissing });
   const latest = useMemo(() => latestAnswers(ans.rows), [ans.rows]);
   const missing = !!(followsMissing || eps.missing || ans.missing);
@@ -245,7 +250,7 @@ export default function PodcastsPage({
   useEffect(() => () => tutorRef.current?.(null), []);
 
   // "Add to my cards": what the deck says, and what the last click answered.
-  const deckHas = useMemo(() => deckLookup(deckCards, archivedCards), [deckCards, archivedCards]);
+  const deckHas = useMemo(() => deckLookup(deckCards, archivedCards, course), [deckCards, archivedCards, course]);
   const [, setAddsSeen] = useState(0);
   const setAdd = useCallback((front, value) => {
     writeCardAdd(userId, front, value);
@@ -264,7 +269,7 @@ export default function PodcastsPage({
     if (!front || !back || !userId) return;
     setAdd(front, { state: "adding" });
     try {
-      const { data } = await podcastCall({ action: "add-card", episodeId, front, back }, { supabase, user });
+      const { data } = await podcastCall({ action: "add-card", episodeId, front, back, course }, { supabase, user });
       const added = Array.isArray(data?.added) ? data.added : [];
       // Waiting with a key message (no key, or one Anthropic turned down) says
       // so beside the button, as marking does; nothing was added on a guess.
@@ -280,7 +285,7 @@ export default function PodcastsPage({
     } catch (e) {
       setAdd(front, { state: "error", message: e?.message || "Couldn’t add this card. Try again.", code: e?.code || "" });
     }
-  }, [user, userId, setAdd, onCardAdded]);
+  }, [user, userId, setAdd, onCardAdded, course]);
 
   const openEpisode = (episode, from) =>
     go({ view: "episode", podcast: episode.podcast, episodeId: episode.id, from, tab: "questions" });
@@ -310,6 +315,7 @@ export default function PodcastsPage({
     body = (
       <MineView
         user={user}
+        course={course}
         slugs={slugs}
         episodes={eps.episodes}
         latest={latest}
@@ -381,7 +387,7 @@ function EpisodeRow({ episode, latest, withPodcast, onOpen }) {
       data-episode={episode.id}
       onClick={() => onOpen(episode)}
     >
-      <span style={S.epDate}>{shortDate(episode.published_at, RFI_TIME_ZONE)}</span>
+      <span style={S.epDate}>{shortDate(episode.published_at, podcast?.zone || RFI_TIME_ZONE)}</span>
       <span style={S.epMain}>
         {withPodcast && podcast && <span style={S.epPod} data-episode-podcast>{podcast.name}</span>}
         <span style={S.epTitle}>{rowTitle(episode)}</span>
@@ -439,7 +445,7 @@ function PodcastView({ podcast, episodes, loading, latest, onOpen }) {
   );
 }
 
-function MineView({ user, slugs, episodes, latest, onOpen, onFollowed }) {
+function MineView({ user, course, slugs, episodes, latest, onOpen, onFollowed }) {
   return (
     <>
       <h1 style={S.h1}>My podcasts</h1>
@@ -458,7 +464,7 @@ function MineView({ user, slugs, episodes, latest, onOpen, onFollowed }) {
           })}
         </div>
       )}
-      <PasteBox user={user} onFollowed={onFollowed} />
+      <PasteBox user={user} course={course} onFollowed={onFollowed} />
     </>
   );
 }
@@ -466,7 +472,7 @@ function MineView({ user, slugs, episodes, latest, onOpen, onFollowed }) {
 // The Spotify link box (owner, 2026-10-09: on the My podcasts page, not in the
 // sidebar). The server reads the link's title from Spotify and matches it to
 // an RFI feed; anything else comes back as a plain sentence, shown as is.
-function PasteBox({ user, onFollowed }) {
+function PasteBox({ user, course, onFollowed }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -476,7 +482,7 @@ function PasteBox({ user, onFollowed }) {
     setBusy(true);
     setError("");
     try {
-      const { data } = await podcastCall({ action: "follow", link }, { supabase, user });
+      const { data } = await podcastCall({ action: "follow", link, course }, { supabase, user });
       setText("");
       await onFollowed(data || {});
     } catch (e) {
@@ -605,6 +611,14 @@ function EpisodeView({
     [detail.episode, listRow]
   );
   const podcast = podcastBySlug(ep?.podcast);
+  // Whose recording a failure names: RFI's, or for any other podcast simply
+  // "the recording". In a ref, so the audio's listeners needn't be set again.
+  const recordingRef = useRef("RFI’s recording");
+  recordingRef.current = podcast?.transcript ? "the recording" : "RFI’s recording";
+  // A podcast whose passages can't be placed in its recording (¡Cuéntame!,
+  // src/lib/podcastCatalogue.js) has no Listen on a passage, so nowhere for
+  // "Stop at questions" to stop either: the play bar plays it through.
+  const timedPodcast = podcastTimed(ep?.podcast);
   const passages = useMemo(() => passagesOf(ep), [ep]);
   // The stories read while the questions are written give the play bar its marks.
   const stories = Array.isArray(ep?.stories) && ep.stories.length
@@ -697,7 +711,7 @@ function EpisodeView({
   syncRef.current = sync;
   const [stopOn, setStopOn] = useState(readStopPref);
   const stopOnRef = useRef(stopOn);
-  stopOnRef.current = stopOn;
+  stopOnRef.current = stopOn && timedPodcast;
   const stopsRef = useRef(stops);
   stopsRef.current = stops;
   // The question the episode is paused at, and where it was when it paused,
@@ -771,7 +785,7 @@ function EpisodeView({
     const onError = () => {
       if (!a.getAttribute("src")) return;
       quiet();
-      setAudioError("Couldn’t load RFI’s recording.");
+      setAudioError(`Couldn’t load ${recordingRef.current}.`);
     };
     a.addEventListener("timeupdate", onTime);
     a.addEventListener("seeked", onSeeked);
@@ -813,7 +827,7 @@ function EpisodeView({
         stopAt.current = null;
         setPlaying(false);
         setListenKey(null);
-        setAudioError("Couldn’t play RFI’s recording.");
+        setAudioError(`Couldn’t play ${recordingRef.current}.`);
       });
     }
   };
@@ -931,7 +945,7 @@ function EpisodeView({
   };
 
   // ── What the tutor is told ─────────────────────────────────────────────
-  const date = longDate(ep?.published_at, RFI_TIME_ZONE);
+  const date = longDate(ep?.published_at, podcast?.zone || RFI_TIME_ZONE);
   const tutorFor = useCallback((key) => {
     if (!ep) return null;
     const p = key ? passages.find((x) => x.key === key) || null : null;
@@ -1008,6 +1022,7 @@ function EpisodeView({
   if (tab === "transcript") {
     panel = paragraphs ? (
       <TranscriptTab
+        source={podcast?.transcript ? podcast.name : "RFI"}
         sections={transcriptSections(paragraphs, stories, ep?.questions?.storyStarts)}
         nowStory={started ? nowStory : -1}
         canPlay={!!ep?.audio_url}
@@ -1086,7 +1101,7 @@ function EpisodeView({
           onToggle={togglePlay}
           onSeek={(t) => seekTo(t, { play: false })}
           onRate={cycleRate}
-          stopOn={passages.length > 0 ? stopOn : null}
+          stopOn={passages.length > 0 && timedPodcast ? stopOn : null}
           onStops={toggleStops}
         />
       )}
@@ -1535,7 +1550,7 @@ function AddButton({ phrase, episodeId, addState, onAdd, onNeedKey, small }) {
 // Scrolling by hand stops the following until "Follow the audio" is pressed
 // (or a sentence is clicked), so reading ahead isn't pulled back. Without the
 // times the transcript is plain text, as before.
-function TranscriptTab({ sections, nowStory, canPlay, onSeek, sync = null, nowSentence = -1, playing = false }) {
+function TranscriptTab({ sections, nowStory, canPlay, onSeek, sync = null, nowSentence = -1, playing = false, source = "RFI" }) {
   const rootRef = useRef(null);
   const [follow, setFollow] = useState(true);
   const synced = !!sync;
@@ -1570,7 +1585,7 @@ function TranscriptTab({ sections, nowStory, canPlay, onSeek, sync = null, nowSe
     return () => cancelAnimationFrame(id);
   }, [nowSentence, follow]);
 
-  if (!sections.length) return <p style={S.empty}>RFI hasn’t published a transcript for this episode.</p>;
+  if (!sections.length) return <p style={S.empty}>{`${source} hasn’t published a transcript for this episode.`}</p>;
   const playFrom = (x) => {
     // Selecting words to copy them isn't a click to play.
     if (String(window.getSelection?.() || "").trim()) return;

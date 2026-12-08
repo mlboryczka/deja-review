@@ -1315,8 +1315,9 @@ addresses.
   and `VITE_ADMIN_EMAIL`. Anyone can read them, so they can't protect
   anything. `VITE_ADMIN_EMAIL` only decides whether the browser draws the
   admin menu items and the Podcasts tab.
-- Podcasts needs no extra variable, because RFI's feeds and pages and
-  Spotify's oEmbed (its public service for a link's details) are read without
+- Podcasts needs no extra variable, because RFI's feeds and pages,
+  Spotify's oEmbed (its public service for a link's details), ¡Cuéntame!'s
+  feed on anchor.fm and its transcripts on Google Docs are read without
   a key.
 - `.env.example` lists all the variables.
 
@@ -2021,8 +2022,16 @@ Nothing changes until the owner presses a button.
   so a shorthand plus an override left a stale marker (`layout` checks this).
 - **The sidebar starts with a switch between modules** (`data-module-switch`),
   the parts of the app a student can move between. Every signed-in student
-  sees Flashcards, Exercises and Dialogues. The owner also sees Podcasts, in
-  French only (owner, 2026-11-25: "Podcasts mine only"). The switch sits at
+  sees Flashcards, Exercises and Dialogues. The owner also sees Podcasts
+  (owner, 2026-11-25: "Podcasts mine only"), in French and, since 2026-12-08
+  on the test app, in Spanish (owner: "add the podcast module to the spanish
+  app and link the cuentame podcast"). Each language lists its own podcasts,
+  set in `src/lib/podcastCatalogue.js`: RFI's three for French, ¡Cuéntame! for
+  Spanish. A Spanish passage has no Listen button, because ¡Cuéntame!'s
+  transcript covers only part of its recording; the play bar plays the whole
+  recording. A word added from a Spanish episode goes to the Spanish cards.
+  No database update was needed: the tables keep only a podcast's name, and
+  the catalogue says which language it is. The switch sits at
   the top of the nav, below the rail's expand button, and the tab showing is
   white. Three tabs fit in one row. Four tabs don't fit, so they sit in two
   rows of two (owner, 2026-11-26: "fix this"). On the rail, the tabs stack as

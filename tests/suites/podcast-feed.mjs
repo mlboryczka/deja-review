@@ -333,8 +333,8 @@ const SHOW = "7testShowIdAbcdefghij1";
 
 // ── Which podcast a title is ────────────────────────────────────────────
 console.log("\n  Which podcast a title is");
-const FIXTURE_FEED = { "journal-en-francais-facile": "feed-journal.xml", "les-mots-de-l-info": "feed-mots.xml", "un-mot-une-histoire": "feed-un-mot.xml" };
-const FEEDS = Object.fromEntries(PODCASTS.map((p) => [p.slug, parseFeed(fixture(FIXTURE_FEED[p.slug]))]));
+const FIXTURE_FEED = { "journal-en-francais-facile": "feed-journal.xml", "les-mots-de-l-info": "feed-mots.xml", "un-mot-une-histoire": "feed-un-mot.xml", cuentame: "feed-cuentame.xml" };
+const FEEDS = Object.fromEntries(PODCASTS.map((p) => [p.slug, parseFeed(fixture(FIXTURE_FEED[p.slug]), { transcript: p.transcript })]));
 {
   ck("the fixtures cover every catalogue podcast", PODCASTS.every((p) => FEEDS[p.slug].items.length > 0 && podcastBySlug(p.slug) === p),
      PODCASTS.map((p) => p.slug).join(", "));
@@ -428,8 +428,8 @@ console.log("\n  Only RFI and Spotify are read");
   ck("an RFI page is read, as sent", body === page && rfi.log.length === 1, `${body.length} characters, ${rfi.log.length} request`);
   ck("  with the app's User-Agent, a time limit, and redirects left to be checked",
      ua === USER_AGENT && !!ua && sent.signal instanceof AbortSignal && sent.redirect === "manual", `${ua}; redirect ${sent.redirect}`);
-  ck("the two sites are RFI's learner site and Spotify, and no other",
-     JSON.stringify([...ALLOWED_HOSTS].sort()) === JSON.stringify(["francaisfacile.rfi.fr", "open.spotify.com"]), ALLOWED_HOSTS.join(", "));
+  ck("the sites are RFI's learner site, Spotify, ¡Cuéntame!'s feed and Google Docs, and no other",
+     JSON.stringify([...ALLOWED_HOSTS].sort()) === JSON.stringify(["anchor.fm", "docs.google.com", "francaisfacile.rfi.fr", "open.spotify.com"]), ALLOWED_HOSTS.join(", "));
 
   const elsewhere = [
     ["http://francaisfacile.rfi.fr/fr/podcasts/", "not_https"],
@@ -653,6 +653,68 @@ console.log("\n  the transcript in step with the recording (RFI's word times)");
   const read = sync.readRfiTiming({ content: { sound: { transcriptions: [{ description: { parts: [{ start: "50", duration: "10", word: "Oui. " }, { start: "61", duration: "4", word: " " }] } }] } } });
   ck("RFI's reply is read in its own unit, 25ths of a second, blank words dropped", JSON.stringify(read) === JSON.stringify([[{ word: "Oui. ", start: 2, end: 2.4 }]]), JSON.stringify(read));
   ck("a reply of another shape gives nothing", sync.readRfiTiming({ content: {} }) === null && sync.readRfiTiming(null) === null);
+}
+
+// ── A Spanish podcast: its feed, and its transcript in a Google Doc ─────
+// ¡Cuéntame! (owner, 2026-12-08). The fixtures are synthetic, in the shape of
+// its anchor.fm feed and of Marta's documents; her own text is never kept
+// here (the repository is public).
+console.log("\n  A Spanish podcast: its feed, and its transcript in a Google Doc");
+{
+  const { googleDocTextUrl, parseTranscriptText, sentencesIn } = await import("../../api/_lib/podcastSource.js");
+  const { podcastLang, podcastsIn, podcastTimed } = await import("../../src/lib/podcastCatalogue.js");
+  ck("the catalogue has ¡Cuéntame! as the Spanish podcast, and RFI's three as the French ones",
+     podcastLang("cuentame") === "es" && podcastsIn("es").map((p) => p.slug).join() === "cuentame" &&
+     podcastsIn("fr").length === 3 && podcastsIn("fr").every((p) => podcastLang(p.slug) === "fr") && podcastLang("no-such") === "fr",
+     podcastsIn("es").map((p) => p.slug).join(", "));
+  ck("its passages can't be placed in its recording; RFI's can", podcastTimed("cuentame") === false && podcastTimed("journal-en-francais-facile") === true);
+
+  const xml = fixture("feed-cuentame.xml");
+  const feed = parseFeed(xml, { transcript: "google-doc" });
+  const [market, house, notice] = feed.items;
+  const DOC = "https://docs.google.com/document/d/1TESTdocAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA12/export?format=txt";
+  ck("its feed gives the episodes, newest first, with length and recording", feed.items.length === 3 && market.title === "12. El mercado del sábado" &&
+     market.duration_seconds === 560 && /^https:\/\/anchor\.fm\//.test(market.audio_url) && house.audio_url === "https://traffic.megaphone.fm/TEST0000000011.mp3",
+     feed.items.map((i) => i.title).join(" / "));
+  ck("an episode's page is its transcript: the Google Doc its notes link, asked for as plain text", market.page_url === DOC, market.page_url);
+  ck("  found in notes written with entities too, and built from the document's id alone",
+     house.page_url === "https://docs.google.com/document/d/1TESTdoc_BBBB-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB11/export?format=txt", house.page_url);
+  ck("  an episode whose notes link no document has no transcript to read (a Google Form is not one)", notice.page_url === null, String(notice.page_url));
+  ck("  read as an RFI feed, the same feed keeps its own link", parseFeed(xml).items[0].page_url === "https://podcasters.spotify.com/pod/show/test/episodes/12-El-mercado-del-sbado-e0000a1");
+  ck("a link that isn't to a document gives nothing",
+     googleDocTextUrl("https://docs.google.com/forms/d/e/1FAIpQLSdTESTformTESTformTESTformTESTform/viewform") === null &&
+     googleDocTextUrl("https://example.com/document/d/1TESTdocAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA12") === null && googleDocTextUrl("") === null && googleDocTextUrl(null) === null);
+
+  const text = fixture("transcript-cuentame.txt");
+  const paragraphs = parseTranscriptText(text);
+  const words = (x) => x.split(/\s+/).length;
+  const story = text.split("\n").find((l) => l.startsWith("¡Hola"));
+  ck("the document's story is the transcript: the links, the voice-message line and the title above it are dropped",
+     paragraphs.length >= 2 && paragraphs[0].startsWith("¡Hola, hola! Bienvenidos al pódcast.") && paragraphs.join(" ") === story.trim() &&
+     !paragraphs.some((x) => /Buy Me a Coffee|voice message|El mercado del sábado$/.test(x)),
+     `${paragraphs.length} paragraphs: ${paragraphs.map(words).join(", ")} words`);
+  ck("  cut into paragraphs of whole sentences, none shorter than 25 words",
+     paragraphs.every((x) => words(x) >= 25 && /[.!?…]$/.test(x)), paragraphs.map(words).join(", "));
+  ck("  \"… ¡qué sorpresa!\" starts a sentence of its own", sentencesIn("Pero el sábado pasado… ¡qué sorpresa! Pedro no estaba.").length === 3);
+  ck("a document with no story in it (a sign-in page, an empty one) has no transcript",
+     parseTranscriptText("Sign in\nto continue to Google Docs\nEmail or phone").length === 0 && parseTranscriptText("").length === 0 && parseTranscriptText(null).length === 0);
+
+  const HOST = "doc-0k-3o-docstext.googleusercontent.com";
+  const google = stubSites({
+    "docs.google.com": (u) => (u.pathname.endsWith("/export")
+      ? reply("", 307, { location: `https://${HOST}/export/abc/def?format=txt` })
+      : reply("", 302, { location: "https://accounts.google.com/ServiceLogin" })),
+    [HOST]: () => reply(text, 200, { "content-type": "text/plain; charset=utf-8" }),
+  });
+  const body = await fetchText(DOC, { fetchImpl: google.impl });
+  ck("a Google Doc's text is read through Google's own download host", body.replace(/^\uFEFF/, "") === text.replace(/^\uFEFF/, "") && google.log.length === 2, `${google.log.length} requests`);
+  const direct = await rejection(fetchText(`https://${HOST}/export/abc/def`, { fetchImpl: google.impl }));
+  ck("  which is never read as an address to start from", direct?.code === "bad_host" && google.log.length === 2, direct?.message);
+  const closed = await rejection(fetchText("https://docs.google.com/document/d/private/edit", { fetchImpl: google.impl }));
+  ck("  a document that asks for a sign-in isn't followed there", closed?.code === "bad_host" && plainSentence(closed.message), closed?.message);
+  const sneaky = stubSites({ "francaisfacile.rfi.fr": () => reply("", 302, { location: `https://${HOST}/export/abc/def` }) });
+  const viaRfi = await rejection(fetchText("https://francaisfacile.rfi.fr/start", { fetchImpl: sneaky.impl }));
+  ck("  and no other site may send a request to that host", viaRfi?.code === "bad_host" && sneaky.log.length === 1, viaRfi?.message);
 }
 
 console.log("\n  Nothing left the machine");

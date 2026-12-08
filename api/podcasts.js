@@ -1,6 +1,7 @@
 // Vercel serverless function: POST /api/podcasts
 //
-// The Podcasts module (2026-10-09): RFI's learner podcasts, with passage
+// The Podcasts module (2026-10-09): RFI's learner podcasts, and since
+// 2026-12-08 the Spanish podcast ¡Cuéntame! in the Spanish app, with passage
 // questions Claude writes once per episode and marks per answer. One route
 // for every action, because Vercel's Hobby plan deploys at most 12 routes
 // (api/ now holds 11); never add another file to api/ for Podcasts.
@@ -9,6 +10,9 @@
 //   follow    { link } (a Spotify episode or show link) or { slug }
 //             -> { podcast, episodeId? }
 //   refresh   {} -> { ok, count }
+//   The Spanish app adds course: "es" to follow, refresh and add-card; with
+//   no course a request is the French app's, and each app follows and
+//   refreshes only its own language's podcasts (src/lib/podcastCatalogue.js).
 //   episode   { episodeId } -> { episode }, or 202 { status: "preparing" }
 //             while another request writes its questions
 //   mark      { episodeId, key, typed, timeZone } -> { answer, saved }

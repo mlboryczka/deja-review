@@ -65,7 +65,14 @@
 // on short synthetic pages in the same markup (tests/fixtures/podcasts), never
 // on RFI's own.
 
-export const ALLOWED_HOSTS = ['francaisfacile.rfi.fr', 'open.spotify.com'];
+// anchor.fm serves ¡Cuéntame!'s feed and docs.google.com its transcripts
+// (2026-12-08). A Google Doc asked for as plain text is answered with a
+// redirect to one of Google's own download hosts, whose name changes from
+// request to request ("doc-0k-3o-docstext.googleusercontent.com"); only that
+// shape of name is let through, and only as the place a Google Doc sent the
+// request, never as an address to start from.
+export const ALLOWED_HOSTS = ['francaisfacile.rfi.fr', 'open.spotify.com', 'anchor.fm', 'docs.google.com'];
+const GOOGLE_EXPORT_HOST = /^doc-[0-9a-z]{2}-[0-9a-z]{2}-docstext\.googleusercontent\.com$/;
 export const FETCH_TIMEOUT_MS = 10_000;
 export const MAX_BYTES = 2 * 1024 * 1024;
 export const USER_AGENT = 'Mozilla/5.0 (compatible; DejaReview/1.0; +https://dejareview.vercel.app)';
@@ -86,7 +93,11 @@ function plainError(code, message, extra = {}) {
 }
 
 const siteName = (host) =>
-  host === 'open.spotify.com' ? 'Spotify' : host === 'francaisfacile.rfi.fr' ? 'RFI’s site' : 'That site';
+  host === 'open.spotify.com' ? 'Spotify'
+    : host === 'francaisfacile.rfi.fr' ? 'RFI’s site'
+    : host === 'anchor.fm' ? 'The podcast’s feed'
+    : host === 'docs.google.com' || GOOGLE_EXPORT_HOST.test(host) ? 'Google Docs'
+    : 'That site';
 
 // The address, if it may be read: https, one of the two sites, no user name
 // or password, the standard port. `from` names the site that redirected here.
@@ -98,7 +109,8 @@ function checkUrl(url, from = null) {
     throw plainError('bad_url', 'That isn’t a web address.');
   }
   const host = u.hostname.toLowerCase();
-  const allowed = ALLOWED_HOSTS.includes(host) && !u.username && !u.password && (u.port === '' || u.port === '443');
+  const known = ALLOWED_HOSTS.includes(host) || (from === 'Google Docs' && GOOGLE_EXPORT_HOST.test(host));
+  const allowed = known && !u.username && !u.password && (u.port === '' || u.port === '443');
   if (u.protocol !== 'https:') {
     throw plainError('not_https', from
       ? `${from} sent the request to an address that isn’t secure, so it wasn’t followed.`
@@ -107,7 +119,7 @@ function checkUrl(url, from = null) {
   if (!allowed) {
     throw plainError('bad_host', from
       ? `${from} sent the request to another site, so it wasn’t followed.`
-      : 'Only RFI’s site and Spotify can be read.');
+      : 'Only the podcasts’ own sites and Spotify can be read.');
   }
   return u;
 }
@@ -269,7 +281,14 @@ function durationSeconds(raw) {
 // duration_seconds }] }, newest first, one item per guid. These are the only
 // columns the server writes from a feed (podcast_episodes, migration_017): a
 // feed read never touches an episode's transcript, stories or questions.
-export function parseFeed(xml) {
+//
+// `transcript: 'google-doc'` (¡Cuéntame!, src/lib/podcastCatalogue.js): the
+// episode's page_url is where its transcript is read from, which for that
+// podcast is the Google Doc its notes link ("Transcript here!"), asked for as
+// plain text; null when the notes link no document, and the episode then has
+// no transcript. The feed's own <link> (the episode on Spotify's site for
+// podcasters) holds no transcript and isn't kept.
+export function parseFeed(xml, { transcript = null } = {}) {
   const src = String(xml ?? '');
   const head = src.split(/<item[\s>]/i)[0].replace(/<image(?:\s[^>]*)?>[\s\S]*?<\/image\s*>/gi, '');
   const title = oneLine(xmlText(element(head, 'title')));
@@ -283,8 +302,10 @@ export function parseFeed(xml) {
     const enclosureTag = /<enclosure\b[^>]*>/i.exec(body)?.[0] || '';
     const audio = oneLine(attribute(enclosureTag, 'url')) || null;
     const link = oneLine(xmlText(element(body, 'link')));
-    const pageUrl = link ? link.split(/[?#]/)[0] : null;
-    const guid = oneLine(xmlText(element(body, 'guid'))) || audio || pageUrl;
+    const pageUrl = transcript === 'google-doc'
+      ? googleDocTextUrl(`${xmlText(element(body, 'description'))} ${xmlText(element(body, 'content:encoded'))}`)
+      : link ? link.split(/[?#]/)[0] : null;
+    const guid = oneLine(xmlText(element(body, 'guid'))) || audio || (link ? link.split(/[?#]/)[0] : null);
     const itemTitle = oneLine(xmlText(element(body, 'title')));
     if (!guid || !itemTitle || seen.has(guid)) continue;
     seen.add(guid);
@@ -301,6 +322,85 @@ export function parseFeed(xml) {
   // RFI's feeds are already newest first; sorted anyway, undated last.
   items.sort((a, b) => (b.published_at ? Date.parse(b.published_at) : -Infinity) - (a.published_at ? Date.parse(a.published_at) : -Infinity));
   return { title, items };
+}
+
+// ── A transcript kept as a Google Doc ───────────────────────────────────────
+
+// The first Google Doc linked in an episode's notes, as the address that
+// gives its text: https://docs.google.com/document/d/<id>/export?format=txt.
+// Built from the id alone, so nothing else in the notes' link is ever
+// fetched. Null when the notes link no document.
+export function googleDocTextUrl(notes) {
+  const m = /docs\.google\.com\/document\/d\/([A-Za-z0-9_-]{20,80})(?![A-Za-z0-9_-])/.exec(decodeEntities(String(notes ?? '')));
+  return m ? `https://docs.google.com/document/d/${m[1]}/export?format=txt` : null;
+}
+
+// What stands above the story in Marta's documents (looked at on eight of
+// them, episodes 1 to 228, 2026-12-08): a line of links ("Email us!  Buy Me
+// a Coffee  Facebook Group  TikTok  Instagram"), sometimes a line about
+// sending a voice message, then the episode's title ("🎙️ 222. Mate: Origen e
+// historia", "Episodio 1:78 |La rosca de Reyes"). None of it is said in the
+// story, so none of it is transcript.
+const DOC_LINKS = /buy me a coffee|become a supporter|facebook group|email us/i;
+const DOC_VOICE = /voice message/i;
+// A line of the story itself is at least this many words; a title never is.
+const STORY_LINE_WORDS = 25;
+// A paragraph is closed at the first sentence end past this many words. The
+// documents are one unbroken block of 250 to 550 words, which nobody can
+// read on the Transcript tab, and a question's passage has to sit inside one
+// paragraph (api/_lib/podcasts.js, checkQuestions).
+const PARAGRAPH_WORDS = 60;
+// A last paragraph shorter than this joins the one before.
+const SHORT_PARAGRAPH_WORDS = 25;
+
+const wordCount = (s) => (String(s).match(/\S+/g) || []).length;
+
+// A block of prose as its sentences: cut after . ! ? or … (and any closing
+// quote or bracket) where a new sentence plainly starts, with a capital, a
+// digit, ¿, ¡ or an opening quote. "Pero primero… ¿qué es exactamente el
+// mate?" is two; "el 6 de enero" and "EE. UU. tiene" stay whole only as far
+// as that rule goes, which is far enough for paragraphs.
+export function sentencesIn(block) {
+  return String(block ?? '')
+    .split(/(?<=[.!?…]["”»)\]]?)\s+(?=[¿¡"“«(]?[A-ZÁÉÍÓÚÜÑ0-9¿¡])/u)
+    .map(oneLine)
+    .filter(Boolean);
+}
+
+// The text of a transcript document as paragraphs: the lines above the story
+// dropped, and each long block cut into paragraphs of whole sentences. [] when
+// the document has no story in it (a private document's sign-in page, an empty
+// one), which the server says as "no transcript".
+export function parseTranscriptText(text) {
+  const lines = String(text ?? '')
+    .replace(/^\uFEFF/, '')
+    .normalize('NFC')
+    .split(/\r?\n|\u000b|\u2028|\u2029/)
+    .map(oneLine)
+    .filter((l) => l && !DOC_LINKS.test(l) && !DOC_VOICE.test(l));
+  const first = lines.findIndex((l) => wordCount(l) >= STORY_LINE_WORDS);
+  if (first < 0) return [];
+  const out = [];
+  for (const line of lines.slice(first)) {
+    let now = [];
+    let words = 0;
+    const blocks = [];
+    for (const sentence of sentencesIn(line)) {
+      now.push(sentence);
+      words += wordCount(sentence);
+      if (words >= PARAGRAPH_WORDS) {
+        blocks.push(now.join(' '));
+        now = [];
+        words = 0;
+      }
+    }
+    if (now.length) {
+      if (blocks.length && words < SHORT_PARAGRAPH_WORDS) blocks[blocks.length - 1] += ` ${now.join(' ')}`;
+      else blocks.push(now.join(' '));
+    }
+    out.push(...blocks);
+  }
+  return out;
 }
 
 // ── The episode page ────────────────────────────────────────────────────────

@@ -233,6 +233,26 @@ station RFI's podcasts for learners, such as Journal en français facile. Only
 the owner can use Podcasts, on both the students' app and the test app. The
 server refuses anyone else. Claude does two jobs in Podcasts.
 
+Since 2026-12-08 the Spanish app has Podcasts too (owner: "add the podcast
+module to the spanish app and link the cuentame podcast"), with one podcast,
+¡Cuéntame!, by Marta Ruiz Yedinak. It is on the test app only for now. Both
+jobs below are done the same way for it, each with wording of its own
+(`QUESTIONS_SYSTEM_ES` and `MARK_SYSTEM_ES` in `api/_lib/podcastQuestions.js`),
+so the French wording and its version are unchanged. Three things differ:
+
+- The learner is put at a beginner to lower-intermediate level (A2), because
+  the owner is near the start of Spanish again.
+- The number of passages is one for about every 100 words of transcript, never
+  fewer than 3 or more than 10. An episode of ¡Cuéntame! has a transcript of
+  250 to 550 words, so it gets 3 to 5 passages.
+- A passage has no Listen button. The transcript is the story as written, 250
+  to 550 words for a recording of 7 to 19 minutes, so the recording says a
+  good deal that the transcript doesn't, and where a passage is said can't be
+  worked out from the text. The play bar still plays the whole recording.
+
+A word added from a Spanish episode goes to the Spanish cards
+(`es_user_cards`), by the Spanish same-card rule.
+
 **Writing an episode's questions.** The first time an episode is opened,
 Claude reads RFI's transcript and picks passages from it. A ten-minute news
 bulletin gets one passage for each story, and a second passage for the
@@ -374,9 +394,12 @@ All three spent the owner's credit.
 - Speech uses the browser's own French or Spanish voice. An earlier version
   sent text to a paid speech service through two routes that had no sign-in
   check at all. Those two routes were removed rather than patched.
-- For Podcasts the server reads two outside sites, RFI's and Spotify's, and no
-  others. It reads only those two addresses, over https, with a time limit
-  and a size limit. It refuses a redirect to any other address. The owner
+- For Podcasts the server reads four outside sites and no others: RFI's,
+  Spotify's, anchor.fm (¡Cuéntame!'s feed) and Google Docs (¡Cuéntame!'s
+  transcripts, each a document linked in its episode's notes and read as plain
+  text). It reads only those addresses, over https, with a time limit
+  and a size limit. It refuses a redirect to any other address, except the one
+  Google Docs makes to its own download host. The owner
   pastes the links, and these limits mean a pasted link can never make the
   server fetch anything else.
 

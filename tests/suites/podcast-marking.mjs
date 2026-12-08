@@ -65,8 +65,9 @@ const anthropic = createServer((req, res) => {
   req.on("end", async () => {
     const parsed = JSON.parse(body || "{}");
     const system = Array.isArray(parsed.system) ? parsed.system.map((b) => b.text).join("") : String(parsed.system || "");
-    const kind = system === QUESTIONS_SYSTEM ? "questions" : system === MARK_SYSTEM ? "mark" : "sameCard";
-    calls.push({ kind, body: parsed, headers: req.headers });
+    const kind = system === QUESTIONS_SYSTEM || system === Q.QUESTIONS_SYSTEM_ES ? "questions"
+      : system === MARK_SYSTEM || system === Q.MARK_SYSTEM_ES ? "mark" : "sameCard";
+    calls.push({ kind, system, body: parsed, headers: req.headers });
     if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
     let answer = replies[kind];
     if (typeof answer === "function") answer = answer(parsed);
@@ -107,11 +108,17 @@ const FEEDS = {
   "journal-en-francais-facile": fixture("feed-journal.xml"),
   "les-mots-de-l-info": fixture("feed-mots.xml"),
   "un-mot-une-histoire": fixture("feed-un-mot.xml"),
+  cuentame: fixture("feed-cuentame.xml"),
 };
+// ¡Cuéntame!'s transcript documents (Spanish, 2026-12-08): what Google Docs
+// answers for a document's text. A function, so a test can close a document.
+const DOC_TEXT = fixture("transcript-cuentame.txt");
+let docFor = () => DOC_TEXT;
 const OEMBED = {
   "4testEpisodeIdAbcdef12": fixture("oembed-episode.json"),
   "7testShowIdAbcdefghij1": fixture("oembed-show.json"),
   "9otherEpisodeIdAbcdef1": fixture("oembed-other.json"),
+  "5cuentameEpisodeIdAbc1": fixture("oembed-cuentame.json"),
 };
 let pageFor = () => fixture("episode-journal.html");
 const reads = [];
@@ -125,6 +132,16 @@ const stubFetch = async (url) => {
     if (feed) return feedsDown.has(feed.slug) ? new Response("", { status: 503 }) : new Response(FEEDS[feed.slug], { status: 200 });
     const page = pageFor(url);
     return page?.status ? new Response("", { status: page.status }) : new Response(page, { status: 200 });
+  }
+  if (u.hostname === "anchor.fm") {
+    const feed = PODCASTS.find((p) => p.feed === url);
+    if (feed) return feedsDown.has(feed.slug) ? new Response("", { status: 503 }) : new Response(FEEDS[feed.slug], { status: 200 });
+  }
+  if (u.hostname === "docs.google.com") {
+    const doc = docFor(url);
+    // A document not shared with everyone sends the request to Google's sign-in.
+    if (doc === null) return new Response("", { status: 302, headers: { location: "https://accounts.google.com/ServiceLogin" } });
+    return new Response(doc, { status: 200 });
   }
   if (u.hostname === "open.spotify.com" && u.pathname === "/oembed") {
     const id = (/\/(?:episode|show)\/([A-Za-z0-9]+)/.exec(u.searchParams.get("url") || "") || [])[1];
@@ -202,7 +219,9 @@ const episodeRow = (extra = {}) => ({
 // saved only over none; a feed read writes only the feed's columns; a card
 // insert leaves a front already there as it is.
 function memoryStore({ missing = false, answersMissing = false } = {}) {
-  const db = { episodes: [], follows: [], answers: [], cards: [] };
+  const db = { episodes: [], follows: [], answers: [], cards: [], esCards: [] };
+  // The deck of a language: French cards and Spanish cards are separate tables.
+  const cardsOf = (course) => (course === "es" ? db.esCards : db.cards);
   const log = [];
   const gone = () => ({ missing: true });
   return {
@@ -259,14 +278,14 @@ function memoryStore({ missing = false, answersMissing = false } = {}) {
       const { id, passage_key, verdict, feedback, answered_at } = saved;
       return { row: clone({ id, passage_key, verdict, feedback, answered_at }) };
     },
-    async deck(userId) { log.push(["deck"]); return { rows: db.cards.filter((c) => c.user_id === userId).map(clone), hasReasons: true }; },
-    async addCards(rows) {
+    async deck(userId, course = "fr") { log.push(["deck"]); return { rows: cardsOf(course).filter((c) => c.user_id === userId).map(clone), hasReasons: true }; },
+    async addCards(rows, course = "fr") {
       log.push(["addCards", clone(rows)]);
       const added = [];
       for (const r of rows) {
-        if (db.cards.some((c) => c.user_id === r.user_id && c.front === r.front)) continue;
-        const card = { id: db.cards.length + 5000, created_at: new Date(NOW).toISOString(), fsrs_state: 0, en_fsrs_state: 0, archived_reason: null, ...clone(r) };
-        db.cards.push(card);
+        if (cardsOf(course).some((c) => c.user_id === r.user_id && c.front === r.front)) continue;
+        const card = { id: cardsOf(course).length + 5000, created_at: new Date(NOW).toISOString(), fsrs_state: 0, en_fsrs_state: 0, archived_reason: null, ...clone(r) };
+        cardsOf(course).push(card);
         added.push(clone(card));
       }
       return { rows: added };
@@ -1055,6 +1074,132 @@ console.log("\n  the Supabase store's lease");
      saved.written === true && late.written === false && db.tables.podcast_episodes[0].questions.passages.length === 0 &&
      db.tables.podcast_episodes[0].questions_lease_until === null);
   ck("no lease is taken on an episode that has questions", (await store.takeLease(ep.id, at, at)).taken === false);
+}
+
+// ── Spanish: ¡Cuéntame! in the Spanish app (owner, 2026-12-08) ──────────
+console.log("\n  the Spanish app's podcast: ¡Cuéntame!");
+{
+  const DOC = "https://docs.google.com/document/d/1TESTdocAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA12/export?format=txt";
+  const LINK = "https://open.spotify.com/episode/5cuentameEpisodeIdAbc1";
+  const store = memoryStore();
+
+  const french = await run(store, OWNER, { action: "follow", slug: "cuentame" });
+  ck("the French app can't follow the Spanish podcast: \"Only RFI’s learner podcasts…\"",
+     french.status === 404 && french.json.error === MESSAGES.notRfi && store.db.follows.length === 0, `HTTP ${french.status} ${french.json.error}`);
+  const wrong = await run(store, OWNER, { action: "follow", slug: "les-mots-de-l-info", course: "es" });
+  ck("nor the Spanish app a French one: \"Only ¡Cuéntame! can be added for now.\"",
+     wrong.status === 404 && wrong.json.error === MESSAGES.notCuentame && store.db.follows.length === 0, `HTTP ${wrong.status} ${wrong.json.error}`);
+
+  reads.length = 0;
+  const frLink = await run(store, OWNER, { action: "follow", link: LINK });
+  ck("a ¡Cuéntame! link pasted in the French app isn't one of its podcasts, and the Spanish feed isn't read for it",
+     frLink.status === 404 && frLink.json.code === "not_rfi" && !reads.some((u) => u.includes("anchor.fm")), `HTTP ${frLink.status}; ${reads.length} reads`);
+
+  reads.length = 0;
+  const linked = await run(store, OWNER, { action: "follow", link: LINK, course: "es" });
+  const rows = store.db.episodes.filter((e) => e.podcast === "cuentame");
+  const market = rows.find((e) => e.title === "12. El mercado del sábado");
+  ck("pasted in the Spanish app, it follows ¡Cuéntame! and opens that episode, reading only the Spanish feed",
+     linked.status === 200 && linked.json.podcast === "cuentame" && linked.json.episodeId === market?.id &&
+     store.db.follows.some((f) => f.user_id === OWNER.id && f.podcast === "cuentame") && !reads.some((u) => u.includes("rfi.fr")),
+     `HTTP ${linked.status} ${JSON.stringify(linked.json)}`);
+  ck("  its episodes are saved with the transcript's document as their page, or none",
+     rows.length === 3 && market.page_url === DOC && rows.find((e) => e.title === "10. Un anuncio").page_url === null,
+     rows.map((e) => `${e.title}: ${e.page_url}`).join("; "));
+
+  await run(store, OWNER, { action: "follow", slug: "les-mots-de-l-info" });
+  reads.length = 0;
+  const frRefresh = await run(store, OWNER, { action: "refresh" });
+  const frReads = [...reads];
+  reads.length = 0;
+  const esRefresh = await run(store, OWNER, { action: "refresh", course: "es" });
+  ck("each app's refresh reads its own language's feeds only",
+     frRefresh.status === 200 && esRefresh.status === 200 && frReads.length === 1 && frReads[0].includes("rfi.fr") &&
+     reads.length === 1 && reads[0].includes("anchor.fm"), `French: ${frReads.join(" ")}; Spanish: ${reads.join(" ")}`);
+
+  // Opening the episode: the transcript from the document, the questions in
+  // the Spanish wording.
+  const paragraphs = source.parseTranscriptText(DOC_TEXT);
+  const esPassage = (kind, fr, phrases) => ({
+    story: null, kind, fr, answer: `A good answer about: ${fr.slice(0, 30)}`,
+    ideas: kind === "gist" ? ["that the first thing happened", "that the second thing happened"] : ["« uno » (one)", "« dos » (two)", "« tres » (three)"],
+    phrases,
+  });
+  calls = [];
+  reads.length = 0;
+  replies.questions = {
+    storyStarts: [],
+    passages: [
+      esPassage("gist", paragraphs[0], [{ fr: "el barrio.", en: "the neighbourhood.", inText: "barrio" }]),
+      esPassage("translate", "Una vecina nos dijo que Pedro estaba enfermo desde el lunes.", [{ fr: "la vecina (the neighbour)", en: "the neighbour", inText: "vecina" }]),
+      esPassage("gist", paragraphs[paragraphs.length - 1], [{ fr: "sonreír", en: "to smile", inText: "sonrió" }]),
+      esPassage("gist", "Pedro estaba muy contento de ver a sus amigas.", []),
+    ],
+  };
+  const opened = await run(store, OWNER, { action: "episode", episodeId: market.id });
+  const q = calls.filter((c) => c.kind === "questions");
+  const saved = store.db.episodes.find((e) => e.id === market.id);
+  const got = opened.json.episode?.questions?.passages || [];
+  ck("opening it reads the transcript from its document, as paragraphs",
+     opened.status === 200 && reads.length === 1 && reads[0] === DOC && JSON.stringify(saved.transcript) === JSON.stringify(paragraphs) && saved.stories.length === 0,
+     `HTTP ${opened.status}; ${reads.join(" ")}; ${saved.transcript?.length} paragraphs`);
+  ck("  and asks Claude once, in the Spanish wording, for the number of passages its length calls for",
+     q.length === 1 && calls.length === 1 && q[0].system === Q.QUESTIONS_SYSTEM_ES &&
+     q[0].body.messages[0].content.includes(`Passages to write: ${Q.passagesFor(paragraphs)}`) && q[0].body.messages[0].content.includes("Podcast: ¡Cuéntame!"),
+     `${calls.length} call(s)`);
+  ck("  the set is saved under the Spanish wording's version, which is not the French one",
+     saved.questions_version === Q.QUESTIONS_VERSION_ES && Q.QUESTIONS_VERSION_ES !== Q.QUESTIONS_VERSION && Q.MARK_VERSION_ES !== Q.MARK_VERSION, saved.questions_version);
+  ck("  a passage that isn't in the transcript is dropped, as for French", got.length === 3, `${got.length} passages`);
+  ck("  no passage has a place in the recording, so none gets a Listen button", got.length > 0 && got.every((x) => x.start === null && x.end === null),
+     got.map((x) => `${x.start}-${x.end}`).join(" "));
+  ck("  a word's card is the Spanish as written, without a final full stop; the French tidying isn't applied",
+     got[0].phrases[0]?.fr === "el barrio" && got[0].phrases[0]?.en === "the neighbourhood" && got[1].phrases[0]?.fr === "la vecina (the neighbour)",
+     JSON.stringify(got.slice(0, 2).map((x) => x.phrases)));
+  ck("how many passages: one for about every hundred words, never fewer than 3 or more than 10",
+     Q.passagesFor(["a ".repeat(120)]) === 3 && Q.passagesFor(["a ".repeat(471)]) === 5 && Q.passagesFor(["a ".repeat(543)]) === 5 && Q.passagesFor(["a ".repeat(2000)]) === MAX_PASSAGES);
+
+  reads.length = 0;
+  const timing = await run(store, OWNER, { action: "timing", episodeId: market.id });
+  ck("its word times are never asked of RFI", timing.status === 200 && timing.json.timing === null && reads.length === 0, `${reads.join(" ")}`);
+
+  // Marking, in the Spanish wording.
+  calls = [];
+  replies.mark = { verdict: "got", caught: [1, 2], missed: [], note: "" };
+  const marked = await run(store, OWNER, { action: "mark", episodeId: market.id, key: got[0].key, typed: "She goes to the market with her sister every Saturday." });
+  const answer = store.db.answers[store.db.answers.length - 1];
+  ck("an answer is marked in the Spanish wording and saved under its version",
+     marked.status === 200 && marked.json.answer.verdict === "got" && calls.length === 1 && calls[0].system === Q.MARK_SYSTEM_ES &&
+     answer?.prompt_version === Q.MARK_VERSION_ES && answer.fr === got[0].fr, `HTTP ${marked.status}; ${answer?.prompt_version}`);
+
+  // Adding a word: to the Spanish cards, never the French ones.
+  calls = [];
+  store.db.cards.push({ id: 1, user_id: OWNER.id, front: "sonreír", back: "to smile (a French-deck row that must not count)", category: "V", dates: [], source: "cahier", fsrs_state: 0, en_fsrs_state: 0, archived_reason: null });
+  const frBefore = JSON.stringify(store.db.cards);
+  const added = await run(store, OWNER, { action: "add-card", episodeId: market.id, front: "sonreír.", back: "to smile.", course: "es" });
+  ck("a word from a Spanish episode goes to the Spanish cards, and the French deck is neither read nor written",
+     added.status === 200 && added.json.added.length === 1 && store.db.esCards.length === 1 && store.db.esCards[0].front === "sonreír" &&
+     store.db.esCards[0].back === "to smile" && store.db.esCards[0].source === `podcast:${market.id}` && JSON.stringify(store.db.cards) === frBefore,
+     `HTTP ${added.status} ${JSON.stringify(added.json).slice(0, 160)}`);
+  const again = await run(store, OWNER, { action: "add-card", episodeId: market.id, front: "sonreír", back: "to smile", course: "es" });
+  ck("  a word already in the Spanish cards is not added twice", again.status === 200 && again.json.added.length === 0 && again.json.have.length === 1 && store.db.esCards.length === 1,
+     JSON.stringify(again.json).slice(0, 160));
+  const empty = await run(store, OWNER, { action: "add-card", episodeId: market.id, front: "", back: "x", course: "es" });
+  ck("  a card with no Spanish: \"A card needs its Spanish and its English.\"", empty.status === 400 && empty.json.error === MESSAGES.badCardEs, empty.json.error);
+
+  // No transcript.
+  const notice = rows.find((e) => e.title === "10. Un anuncio");
+  calls = [];
+  const none = await run(store, OWNER, { action: "episode", episodeId: notice.id });
+  ck("an episode whose notes link no document: \"¡Cuéntame! hasn’t published a transcript for this episode.\", and Claude isn't asked",
+     none.status === 422 && none.json.code === "no_transcript" && none.json.error === "¡Cuéntame! hasn’t published a transcript for this episode." && calls.length === 0,
+     `HTTP ${none.status} ${none.json.error}`);
+  const house = rows.find((e) => e.title === "11. La casa de mi abuela");
+  docFor = () => null;
+  const closed = await run(store, OWNER, { action: "episode", episodeId: house.id });
+  docFor = () => DOC_TEXT;
+  ck("a document that asks for a sign-in is an episode with no transcript, not a site that is down, and isn't asked for again at once",
+     closed.status === 422 && closed.json.code === "no_transcript" && store.db.episodes.find((e) => e.id === house.id).page_error === "no_transcript" && calls.length === 0,
+     `HTTP ${closed.status} ${closed.json.error}`);
 }
 
 ck("nothing left the machine: no request to RFI, Spotify, Supabase or Anthropic", outside.length === 0, outside.join(" "));

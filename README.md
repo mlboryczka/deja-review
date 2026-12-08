@@ -162,7 +162,8 @@ were marked wrong.
   - Opus 5.5 reviews students' feedback.
   - Opus 5.5 writes and marks the listening questions in Podcasts. Podcasts is
     a module built on the French podcasts of RFI (Radio France
-    Internationale), and only the owner can open it.
+    Internationale) and, in the Spanish app, on the podcast ¡Cuéntame!, and
+    only the owner can open it.
   - Sonnet 5 is the tutor.
 - The app limits what it spends on Claude. When a student asks Claude for
   something, such as an answer from the tutor, the request uses the student's

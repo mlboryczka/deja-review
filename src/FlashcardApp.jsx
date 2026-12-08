@@ -104,7 +104,7 @@ import { uploadResultText, yourClasses } from "./lib/uploadText";
 // owner's alone, and every student was downloading it (code review, 2026-12-03).
 const PodcastsPage = lazyPage(() => import("./PodcastsPage"));
 import { usePodcastFollows } from "./usePodcasts";
-import { podcastBySlug } from "./lib/podcastCatalogue";
+import { podcastBySlug, podcastLang } from "./lib/podcastCatalogue";
 import { testAppModulesOpenTo, podcastsOpenTo, usesOwnersKeyOnTestApp } from "./lib/testApp";
 // The Spanish Exercises module (owner, 2026-10-24): the written exercises of
 // each Spanish lesson's sheet, answered and marked one item at a time. Its
@@ -172,7 +172,10 @@ export const hasLanguageChoice = (user) => modulesUser(user);
 // Read only for the owner, written only for the owner, dropped on sign-out
 // (App.jsx). Every access is wrapped: storage throws in private windows and
 // when it is full, and a lost place only costs a click.
-const PODCASTS_PLACE_KEY = "podcasts-place:";
+// Per course since 2026-12-08, when the Spanish app got Podcasts: French keeps
+// the key it always had ("podcasts-place:"), so the owner's place there is as
+// he left it; Spanish has "es-podcasts-place:".
+const podcastsPlaceKey = (course) => (course === "es" ? "es-podcasts-place:" : "podcasts-place:");
 const PODCASTS_PLACE_VERSION = 1;
 const POD_VIEWS = ["episodes", "mine", "podcast", "episode"];
 const POD_TABS = ["questions", "transcript", "words"];
@@ -184,13 +187,14 @@ const NO_FOLLOWS = [];
 // A podcasts page as PodcastsPage expects it (build spec §11), from whatever
 // was stored. Anything that doesn't add up (an episode page with no episode)
 // goes back to Episodes rather than to a page that can't draw.
-function cleanPodView(v) {
+function cleanPodView(v, course = "fr") {
   if (!v || typeof v !== "object" || !POD_VIEWS.includes(v.view)) return POD_HOME;
   const podcast = typeof v.podcast === "string" && v.podcast ? v.podcast : null;
   const episodeId = typeof v.episodeId === "string" && v.episodeId ? v.episodeId : null;
   // A podcast the catalogue no longer has would be marked in the sidebar
   // while the page (PodcastsPage's own check) shows Episodes.
-  if (v.view === "podcast" && !podcastBySlug(podcast)) return POD_HOME;
+  // Nor a podcast of the other language.
+  if (v.view === "podcast" && (!podcastBySlug(podcast) || podcastLang(podcast) !== course)) return POD_HOME;
   if (v.view === "episode" && !episodeId) return POD_HOME;
   return {
     view: v.view,
@@ -201,21 +205,21 @@ function cleanPodView(v) {
   };
 }
 
-function readPodcastsPlace(userId) {
+function readPodcastsPlace(userId, course = "fr") {
   if (!userId) return null;
   try {
-    const p = JSON.parse(localStorage.getItem(PODCASTS_PLACE_KEY + userId) || "null");
+    const p = JSON.parse(localStorage.getItem(podcastsPlaceKey(course) + userId) || "null");
     if (!p || p.v !== PODCASTS_PLACE_VERSION) return null;
-    return { open: p.open === true, view: cleanPodView(p.view) };
+    return { open: p.open === true, view: cleanPodView(p.view, course) };
   } catch {
     return null;
   }
 }
 
-function writePodcastsPlace(userId, { open, view }) {
+function writePodcastsPlace(userId, course, { open, view }) {
   if (!userId) return;
   try {
-    localStorage.setItem(PODCASTS_PLACE_KEY + userId, JSON.stringify({ v: PODCASTS_PLACE_VERSION, open, view }));
+    localStorage.setItem(podcastsPlaceKey(course) + userId, JSON.stringify({ v: PODCASTS_PLACE_VERSION, open, view }));
   } catch { /* storage blocked: the place is a convenience, not a record */ }
 }
 
@@ -224,8 +228,8 @@ function writePodcastsPlace(userId, { open, view }) {
 // episode.
 export function clearPodcastsPlace(userId) {
   if (!userId) return;
-  try { localStorage.removeItem(PODCASTS_PLACE_KEY + userId); } catch { /* storage blocked */ }
   for (const c of ["es", "fr"]) {
+    try { localStorage.removeItem(podcastsPlaceKey(c) + userId); } catch { /* storage blocked */ }
     try { localStorage.removeItem(`${c}-exercises-place:` + userId); } catch { /* storage blocked */ }
     try { localStorage.removeItem(`${c}-dialogues-place:` + userId); } catch { /* storage blocked */ }
     // The exercises started again (ExercisesPage's own key).
@@ -883,7 +887,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // always has.
   const podPlaceRef = useRef(undefined);
   if (podPlaceRef.current === undefined) {
-    podPlaceRef.current = podcastsUser(user) && !spanish ? readPodcastsPlace(user?.id) : null;
+    podPlaceRef.current = podcastsUser(user) ? readPodcastsPlace(user?.id, course.id) : null;
   }
   // The same for Exercises, in Spanish.
   const exPlaceRef = useRef(undefined);
@@ -1237,9 +1241,12 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // mine only"; lib/testApp.js).
   //
   // Everyone signed in has the Spanish module (since 2026-11-25), switched to
-  // with the flag in the top-right corner. Podcasts is French: not in Spanish.
+  // with the flag in the top-right corner. Podcasts is in both languages
+  // since 2026-12-08 (owner: "add the podcast module to the spanish app"):
+  // each lists its own language's podcasts (src/lib/podcastCatalogue.js) and
+  // keeps its own place.
   const hasModules = modulesUser(user);
-  const hasPodcasts = podcastsUser(user) && !spanish;
+  const hasPodcasts = podcastsUser(user);
   // Whether Podcasts is showing. Owner only: `mode` can only become
   // "podcasts" through goPodcasts or the owner's saved place, both of which
   // check, and this checks again so nothing a student could reach depends on
@@ -1368,7 +1375,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   }, [moduleOn]);
   // The podcasts the owner follows, listed under My podcasts in the sidebar
   // and handed to the page. Not asked for at all in a student's app.
-  const podFollows = usePodcastFollows(user, { enabled: hasPodcasts });
+  const podFollows = usePodcastFollows(user, { enabled: hasPodcasts, course: course.id });
   const followedSlugs = useMemo(
     () => (podFollows?.follows || NO_FOLLOWS).map((f) => f?.podcast).filter((s) => typeof s === "string" && s),
     [podFollows?.follows]
@@ -1377,8 +1384,8 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // written for anyone else.
   useEffect(() => {
     if (!hasPodcasts || !user?.id) return;
-    writePodcastsPlace(user.id, { open: podcastsOn, view: podView });
-  }, [hasPodcasts, user?.id, podcastsOn, podView]);
+    writePodcastsPlace(user.id, course.id, { open: podcastsOn, view: podView });
+  }, [hasPodcasts, user?.id, course.id, podcastsOn, podView]);
   // What the tutor is told about the episode on screen: the podcasts page
   // hands it up (shape: build spec §11) and the tutor gets it while Podcasts
   // is showing. The hidden flashcard is never sent from here: tutorCard is
@@ -4143,7 +4150,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
               ...(hasExercises
                 ? [["exercises", "Exercises", NAV_ICONS.pencil, goExercises], ["dialogues", "Dialogues", NAV_ICONS.dialogues, goDialogues]]
                 : []),
-              // Podcasts is French, and the owner's (podcastsOpenTo).
+              // Podcasts is the owner's (podcastsOpenTo), in both languages.
               ...(hasPodcasts ? [["podcasts", "Podcasts", NAV_ICONS.headphones, goPodcasts]] : []),
             ].map(([key, label, icon, go]) => {
               const on = key === tab;
@@ -4465,7 +4472,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
               // Which Podcasts page feedback came from (podcasts/episode,
               // podcasts/mine…), not just "podcasts": the review reads it as
               // "from the <page> page".
-              currentPage={podcastsOn ? `podcasts/${podView.view}` : exercisesOn ? `${course.language} exercises/${exView.lesson || "all"}` : dialoguesOn ? `${course.language} dialogues/${dgView.lesson || "all"}` : spanish ? `Spanish ${mode}` : mode}
+              currentPage={podcastsOn ? `${spanish ? "Spanish " : ""}podcasts/${podView.view}` : exercisesOn ? `${course.language} exercises/${exView.lesson || "all"}` : dialoguesOn ? `${course.language} dialogues/${dgView.lesson || "all"}` : spanish ? `Spanish ${mode}` : mode}
               currentCard={mode === "study" && !sessionDone ? card : null}
               course={course.id}
               open={showFeedback}
@@ -4718,6 +4725,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
         onTutorContext={onTutorPodcast}
         openChat={openChat}
         onNeedKey={openKeyModal}
+        course={course.id}
       />
       </Suspense>
     );

@@ -97,7 +97,8 @@ only on the deployed site. These features are:
 - The tutor, Claude, answers questions about the card on screen.
 - A student disputes a mark, and Claude decides whether to accept the answer.
 - The app fits the scheduling settings to each student's own answers.
-- Podcasts asks the owner questions about French podcasts for learners.
+- Podcasts asks the owner questions about podcasts for learners: RFI's in
+  the French app, ¡Cuéntame! in the Spanish app.
 
 ## 6. Deploy to Vercel
 

@@ -42,7 +42,8 @@
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { openApp, finish, checker, servedDeck, sessionCounter, cardBox, settled, APP } from "../harness.mjs";
+import { openApp, finish, checker, servedDeck, pageOf, sessionCounter, cardBox, settled, APP } from "../harness.mjs";
+import leccion1 from "../../src/data/lessons/es/leccion1.js";
 import { LISTEN_LEAD_S, LISTEN_TAIL_S, listenWindow, passageState, isAnswered, episodeStatus, episodeProgress, latestAnswers, transcriptSections } from "../../src/lib/podcastProgress.js";
 import { PODCASTS, podcastBySlug } from "../../src/lib/podcastCatalogue.js";
 
@@ -954,6 +955,160 @@ console.log("\n  back to Flashcards at the end");
   ck("every podcasts request was answered by the stand-in", stray.length === 0, stray.join(", "));
 }
 await browser.close();
+
+// ═══ The Spanish app ═══════════════════════════════════════════════════════
+// Owner, 2026-12-08: "add the podcast module to the spanish app and link the
+// cuentame podcast". The Spanish app lists only the Spanish podcasts, says
+// which app it is with every request (course "es"), and a passage of
+// ¡Cuéntame! has no place in its recording: no Listen of its own and no
+// "Stop at questions", while the play bar still plays the whole recording.
+console.log("\n  the Spanish app: ¡Cuéntame!");
+{
+  const CUENTAME = "cuentame";
+  const EP_ES = {
+    id: "es1",
+    podcast: CUENTAME,
+    guid: "7c078590-0000-4000-8000-000000000012",
+    title: "12. El mercado del sábado",
+    published_at: "2026-12-05T12:00:00Z",
+    page_url: "https://docs.google.com/document/d/1TESTdocAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA12/export?format=txt",
+    audio_url: "https://audio.example.test/cuentame/12.mp3",
+    duration_seconds: 540,
+    stories: [],
+    transcript: [
+      "Todos los sábados voy al mercado con mi abuela. Compramos frutas y verduras para toda la semana.",
+      "El señor de las naranjas siempre nos regala una. Mi abuela dice que es porque le caemos bien.",
+    ],
+  };
+  EP_ES.questions = {
+    storyStarts: [],
+    passages: [
+      {
+        key: "p-eeee5555", story: null, kind: "gist", fr: EP_ES.transcript[0], start: null, end: null,
+        answer: "Every Saturday she goes to the market with her grandmother. They buy fruit and vegetables for the week.",
+        ideas: ["that she goes to the market every Saturday with her grandmother", "that they buy fruit and vegetables for the week"],
+        phrases: [{ fr: "el mercado", en: "the market", inText: "mercado" }],
+      },
+      {
+        key: "p-ffff6666", story: null, kind: "translate", fr: EP_ES.transcript[1], start: null, end: null,
+        answer: "The man who sells oranges always gives us one. My grandmother says it is because he likes us.",
+        ideas: ["« regalar » (to give as a present)", "« caer bien » (to be liked)"],
+        phrases: [{ fr: "regalar", en: "to give as a present", inText: "regala" }],
+      },
+    ],
+  };
+  const sent = [];
+  const cardWrites = [];
+  // A Spanish deck to open the app on, as es-type-bar.mjs serves it.
+  const esDeck = leccion1.cards.slice(0, 25).map(([front, back, category], i) => ({
+    id: 9000 + i, front, back, category, dates: [], flagged_for_review: false, batch_id: null, source: "lesson:leccion1",
+    next_due_at: new Date(now - DAY).toISOString(), lapses: 0, stability: 5, difficulty: 5, fsrs_state: 2, reps: 2,
+    last_review: new Date(now - 6 * DAY).toISOString(), last_answer_correct: true,
+    en_stability: null, en_difficulty: null, en_fsrs_state: 0, en_reps: 0, en_lapses: 0, en_next_due_at: null, en_last_review: null, en_last_answer_correct: null,
+  }));
+  const json = (r, status, body) => r.fulfill({ status, headers: CORS, contentType: "application/json", body: JSON.stringify(body) });
+  const route = async (p) => {
+    await p.evaluate((u) => localStorage.setItem(`course:${u}`, "es"), UID);
+    await p.addInitScript(() => {
+      HTMLMediaElement.prototype.play = function play() { return Promise.resolve(); };
+    });
+    await p.route("**/*.mp3*", (r) => r.fulfill({ status: 200, contentType: "audio/mpeg", body: "" }));
+    await p.route("**/api/podcasts", async (r) => {
+      const body = JSON.parse(r.request().postData() || "{}");
+      sent.push(body);
+      if (body.action === "refresh") return json(r, 200, { ok: true, count: 0 });
+      if (body.action === "timing") return json(r, 200, { timing: null });
+      if (body.action === "episode") return json(r, 200, { episode: EP_ES });
+      if (body.action === "add-card") {
+        return json(r, 200, {
+          added: [{
+            id: 991001, user_id: UID, front: body.front, back: body.back, category: "V", dates: [],
+            source: `podcast:${body.episodeId}`, created_at: new Date().toISOString(),
+            fsrs_state: 0, reps: 0, lapses: 0, en_fsrs_state: 0, en_reps: 0, en_lapses: 0, next_due_at: new Date().toISOString(),
+          }],
+          have: [], removed: false, waiting: false,
+        });
+      }
+      return json(r, 400, { error: "Unknown action" });
+    });
+    await p.route("**/rest/v1/podcast_*", async (r) => {
+      const url = new URL(r.request().url());
+      const table = url.pathname.split("/").pop();
+      // The owner follows a French podcast too: one table for both languages.
+      if (table === "podcast_follows") {
+        return json(r, 200, [
+          { podcast: JEFF, followed_at: new Date(now - 30 * DAY).toISOString() },
+          { podcast: CUENTAME, followed_at: new Date(now - DAY).toISOString() },
+        ]);
+      }
+      if (table === "podcast_episodes") {
+        if (url.searchParams.get("id")) return json(r, 200, [{ transcript: EP_ES.transcript, stories: [] }]);
+        const slug = (url.searchParams.get("podcast") || "").replace(/^eq\./, "");
+        return json(r, 200, [EP1, EP_ES].filter((e) => e.podcast === slug).map(listRow));
+      }
+      return json(r, 200, []);
+    });
+    await p.route("**/rest/v1/user_cards*", (r) => {
+      if (r.request().method() !== "GET") cardWrites.push(r.request().method());
+      return r.continue();
+    });
+    await p.route("**/rest/v1/es_user_cards*", (r) =>
+      r.request().method() === "GET" ? r.fulfill({ json: pageOf(r.request().url(), esDeck) }) : r.fulfill({ json: [] }));
+  };
+  const { browser: b3, page: p3 } = await openApp({ app: ADMIN_APP, route, ready: "[data-module]" });
+  const mods = await p3.$$eval("[data-module-switch] [data-module]", (els) => els.map((e) => e.dataset.module));
+  ck("the owner's Spanish app has Podcasts on its switch", mods.includes("podcasts"), mods.join());
+  await toPodcasts(p3);
+  await p3.waitForSelector(`[data-episode='${EP_ES.id}']`, { timeout: 8000 });
+  const followed = await p3.$$eval("[data-pod-follow]", (els) => els.map((e) => e.dataset.podFollow));
+  ck("My podcasts lists ¡Cuéntame! and not the French podcast the owner follows", followed.join() === CUENTAME, followed.join());
+  const rows = await p3.$$eval("[data-episode]", (els) => els.map((e) => e.dataset.episode));
+  ck("Episodes lists the Spanish episode only", rows.join() === EP_ES.id, rows.join());
+  const refresh = sent.filter((b) => b.action === "refresh");
+  ck("the feeds are checked for the Spanish app (course es)", refresh.length > 0 && refresh.every((b) => b.course === "es"), JSON.stringify(refresh).slice(0, 120));
+
+  await p3.click(`[data-episode='${EP_ES.id}']`);
+  await p3.waitForSelector(`[data-episode-page='${EP_ES.id}'] [data-passage]`, { timeout: 8000 });
+  const h1 = await text(p3, "[data-episode-page] h1");
+  ck("the episode is headed by its title", h1 === EP_ES.title, h1);
+  const byline = await p3.$eval("[data-episode-page] h1 + div", (e) => e.innerText.trim());
+  ck("its byline is the podcast and the day it came out", /^¡Cuéntame! · \w+ \d+ December$/.test(byline), byline);
+  const passages = await p3.$$eval("[data-passage]", (els) => els.map((e) => e.dataset.passage));
+  ck("both passages are on the page", passages.join() === EP_ES.questions.passages.map((q) => q.key).join(), passages.join());
+  ck("the play bar is there for the whole recording", !!(await p3.$("[data-audio-play]")));
+  ck("a passage has no Listen button of its own", (await p3.$$("[data-passage-listen]")).length === 0);
+  ck("and there is no “Stop at questions”", (await p3.$$("[data-audio-stops]")).length === 0);
+
+  // An answer shows the passage's words, and a word goes to the Spanish cards.
+  const q1 = EP_ES.questions.passages[0];
+  await p3.fill(`[data-passage='${q1.key}'] [data-passage-answer]`, "She goes to the market with her grandmother every Saturday.");
+  await p3.route("**/api/podcasts", async (r) => {
+    const body = JSON.parse(r.request().postData() || "{}");
+    if (body.action !== "mark") return r.fallback();
+    sent.push(body);
+    return json(r, 200, {
+      answer: { id: "a-es1", passage_key: body.key, verdict: "got", feedback: { caught: q1.ideas, missed: [], note: "" }, answered_at: new Date().toISOString() },
+      saved: true,
+    });
+  });
+  await p3.click(`[data-passage='${q1.key}'] [data-passage-check]`);
+  await p3.waitForSelector(`[data-passage='${q1.key}'] [data-key-phrase='el mercado'] [data-add-to-cards]`, { timeout: 8000 });
+  await p3.click(`[data-passage='${q1.key}'] [data-key-phrase='el mercado'] [data-add-to-cards]`);
+  await p3.waitForSelector(`[data-passage='${q1.key}'] [data-key-phrase='el mercado'] [data-add-to-cards='added']`, { timeout: 8000 });
+  const add = sent.find((b) => b.action === "add-card");
+  ck("“Add to my cards” asks for a Spanish card (course es)", add?.course === "es" && add?.front === "el mercado" && add?.back === "the market", JSON.stringify(add));
+  ck("the browser writes no French card for it", cardWrites.length === 0, cardWrites.join());
+
+  // Back in French, the same owner sees the French podcast and not ¡Cuéntame!.
+  await p3.evaluate((u) => localStorage.setItem(`course:${u}`, "fr"), UID);
+  await p3.reload({ waitUntil: "commit" });
+  await p3.waitForSelector("[data-module='podcasts']", { timeout: 20000 });
+  await toPodcasts(p3);
+  await p3.waitForSelector("[data-pod-follow]", { timeout: 8000 });
+  const french = await p3.$$eval("[data-pod-follow]", (els) => els.map((e) => e.dataset.podFollow));
+  ck("in French the same owner's My podcasts lists the French podcast only", french.join() === JEFF, french.join());
+  await b3.close();
+}
 
 // ═══ Before migration_017 ══════════════════════════════════════════════════
 console.log("\n  before the owner runs migration_017");
