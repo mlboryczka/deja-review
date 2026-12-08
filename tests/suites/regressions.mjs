@@ -242,11 +242,17 @@ const ck = checker();
      `${JSON.stringify(before)} → ${JSON.stringify(after)}`);
   ck("the count carries on rather than going back to 1", after.at === 4, `card ${after.at}`);
 
-  // A card whose answer has been seen comes back showing it.
+  // A card whose answer has been seen comes back blank (owner, 2026-12-08).
   await tap();
   await page.waitForSelector('button:has-text("Got It")', { timeout: 5000 });
+  const seenAt = await where();
   await reload();
-  ck("a card whose answer was seen comes back showing it", !!(await page.$('button:has-text("Got It")')));
+  const reopened = await where();
+  ck("a card whose answer was seen comes back blank, on the same card",
+     !(await page.$('button:has-text("Got It")')) && reopened.at === seenAt.at && reopened.card === seenAt.card,
+     `${JSON.stringify(seenAt)} → ${JSON.stringify(reopened)}`);
+  await tap();
+  await page.waitForSelector('button:has-text("Got It")', { timeout: 5000 });
   await page.click('button:has-text("Got It")');
   await page.waitForTimeout(250);
   const inAll = await where();

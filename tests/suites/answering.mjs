@@ -493,8 +493,10 @@ console.log("\n  Previous card while the check runs: the card gone back to is le
   await t.browser.close();
 }
 
-console.log("\n  an accepted answer shows as accepted, and stays accepted through a reload");
+console.log("\n  an accepted answer shows as accepted; after a reload the card comes back blank");
 {
+  // Since 2026-12-08 a card on screen always comes back blank (owner): nothing
+  // was saved before Continue, so the card is answered afresh.
   const deck = frenchSideDeck();
   const t = await open({ rows: deck, studyMode: "type", api: { ok: true, verdict: "accept", reasoning: "Fair." } });
   const row = await rowOnScreen(t.page, deck);
@@ -506,11 +508,12 @@ console.log("\n  an accepted answer shows as accepted, and stays accepted throug
   await t.page.reload({ waitUntil: "commit" });
   await t.page.waitForSelector('button:has-text("Previous card")', { timeout: 20000 });
   await t.wait(1500);
-  ck("after a reload, the same card still shows it was accepted",
-     (await rowOnScreen(t.page, deck))?.id === row.id && /^✓ Accepted/.test(await t.result()) && !(await t.has(/My answer should be accepted/)),
+  ck("after a reload, the same card comes back blank",
+     (await rowOnScreen(t.page, deck))?.id === row.id && !(await t.result()) && !(await t.has(/Accepted/)),
      `"${await t.result()}"`);
-  await t.click("Continue →"); await t.wait(500);
-  ck("and Continue saves it as right", JSON.stringify(writesFor(t, row.id)) === "[true]", JSON.stringify(writesFor(t, row.id)));
+  ck("and nothing was saved for it before Continue", JSON.stringify(writesFor(t, row.id)) === "[]", JSON.stringify(writesFor(t, row.id)));
+  await t.typeCheck(row.back); await t.click("Continue →"); await t.wait(500);
+  ck("answered again, Continue saves it as right", JSON.stringify(writesFor(t, row.id)) === "[true]", JSON.stringify(writesFor(t, row.id)));
   await t.browser.close();
 }
 

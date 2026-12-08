@@ -77,10 +77,9 @@ export function clearStudyPlace(userId) {
 //            pushed nothing out)
 //   idx      the entry on screen
 //   face     whether that card's answer has been seen, what was typed, and
-//            whether "My answer should be accepted" accepted it: a card whose
-//            answer was seen comes back showing it, so it can't be graded as
-//            if seen for the first time, and an accepted answer comes back
-//            accepted — a reload before Continue used to save it as wrong
+//            whether "My answer should be accepted" accepted it. Kept, but no
+//            longer brought back: since 2026-12-08 the card on screen always
+//            comes back blank (owner)
 //   switches the lessons switched off when it was dealt (lib/lessonChoice.js):
 //            if they have changed, its cards not yet reached are dealt again
 //   size     the set size it was dealt at: if another has been chosen since,
