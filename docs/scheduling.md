@@ -186,6 +186,26 @@ where its word came up, and those dates don't count as answers.
 There is no daily limit on new cards. When reviews build up, new cards wait. No
 card is ever shown before it is due, however well the student knows it.
 
+Spanish sets have one exception to this order (the owner, 2026-12-08, on the
+test app only). Every Spanish set keeps a fifth of its places for cards the
+student has never answered from the last two weeks of classes. A set of 50
+cards keeps 10 places. Sets of 20, 30 and 100 cards keep 4, 6 and 20 places.
+The app fills these places first, with the newest class first, and the due
+cards fill the other places. When fewer such cards are left than the set keeps
+places for, due cards take the places not used. The exception has three limits:
+
+- A word with one way round due today keeps its place among the due cards, so
+  its other way round takes no kept place that day.
+- A lesson studied on its own keeps no places, because its new cards follow
+  the lesson's teaching order.
+- French sets keep no places.
+
+The exception exists because a new card used to wait for every due card. On
+2026-12-08 the owner had 119 Spanish cards due, which is more than two sets of
+50 cards. Of the 49 Spanish cards from the owner's last 14 days of classes, 23
+had never been asked. With the exception, 10 due cards in each set of 50 wait
+for a later set.
+
 New cards come in a fixed order. In a lesson, new cards follow the lesson's
 teaching order. Outside a lesson, new cards from the last two weeks of classes
 come first, newest class first. New cards from older classes come next. Lesson

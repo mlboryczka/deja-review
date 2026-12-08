@@ -9,7 +9,7 @@
 // wave through a UTC bug.
 process.env.TZ = "America/New_York";
 
-import { buildSession, practiceSession, orderNewCards, classDaysOf, addedByStudent, placeRetry, withdrawRetry, applyAnswer, countsAnswer } from "../../src/lib/sessionQueue.js";
+import { buildSession, practiceSession, orderNewCards, classNewPlaces, classDaysOf, addedByStudent, placeRetry, withdrawRetry, applyAnswer, countsAnswer } from "../../src/lib/sessionQueue.js";
 import { scheduleAnswer } from "../../src/lib/spacedRepetition.js";
 import { packSet, unpackEntries } from "../../src/lib/studyPlace.js";
 import { SIDE_FIELDS, sideOf, itemKey, withLocalAnswers } from "../../src/lib/directions.js";
@@ -617,6 +617,59 @@ console.log("\n  going through a lesson again");
 
   const untouched = [fetchedRow];
   ck("no answers given: the fetch as it is", withLocalAnswers(untouched, new Map()) === untouched);
+}
+
+// ── Places kept for new cards from recent classes (2026-12-08) ─────────────
+// The owner: 10 of a set of 50, Spanish first. With more due cards than a set
+// holds, a new card from this week's class never got a place.
+console.log("\n  places kept for new cards from recent classes");
+{
+  const recentDay = localISODateDaysAgo(3, new Date(NOW));
+  const oldDay = localISODateDaysAgo(40, new Date(NOW));
+  const due = many(80, () => reviewCard(-DAY));
+  const recent = many(30, () => newCard({ dates: [recentDay] }));
+  const older = many(30, () => newCard({ dates: [oldDay] }));
+  const lessonNew = many(5, () => newCard({ source: `lesson:${LESSON.id}`, dates: [recentDay] }));
+  const deck = [...due, ...recent, ...older, ...lessonNew];
+  const recentIds = ids(recent);
+
+  ck("the share of each set size", [20, 30, 50, 100].map(classNewPlaces).join() === "4,6,10,20" && classNewPlaces(0) === 0, [20, 30, 50, 100].map(classNewPlaces).join());
+
+  const off = build(deck);
+  ck("without the option, a full set of due cards takes no new card", off.queue.length === 50 && off.counts.new === 0, `${off.counts.new}`);
+
+  const on = build(deck, { classNew: classNewPlaces(50) });
+  const kept = on.queue.filter((c) => c._classNew);
+  ck("a set of 50 keeps 10 places, and stays 50", on.queue.length === 50 && kept.length === 10 && on.counts.new === 10, `${on.queue.length} / ${kept.length}`);
+  ck("every one is a never-asked card from a recent class", kept.every((c) => recentIds.has(c.id) && c._bucket === "new"));
+  ck("the other 40 are due cards, and the 40 left over are still counted", on.counts.review === 40 && on.dueRemaining === 40, `${on.counts.review} / ${on.dueRemaining}`);
+  ck("a set of 20 keeps 4", build(deck, { target: 20, classNew: classNewPlaces(20) }).queue.filter((c) => c._classNew).length === 4);
+
+  const few = build([...due, ...recent.slice(0, 3), ...older], { classNew: 10 });
+  ck("with 3 such cards, 3 places are kept and due cards fill the rest", few.queue.filter((c) => c._classNew).length === 3 && few.counts.review === 47, `${few.counts.review}`);
+  const none = build([...due, ...older, ...lessonNew], { classNew: 10 });
+  ck("older classes and lesson cards take no kept place", none.counts.new === 0 && none.counts.review === 50, `${none.counts.new}`);
+
+  const inLesson = build(deck, { classNew: 10, lessonMode: true, lessonRank: () => 1 });
+  ck("inside a lesson no place is kept", inLesson.queue.every((c) => !c._classNew) && inLesson.counts.new === 0);
+
+  // A word with one way due and the other never asked keeps its due place.
+  const twoWay = { ...newCard({ dates: [recentDay] }), fsrs_state: 2, stability: 5, difficulty: 5, reps: 2,
+    next_due_at: new Date(NOW - DAY).toISOString(), last_review: new Date(NOW - 6 * DAY).toISOString(), last_answer_correct: true, en_fsrs_state: 0 };
+  const mixed = build([twoWay, ...many(60, () => reviewCard(-2 * DAY))], { classNew: 10 });
+  ck("a card with a way due today gives no kept place to its other way", mixed.queue.every((c) => !c._classNew));
+
+  // The rest of a set dealt again keeps no more than the set's share.
+  const head = on.queue.slice(0, 20);
+  const already = head.filter((c) => c._classNew).length;
+  const rest = build(deck, { target: 30, classNew: 10, inBlock: head });
+  ck("re-dealing the rest keeps the set at 10 places in all", already + rest.queue.filter((c) => c._classNew).length === 10 && rest.queue.length === 30,
+     `${already} + ${rest.queue.filter((c) => c._classNew).length}`);
+
+  // The mark survives a reload.
+  const saved = packSet({ sig: "s", deck: on.queue, idx: 0, stats: {}, answers: [] });
+  const back = unpackEntries(saved, deck);
+  ck("a reload keeps which cards hold a kept place", back.entries.filter((c) => c._classNew).length === 10, `${back.entries.filter((c) => c._classNew).length}`);
 }
 
 ck.done();

@@ -35,6 +35,9 @@ function dealtItem(c) {
     c: cardIdOf(c),
     d: c.shownDir ?? "fr",
     b: c._bucket ?? null,
+    // A place kept for a new card from a recent class (sessionQueue's
+    // classNew, 2026-12-08): the status check lets these come before due cards.
+    ...(c._classNew ? { cls: true } : {}),
     due: s.next_due_at ?? null,
     st: s.fsrs_state ?? 0,
     miss: s.last_answer_correct === false,
@@ -53,7 +56,7 @@ export function dealRow({ id, userId, kind, scope, direction, slots, dealt, kept
     const k = itemKey(c);
     if (seen.has(k)) continue;
     seen.add(k);
-    keptItems.push({ c: cardIdOf(c), d: c.shownDir ?? "fr", b: c._bucket ?? null });
+    keptItems.push({ c: cardIdOf(c), d: c.shownDir ?? "fr", b: c._bucket ?? null, ...(c._classNew ? { cls: true } : {}) });
   }
   return {
     id,

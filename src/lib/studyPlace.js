@@ -101,6 +101,7 @@ export function packSet({ deck, idx, stats, done, answers, blockStart, face, day
       r: c.row_id,
       d: c.shownDir || "fr",
       b: c._bucket || null,
+      ...(c._classNew ? { k: 1 } : null),
       ...(c._retry ? { t: 1, i: c._rid || null } : null),
       ...(c._retry && c._added ? { a: 1 } : null),
       ...(c._retry && c._displaced
@@ -118,7 +119,7 @@ export function unpackEntries(saved, cards) {
   const asEntry = (e) => {
     const card = byRow.get(e?.r);
     if (!card || (e.d === "en" && !isTwoWay(card))) return null;
-    return { ...card, shownDir: e.d, flippable: isTwoWay(card), _bucket: e.b || undefined };
+    return { ...card, shownDir: e.d, flippable: isTwoWay(card), _bucket: e.b || undefined, ...(e.k ? { _classNew: true } : null) };
   };
   const entries = [];
   let idx = saved?.idx ?? 0;

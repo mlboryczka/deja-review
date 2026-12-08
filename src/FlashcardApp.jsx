@@ -91,7 +91,7 @@ import { localISODate, reviewedToday, endOfLocalDay, browserTimeZone } from "./l
 import { progressByArea, progressChanges, aboutRemembered, areaDates } from "./lib/progress";
 import { statsOverTime, HISTORY_COLUMNS, endOfDayAgo, allSeenBy } from "./lib/progressHistory";
 import { RememberedChart, StudyCalendar, ProgressByLesson, Bands, splitText } from "./StatsSections";
-import { buildSession, practiceSession, testSession, applyAnswer, placeRetry, withdrawRetry, countBuckets, countsAnswer, BLOCK_SIZE } from "./lib/sessionQueue";
+import { buildSession, practiceSession, testSession, applyAnswer, placeRetry, withdrawRetry, countBuckets, countsAnswer, classNewPlaces, BLOCK_SIZE } from "./lib/sessionQueue";
 import { RE_QUEUE_OFFSET, State, settingsInUse, withTarget } from "./lib/spacedRepetition";
 import { sideOf, sideColumns, directionsOf, isTwoWay, itemKey, resetColumns } from "./lib/directions";
 import { newReviewId, reviewRow, withoutExtras, missingColumn } from "./lib/reviewLog";
@@ -794,6 +794,10 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // (useCahierSync with "es", since 2026-11-02). Its tutor is the Spanish
   // one (owner, 2026-10-26), and card editing works on Spanish cards.
   const spanish = course.id === "es";
+  // Places kept in a set for never-asked cards from the last two weeks of
+  // classes, ahead of the due cards: Spanish only for now (the owner,
+  // 2026-12-08: "yes build it for spanish first"). See sessionQueue's classNew.
+  const classNewFor = (size) => (spanish ? classNewPlaces(size) : 0);
   // A Spanish card shows one answer of the list it accepts, a French card all
   // of them; both show each meaning on its own numbered line (lib/cardText.js).
   const oneAnswer = spanish ? firstAnswer : numberedMeanings;
@@ -1765,6 +1769,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
         ? buildSession(candidates, {
             direction: dirRef.current,
             target: room,
+            classNew: classNewFor(size),
             lessonMode: lessonFilter !== "all",
             lessonRank,
             inBlock: [...head, ...kept],
@@ -1926,6 +1931,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     let dealt = buildSession(candidates, {
       direction: dirRef.current,
       target: setSizeRef.current,
+      classNew: classNewFor(setSizeRef.current),
       lessonMode: lessonFilter !== "all",
       lessonRank,
     });
@@ -2127,6 +2133,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     const next = buildSession(candidates, {
       now,
       direction: dir,
+      classNew: classNewFor(BLOCK_SIZE),
       lessonMode: lessonFilter !== "all",
       lessonRank,
     });
@@ -2342,6 +2349,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
       ? buildSession(candidatesFrom(userCards), {
           direction: dir,
           target: room,
+          classNew: classNewFor(head.length + tail.length),
           lessonMode: lessonFilter !== "all",
           lessonRank,
           inBlock: [...head, ...[...kept].map((c) => turned.get(c) ?? c)],

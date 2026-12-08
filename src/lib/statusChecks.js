@@ -46,7 +46,7 @@ import { State, Rating, makeScheduler, toFsrsTime } from "./spacedRepetition.js"
 import { buildHistories, replayHistory, fittingSequences, studyDayNumber } from "./fsrsHistory.js";
 import { STARTING_WEIGHTS, targetOf, usableWeights, settingsKind, fitDue, FIRST_FIT, REFIT_ANSWERS, REFIT_DAYS } from "./fsrsSettings.js";
 import { sideOf, isTwoWay, directionsOf, otherDirection } from "./directions.js";
-import { classDaysOf, addedByStudent } from "./sessionQueue.js";
+import { classDaysOf, addedByStudent, classNewPlaces } from "./sessionQueue.js";
 import { lessonIdOf } from "./lessonSource.js";
 import { classifyCard } from "./cardTypes.js";
 import { isArchived } from "./archive.js";
@@ -619,7 +619,10 @@ function checkDueFirst(idx, ctx) {
     const today = dayNo(at, tz);
     const inSet = new Set([...(d.items || []), ...(d.kept || [])].map((x) => keyOf(x.c, x.d)));
     const cardsInSet = new Set([...(d.items || []), ...(d.kept || [])].map((x) => x.c));
-    const dealtNew = (d.items || []).filter((x) => x.b === "new");
+    // A place kept for a new card from a recent class comes before the due
+    // cards by design (sessionQueue's classNew, 2026-12-08): 20% of the set.
+    const dealtNew = (d.items || []).filter((x) => x.b === "new" && !x.cls);
+    const keptForClass = [...(d.items || []), ...(d.kept || [])].filter((x) => x.cls);
     const dealtReviews = (d.items || []).filter((x) => x.b === "review");
     const { items } = candidateItems(idx, d, at, ctx.course);
     const leftDue = [];
@@ -637,6 +640,11 @@ function checkDueFirst(idx, ctx) {
       const names = leftDue.slice(0, 3).map((x) => nameOf(idx, x.id, x.dir)).join(", ");
       badSets.add(d.id);
       bad.push(`The set dealt ${when(at, tz)} took ${plural(dealtNew.length, "new card")} while ${leftDue.length === 1 ? "1 due card was" : plural(leftDue.length, "due card") + " were"} left out: ${names}${leftDue.length > 3 ? "…" : ""}.`);
+    }
+    const setSize = (d.items || []).length + (d.kept || []).length;
+    if (leftDue.length && keptForClass.length > classNewPlaces(setSize)) {
+      badSets.add(d.id);
+      bad.push(`The set dealt ${when(at, tz)} kept ${plural(keptForClass.length, "place")} for new cards from recent classes while due cards were left out, where a set of ${setSize} keeps ${classNewPlaces(setSize)}.`);
     }
     if (dealtReviews.length) {
       const missedOut = leftDue.filter((x) => x.missed);
@@ -770,9 +778,21 @@ function checkNewOrder(idx, ctx) {
     // way a day; before then, one new way a set).
     const taken = new Set([...(d.items || []), ...(d.kept || [])].map((x) => x.c));
     const inSet = new Set([...(d.items || []), ...(d.kept || [])].map((x) => keyOf(x.c, x.d)));
+    // In a set that kept places for new cards from recent classes, a card
+    // with a way due that day gives no new way: it keeps its place among the
+    // due cards, in this set or a later one (sessionQueue's classNew).
+    const keepsPlaces = (d.items || []).some((x) => x.cls);
+    const dueThatDay = new Set();
+    if (keepsPlaces) {
+      for (const it of items) {
+        const s = stateAt(idx, it.id, it.dir, at);
+        if (s.known && !s.isNew && Number.isFinite(s.due) && dayNo(s.due, tz) <= today) dueThatDay.add(it.id);
+      }
+    }
     const waiting = [];
     for (const it of items) {
       if (taken.has(it.id) || inSet.has(keyOf(it.id, it.dir))) continue;
+      if (dueThatDay.has(it.id)) continue;
       const s = stateAt(idx, it.id, it.dir, at);
       if (!s.known || !s.isNew) continue;
       if (answeredOtherWayOn(idx, it.card, it.dir, at, tz)) continue;

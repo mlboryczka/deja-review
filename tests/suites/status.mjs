@@ -215,6 +215,28 @@ console.log("\n  following the app's rules");
   const dropped = set2.items.findIndex((x) => x.b === "review");
   set2.items.splice(dropped, 1);
   failsOnly(check(rec2), "due-first", "a set taking new cards while a due one is left out fails");
+  // Places kept for new cards from recent classes (2026-12-08): those new
+  // cards come before due cards by design, up to 20% of the set.
+  {
+    const rec3 = clone(base);
+    const set3 = rec3.deals.find((d, i) => i > 8 && d.items.some((x) => x.b === "review") && d.items.some((x) => x.b === "new"));
+    // The due card left out is the least overdue of the set's reviews, as
+    // the app leaves out when places are kept.
+    const reviews3 = set3.items.filter((x) => x.b === "review" && x.due).sort((x, y) => Date.parse(y.due) - Date.parse(x.due));
+    set3.items.splice(set3.items.indexOf(reviews3[0]), 1);
+    // Two new cards stay, in kept places; the set's other new cards wait.
+    let marked = 0;
+    set3.items = set3.items.filter((x) => x.b !== "new" || marked++ < 2).map((x) => (x.b === "new" ? { ...x, cls: true } : x));
+    const size = set3.items.length + (set3.kept || []).length;
+    ck("(the set's share covers the two places)", Math.round(size * 0.2) >= 2 && set3.items.filter((x) => x.cls).length === 2, `${size}`);
+    const kept = result(check(rec3), "due-first");
+    ck("new cards in the places kept for recent classes, with a due card left out: passes", kept.status === "pass", `${kept.status}: ${kept.details[0] || kept.summary}`);
+    const rec4 = clone(rec3);
+    const set4 = rec4.deals.find((d) => d.id === set3.id);
+    set4.items = set4.items.map((x) => ({ ...x, b: "new", cls: true }));
+    const tooMany = result(check(rec4), "due-first");
+    ck("more places kept than the set's share: fails", tooMany.status === "fail" && tooMany.details.some((t) => /kept \d+ places for new cards from recent classes/.test(t)), tooMany.details[0] || tooMany.summary);
+  }
   // The same stale set replaced before anything in it was answered, dealt
   // again twelve seconds later (2026-10-04): nothing in it was asked, so it
   // isn't faulted.
