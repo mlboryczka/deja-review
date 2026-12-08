@@ -112,6 +112,15 @@ try {
   ck("Text is numbered from 1 too", layout.textNumbers[0] === "1", layout.textNumbers.join());
   ck("every Grammar number sits on its first line, not above it", layout.numberGaps.every((d) => d <= 3), layout.numberGaps.join());
 
+  // Owner, 2026-12-08: the dialogue's lines get their own instruction, above
+  // sentence 1, so the sheet's instruction no longer reads as sentence 1's.
+  const instr = await page.evaluate(() => {
+    const el = document.querySelector("[data-lesson-test-part='text'] [data-test-dialogue-instruction]");
+    const first = document.querySelector("[data-lesson-test-part='text'] [data-dialogue-number]");
+    return { text: el?.textContent, above: !!(el && first && (el.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING)) };
+  });
+  ck("the dialogue's lines have their own instruction, above sentence 1", instr.text === "Translate these lines of the dialogue into Spanish." && instr.above, instr.text);
+
   // Owner, 2026-11-28: "remove the numbers from vocab cards".
   ck("the Vocab card shows no number", (await page.$("[data-lesson-test-part='words'] [data-test-card-number]")) === null);
   const key = await page.getAttribute("[data-test-card]", "data-test-card");
@@ -147,6 +156,27 @@ try {
   ck("each test card's answer is saved as a counted review", rows.length === 2 && rows.every((r) => r.counted === true), JSON.stringify(rows.map((r) => [r.card_id, r.counted, r.correct])));
   ck("the right answer right and the wrong one wrong", rows.some((r) => r.correct === true) && rows.some((r) => r.correct === false));
   ck("and each card's new schedule is saved", patched.filter((b) => b && ("stability" in b || "en_stability" in b)).length === 2, String(patched.length));
+
+  // Owner, 2026-12-08: "the test should immediately indicate a fail when you
+  // cannot mathematically pass". Vocab has 20 cards and needs 16, so a 5th
+  // wrong card ends the test as Not passed, with the rest unanswered.
+  for (let i = 0; i < 3; i++) {
+    await page.click("[data-test-card-dontknow]");
+    await page.click("[data-test-card-next]");
+    await page.waitForSelector("[data-test-card-input]", { timeout: 5000 });
+  }
+  ck("4 wrong of 20 in Vocab: the test goes on", (await page.$("[data-lesson-test-result]")) === null);
+  await page.click("[data-test-card-dontknow]");
+  await page.click("[data-test-card-next]");
+  await page.waitForSelector("[data-lesson-test-result]", { timeout: 5000 });
+  const res = await page.getAttribute("[data-lesson-test-result]", "data-lesson-test-result");
+  const why = await page.textContent("[data-lesson-test-stopped]").catch(() => "");
+  ck("the 5th wrong ends it at once as Not passed", res === "not-passed", res);
+  ck("and says where and why it stopped", why === "The test stopped after 6 of 20 cards in Vocab, because too many were wrong to reach the 16 needed.", why);
+  const lines = await page.$$eval("[data-lesson-test-result-part]", (els) => els.map((el) => el.textContent));
+  ck("sections never reached say so, not 0 right", lines[1] === "Grammar: not reached, as the test stopped before it." && lines[2] === "Sentences: not reached, as the test stopped before it.", lines.join(" | "));
+  ck("no question is left to answer", (await page.$$("[data-test-card-input], [data-lesson-test-part]")).length === 0);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace(".png", "-stopped.png") });
 } finally {
   await browser.close();
 }

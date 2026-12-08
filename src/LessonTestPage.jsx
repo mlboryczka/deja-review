@@ -56,11 +56,11 @@ export default function LessonTestPage({ side, user, lesson, tests, saveTests, c
     : testAnswer(exStore, k, test?.started));
   const score = test ? scoreTest(test, answerOf) : null;
 
-  // A test answered in full is finished: its result is kept and the test
-  // cleared, once.
+  // A test answered in full, or one a part can no longer pass, is finished:
+  // its result is kept and the test cleared, once.
   const finishing = useRef(null);
   useEffect(() => {
-    if (!test || !score?.complete || finishing.current === test.started) return;
+    if (!test || !(score?.complete || score?.failed) || finishing.current === test.started) return;
     finishing.current = test.started;
     saveTests((all) => {
       const cur = all[lesson.id] || {};
@@ -233,7 +233,7 @@ export default function LessonTestPage({ side, user, lesson, tests, saveTests, c
                 </section>
               );
             })}
-            {score.complete && <p style={S.note}>Working out your result…</p>}
+            {(score.complete || score.failed) && <p style={S.note}>Working out your result…</p>}
           </>
         )}
       </div>
@@ -419,6 +419,7 @@ function TestCards({ lessonId, test, cards, testCards, entries = test.cards, dea
 // The last finished test: passed or not, and each part's figure.
 function ResultCard({ result, lessonTitle }) {
   const order = partsOf(result.design).filter((p) => result.parts?.[p.id]);
+  const stoppedPart = result.stopped && result.parts?.[result.stopped] ? partsOf(result.design).find((p) => p.id === result.stopped) : null;
   return (
     <section style={{ ...S.card, ...(result.passed ? S.passed : null) }} data-lesson-test-result={result.passed ? "passed" : "not-passed"}>
       <div style={S.partHead}>
@@ -431,11 +432,20 @@ function ResultCard({ result, lessonTitle }) {
           const ok = r.right >= needed(r.total);
           return (
             <li key={p.id} style={S.li} data-lesson-test-result-part={p.id}>
-              {`${p.label}: ${r.right} of ${r.total} right${ok ? "" : `, where ${needed(r.total)} were needed`}.`}
+              {/* A test that stopped early: a section never reached says so,
+                  rather than "0 of 20 right". */}
+              {result.stopped && result.answered?.[p.id] === 0
+                ? `${p.label}: not reached, as the test stopped before it.`
+                : `${p.label}: ${r.right} of ${r.total} right${ok ? "" : `, where ${needed(r.total)} were needed`}.`}
             </li>
           );
         })}
       </ul>
+      {result.stopped && stoppedPart && (
+        <p style={S.para} data-lesson-test-stopped={result.stopped}>
+          {`The test stopped after ${result.answered?.[result.stopped] ?? 0} of ${plural(result.parts[result.stopped].total, stoppedPart.one, stoppedPart.many)} in ${stoppedPart.label}, because too many were wrong to reach the ${needed(result.parts[result.stopped].total)} needed.`}
+        </p>
+      )}
       <p style={{ ...S.para, marginBottom: 0 }}>
         {result.passed
           ? `${lessonTitle} is Mastered. Its cards are no longer in your daily cards; switch Daily back on for the lesson on the Lessons page to bring them back.`

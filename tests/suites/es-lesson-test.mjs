@@ -185,6 +185,17 @@ console.log("\nScoring");
   ck("unanswered items leave the test incomplete", !open.complete && !open.passed);
   const pend = scoreTest(t, (k) => ({ pending: true }));
   ck("answers still being marked aren't counted", pend.parts.grammar.pending === 20 && !pend.complete);
+  // Owner, 2026-12-08: a test that can no longer be passed stops at once.
+  const firstWrong = (n) => (k) => (k.startsWith("i") ? (Number(k.slice(1)) < n ? { verdict: "wrong" } : null) : null);
+  const four = scoreTest(t, firstWrong(4));
+  ck("4 wrong of 20 in a part can still pass, so the test goes on", !four.failed && !four.complete);
+  const five = scoreTest(t, firstWrong(5));
+  ck("5 wrong of 20 can't reach 16, so the test fails at once", five.failed && five.failedPart === "grammar" && !five.passed && !five.complete);
+  const stoppedAt = resultOf(five, Date.parse("2026-12-08T10:00:00Z"), "kind");
+  ck("its result is Not passed and says where it stopped", stoppedAt.passed === false && stoppedAt.stopped === "grammar" && stoppedAt.answered.grammar === 5);
+  ck("a test answered in full keeps no stopping point", !("stopped" in resultOf(weak)));
+  const marking = scoreTest(t, (k) => (k.startsWith("i") ? (Number(k.slice(1)) < 4 ? { verdict: "wrong" } : Number(k.slice(1)) < 8 ? { pending: true } : null) : null));
+  ck("answers still being marked don't count as wrong", !marking.failed);
   const w = withCardAnswer({ cards: [{ k: "1:fr" }] }, "1:fr", true);
   ck("a card's first answer counts", w.cards[0].r === true);
   ck("a later answer doesn't replace it", withCardAnswer(w, "1:fr", false).cards[0].r === true);
