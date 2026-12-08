@@ -1820,17 +1820,17 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
         setIdx(at);
         setSessionDone(!!saved.done);
         setStats(saved.stats || { answered:0, firstAnswered:0, firstGot:0 });
-        // The card on screen as it was left: one whose answer had been seen
-        // comes back showing it, so it can't be graded as if seen afresh.
-        const face = saved.face;
-        const seen = !!face?.seen && face.key === itemKey(next[at]);
+        // The card on screen always comes back blank, even if its answer had
+        // been seen before the student left: the owner did not want to open a
+        // lesson on a card already marked (2026-12-08). Until then a seen
+        // answer came back showing, so it couldn't be graded afresh. Nothing
+        // is lost: an answer is saved only on Continue.
         skipFlipAnim.current = true;
-        setFlipped(seen);
-        setTypeResult(seen ? face.typeResult ?? null : null);
-        setTypedAnswer(seen ? face.typed || "" : "");
-        // And accepted, if "My answer should be accepted" had accepted it.
+        setFlipped(false);
+        setTypeResult(null);
+        setTypedAnswer("");
         disputeRef.current = null;
-        setFeedbackState(seen && face.accepted ? "accepted" : null);
+        setFeedbackState(null);
         setFeedbackVerdict(null);
         whyRef.current = null;
         setCardWhy(null);

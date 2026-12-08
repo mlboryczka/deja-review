@@ -581,9 +581,10 @@ student back on the same card, with the same count and retries.
   given, which Previous card needs. It holds the progress figures the
   checkpoint compares against. It holds the lesson, type and direction, which
   decide where the app opens.
-- For the card on screen, the kept set holds whether its answer was seen,
-  what was typed, and whether the answer was accepted. A card whose answer
-  was seen comes back showing it, so it can't be graded as if new.
+- The card on screen always comes back blank, even if its answer was seen
+  before the student left, because the owner did not want a lesson to open
+  on a card already marked (owner, 2026-12-08). The answer is saved only on
+  Continue, so nothing is lost. Until then a seen answer came back showing.
 - Going to another set and back brings the first set back, if it was dealt
   today. Its cards not yet reached are dealt again from the deck as it is
   now, unless nothing has changed. A lesson's finished set is the exception:
