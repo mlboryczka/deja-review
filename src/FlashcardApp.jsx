@@ -2646,6 +2646,11 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   const [reviewMark, setReviewMark] = useState(null);
   const reviewMarkTimerRef = useRef(null);
   useEffect(() => () => clearTimeout(reviewMarkTimerRef.current), []);
+  // Under a card, the message stays until that card is checked (see the well
+  // under the card); only the end-of-set screen's goes after a few seconds.
+  useEffect(() => {
+    if (reviewMark && !sessionDone) clearTimeout(reviewMarkTimerRef.current);
+  }, [reviewMark, sessionDone]);
 
   // Returns the schedule written for the way round shown, or null when the
   // answer wasn't counted (a retry, or a card already answered today).
@@ -5520,14 +5525,6 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
               <div style={S.blurBR} />
 
               <div style={S.cardTopSpacer} />
-              {/* "Mark for review" moves on to the next card, so what it did
-                  is said over the card, where the student is looking. In
-                  the top bar's small print it went unseen (feedback #62,
-                  the owner, 2026-11-18: "just moves to the next card without
-                  indicating anything was marked"). */}
-              {reviewMark && (
-                <div style={S.reviewMarkNotice} data-review-mark role="status">{reviewMark}</div>
-              )}
               <div style={S.cardWrap} onClick={onCardClick} data-tour="card">
                 <div style={{...S.card, transform: flipped ? "rotateY(180deg)" : "rotateY(0deg)", transition: skipFlipAnim.current ? "none" : S.card.transition, cursor: "pointer"}}>
                   <div style={{...S.cardFront, pointerEvents: flipped ? "none" : "auto"}}>
@@ -5601,6 +5598,20 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                   Reserving the tallest state's height keeps the card still and
                   lets only the controls change. */}
               <div style={S.belowCard} data-tour="well">
+              {/* "Mark for review" moves on to the next card, so what it did
+                  is said under the card, where a verdict shows (owner,
+                  2026-12-09: "status updates should be at the bottom of the
+                  card in the standardized position"). Above the card it was a
+                  floating banner; in the top bar's small print it went unseen
+                  (feedback #62, 2026-11-18: "just moves to the next card
+                  without indicating anything was marked"). It fits the space
+                  the well keeps free, so the card doesn't move, and it stays
+                  until the next card is checked, when that card's verdict
+                  takes its place, so the answer box doesn't move while you
+                  type. */}
+              {reviewMark && !typeResult && (
+                <div style={S.reviewMarkUnder} data-review-mark role="status">{reviewMark}</div>
+              )}
               {/* Pronunciation panel — appears below card when recording or showing results */}
               {PRONUNCIATION_ENABLED && (recState !== "idle") && (
                 <PronunciationPanel
@@ -7000,6 +7011,9 @@ const S = {
   // ── Rectangular action buttons: AGAIN / GOT IT ─────────────────────
   unsavedNotice: { fontSize:11, fontFamily:T.font.sans, fontWeight:600, color:T.color.secondary, whiteSpace:"nowrap", marginRight:12 },
   // In the error red: the answer was right but now counts as a miss.
+  // Where a verdict shows under the card, in its colours, and no taller than
+  // the 29px the well keeps free under the answer box, so the card stays put.
+  reviewMarkUnder: { width:"fit-content", maxWidth:"100%", boxSizing:"border-box", alignSelf:"center", textAlign:"center", padding:"3px 10px", marginBottom:2, lineHeight:"17px", background:T.color.errorContainer, color:T.color.onErrorContainer, borderRadius:T.radius.md, fontSize:"clamp(11px, 3vw, 14px)", fontWeight:600, fontFamily:T.font.sans },
   reviewMarkNotice: { position:"absolute", top:8, left:"50%", transform:"translateX(-50%)", zIndex:5, maxWidth:"calc(100% - 32px)", padding:"8px 16px", borderRadius:T.radius.lg, background:T.color.errorContainer, color:T.color.onErrorContainer, fontSize:14, fontFamily:T.font.sans, fontWeight:600, textAlign:"center", boxShadow:"0 2px 8px rgba(0,0,0,0.12)" },
   flipHint: { fontSize:11.5, color:T.color.onSurfaceVariant, fontFamily:T.font.sans, margin:"10px 0 0", textAlign:"center" },
   actionRow: { display:"flex", gap:12, justifyContent:"center", marginTop:0, marginBottom:0, width:"100%", maxWidth:420, alignSelf:"center", flexShrink:0 },

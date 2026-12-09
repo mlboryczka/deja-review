@@ -580,15 +580,32 @@ console.log("\n  Mark for review: a right answer saved as a miss, and the studen
   const deck = frenchSideDeck();
   const t = await open({ rows: deck, studyMode: "type" });
   const notice = () => t.page.evaluate(() => document.querySelector("[data-review-mark]")?.innerText || "");
+  // Where the card and the message are, top and bottom, in pixels.
+  const places = () => t.page.evaluate(() => {
+    const box = (e) => e ? (({ top, bottom }) => ({ top: Math.round(top), bottom: Math.round(bottom) }))(e.getBoundingClientRect()) : null;
+    return { card: box(document.querySelector("[data-tour='card']")), mark: box(document.querySelector("[data-review-mark]")),
+      input: box(document.querySelector("input[placeholder^='Type ']")) };
+  });
   const first = await rowOnScreen(t.page, deck);
+  const cardBefore = (await places()).card;
   await t.typeCheck(first.back);
   ck("the right answer is accepted, and Mark for review is offered", /^✓/.test(await t.result()) && await t.has(/Mark for review/), `"${await t.result()}"`);
   await t.click("Mark for review"); await t.wait(600);
+  // Owner, 2026-12-09: "status updates should be at the bottom of the card in
+  // the standardized position". It was a banner floating above the card.
+  const at = await places();
+  ck("the message is under the card, where a verdict shows, above the answer box",
+     at.mark && at.mark.top >= at.card.bottom && at.mark.bottom <= at.input.top, JSON.stringify(at));
+  ck("and the card doesn't move for it", at.card.top === cardBefore.top, `${cardBefore.top} → ${at.card.top}`);
   ck("it is saved as a miss", JSON.stringify(writesFor(t, first.id)) === "[false]" && recordsFor(t, first.id).length === 1 && recordsFor(t, first.id).every((b) => b.correct === false),
      JSON.stringify(writesFor(t, first.id)));
   ck("the next card is on screen", (await rowOnScreen(t.page, deck))?.id !== first.id);
   ck("the student is told it comes back later in this set", (await notice()) === "Marked for review: counted as wrong, back later in this set", `"${await notice()}"`);
   ck("and it does: a retry is lined up", /1 retry to come/i.test(await t.counter()), `"${await t.counter()}"`);
+  // Under the card it stays until that card is checked, so the answer box
+  // doesn't jump up under the student's typing.
+  await t.wait(6200);
+  ck("it stays there while the next card is answered", (await notice()) === "Marked for review: counted as wrong, back later in this set", `"${await notice()}"`);
   // Card 2 right: the next answer clears the message.
   let row = await rowOnScreen(t.page, deck);
   await t.typeCheck(row.back);
