@@ -99,14 +99,31 @@ console.log("\n  what is saved for each verdict");
     expected: "¿De dónde eres?", typed: "de donde eres", language: "Spanish" });
   ck("an English-first card shows Claude the English the student saw",
      enFirst.includes('The card showed the English side: "Where are you from?"') &&
-     enFirst.includes('The expected Spanish answer was: "¿De dónde eres?"'), enFirst.split("\n").slice(2, 4).join(" | "));
+     enFirst.includes('The card\'s own Spanish answers, which the learner had not seen: "¿De dónde eres?"'), enFirst.split("\n").slice(2, 4).join(" | "));
   const frFirst = answerPrompt({ direction: "fr", french: "une grenouille", english: "a frog", expected: "a frog", typed: "a toad" });
   ck("a French-first card still shows the French and expects English",
-     frFirst.includes('The card showed the French side: "une grenouille"') && frFirst.includes('The expected English answer was: "a frog"'));
+     frFirst.includes('The card showed the French side: "une grenouille"') && frFirst.includes('The card\'s own English answers, which the learner had not seen: "a frog"'));
   const drill = answerPrompt({ direction: "fr", french: "être → je", english: "je suis", expected: "je suis", typed: "je suis",
     drill: isDrillCard({ direction: "fr", french: "être → je", said: true }) });
   ck("a drill's expected answer is called French, not English",
-     drill.includes('The expected French answer was: "je suis"') && !drill.includes("expected English"));
+     drill.includes('The card\'s own French answers, which the learner had not seen: "je suis"') && !drill.includes("own English"));
+  // Owner, 2026-12-09: "the answer should ONLY be judged on what is shown to
+  // the viewer ... accept more than one answer (like tarde and atrasado)". A
+  // Spanish card shows only its first wording, so Claude is shown only that,
+  // told the card's own answers are not the only right ones, and asked for a
+  // reason in plain words, never "gloss".
+  const late = answerPrompt({ direction: "en", french: "atrasado", english: "late / behind",
+    expected: "atrasado", typed: "tarde", language: "Spanish" });
+  ck("a Spanish card's question is quoted as it showed: its first wording only",
+     late.includes('The card showed the English side: "late"') && !late.includes('side: "late / behind"'), late.split("\n")[2]);
+  ck("and judged by that alone: any correct translation of it is right",
+     /Judge the answer only by what the card showed/.test(late) && /not one of the card's own answers/.test(late) && /"tarde" as well as "atrasado"/.test(late));
+  ck("the reason is asked for in plain words, never \"gloss\"", /never use the word "gloss"/.test(late));
+  const girl = answerPrompt({ direction: "en", french: "la chica", english: "the girl / the young woman",
+    expected: "la chica", typed: "la niña", language: "Spanish" });
+  ck("la chica's question is \"the girl\", not \"the young woman\"", girl.includes('The card showed the English side: "the girl"') && !/side: "[^"]*young woman/.test(girl));
+  const frMany = answerPrompt({ direction: "en", french: "une entrée", english: "a starter / a first course", expected: "une entrée", typed: "un hors-d'œuvre" });
+  ck("a French card, which shows every wording, is quoted with every wording", frMany.includes('The card showed the English side: "a starter / a first course"'));
   ck("the app's word decides a drill; a saved answer goes by the arrow",
      isDrillCard({ direction: "fr", french: "si + imparfait → conditionnel", said: false }) === false &&
      isDrillCard({ direction: "fr", french: "relatif → adverbe" }) === true &&
@@ -218,7 +235,7 @@ console.log("\n  the test, as the server runs it on its own");
   ck("the test shows an English-first card's English, as the app does",
      calls.some((c) => c.messages[0].content.includes('The card showed the English side: "a frog"')) &&
      !calls.some((c) => c.messages[0].content.includes('English side: "une grenouille"')));
-  ck("and calls a drill's answer French", calls.some((c) => c.messages[0].content.includes('The expected French answer was: "je suis"')));
+  ck("and calls a drill's answer French", calls.some((c) => c.messages[0].content.includes('The card\'s own French answers, which the learner had not seen: "je suis"')));
 
   refuse = true;
   calls = [];

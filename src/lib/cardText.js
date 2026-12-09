@@ -133,6 +133,20 @@ export function firstAnswer(text) {
   return oneMeaning(text);
 }
 
+// What a card shows as its question: the side shown, tidied as the Cards page
+// and a lesson's test show it. An answer is judged by this and nothing else
+// (owner, 2026-12-09: "it's fine to hold extra info behind the card, but the
+// answer should ONLY be judged on what is shown to the viewer"), so the
+// review of "My answer should be accepted" and Why? quote it, not the card's
+// whole text. A Spanish card shows the first wording of each meaning
+// (firstAnswer): "late / behind" shows "late". A French card shows every
+// wording (numberedMeanings). `direction` is the side shown: "fr" the French
+// or Spanish side, "en" the English side.
+export function shownPrompt({ direction, french, english, spanish = false }) {
+  const oneAnswer = spanish ? firstAnswer : numberedMeanings;
+  return dropFinalPeriod(oneAnswer(direction === "fr" ? cleanFrenchPrompt(french, english) : cleanEnglishPrompt(english)));
+}
+
 // The same answer read aloud: no numbers, the meanings one after another.
 export function spokenAnswer(text) {
   if (!text || !String(text).includes("//")) return firstAnswer(text);

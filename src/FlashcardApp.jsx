@@ -21,7 +21,7 @@ import { hasLessonNotes } from "./lib/lessonPdfs";
 import Tour from "./Tour";
 import { tourSteps, TOUR_LESSON } from "./lib/tourSteps";
 import { useProgress } from "./useProgress";
-import { cleanFrenchPrompt, cleanEnglishPrompt, dropFinalPeriod, firstAnswer, numberedMeanings, spokenAnswer } from "./lib/cardText";
+import { cleanFrenchPrompt, cleanEnglishPrompt, dropFinalPeriod, firstAnswer, numberedMeanings, spokenAnswer, shownPrompt } from "./lib/cardText";
 import { drillAlternates, isConjugationDrill } from "./lib/cardInstruction";
 import { PANEL_ANIM_MS, PANEL_EASING } from "./lib/motion";
 import { classifyCard, CARD_TYPES, TYPE_LABEL, TYPE_COLOR } from "./lib/cardTypes";
@@ -2684,7 +2684,8 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // as one (`deal`), as Cards records each set it deals.
   const testCards = {
     promptOf: (c, dir) => ({
-      front: dropFinalPeriod(oneAnswer(dir === "fr" ? cleanFrenchPrompt(c.f, c.b) : cleanEnglishPrompt(c.b))),
+      // The question as the review of an answer quotes it (shownPrompt).
+      front: shownPrompt({ direction: dir, french: c.f, english: c.b, spanish }),
       back: dropFinalPeriod(oneAnswer(dir === "fr" ? c.b : c.f)),
       instruction: dir === "fr" ? cardInstructionFor(c) : null,
       // As answerLang says on Cards (defined further down, past the page's
@@ -5202,7 +5203,9 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // The answer side keeps everything, apart from a sentence-final full stop,
   // which neither side shows. In Spanish both sides show only the first of
   // the answers the card accepts; marking still takes them all.
-  const front = card ? dropFinalPeriod(oneAnswer(card.shownDir==="fr" ? cleanFrenchPrompt(card.f, card.b) : cleanEnglishPrompt(card.b))) : "";
+  // The question, as the review of an answer quotes it (lib/cardText.js
+  // shownPrompt): an answer is judged by this alone.
+  const front = card ? shownPrompt({ direction: card.shownDir, french: card.f, english: card.b, spanish }) : "";
   const back = card ? dropFinalPeriod(oneAnswer(card.shownDir==="fr" ? card.b : card.f)) : "";
   // Typing mode: user enabled it AND the card exists. All cards are
   // typable — if the back is a long explanation, the user can hit

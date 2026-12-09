@@ -34,6 +34,7 @@
 // (tests/suites/answer-checks.mjs).
 
 import { createHash } from "node:crypto";
+import { shownPrompt } from "../../src/lib/cardText.js";
 import Anthropic from "@anthropic-ai/sdk";
 import { missingTable } from "../../src/lib/dealLog.js";
 import { pooled, outcome, tally } from "./evalRuns.js";
@@ -62,15 +63,34 @@ const AT_ONCE = 12;
 // refused "he was annoyed" for "il s'est énervé" (he got annoyed/irritated) on
 // some tries since 2026-10-14, though the owner counts it right; the question
 // now says both are right.
+//
+// Judged by what the card showed, and by nothing else (owner, 2026-12-09:
+// "it's fine to hold extra info behind the card, but the answer should ONLY
+// be judged on what is shown to the viewer. if you want to test something
+// more specific, indicate that. otherwise keep it general and accept more
+// than one answer (like tarde and atrasado)"). Until then the question quoted
+// the card's whole text as what it showed, though a Spanish card shows only
+// its first wording: "atrasado" ("late / behind") showed "late", and Claude
+// refused "tarde" for meaning late but not behind; "la chica" ("the girl /
+// the young woman") showed "the girl", and it refused "la niña" by "the
+// card's gloss 'the young woman'". The shown side is now the card's question
+// as the app draws it (src/lib/cardText.js shownPrompt), its other wordings
+// are some of the right answers and not all of them, and the reason is in
+// plain words.
 export function answerPrompt({ direction, french, english, expected, typed, language = "French", drill = false }) {
   const shownSide = direction === "fr" ? language : "English";
   const expectedSide = direction === "fr" && !drill ? "English" : language;
-  const shown = direction === "fr" ? french : english;
-  return `You are reviewing a ${language} learner's flashcard answer. Decide whether their answer should be accepted as equivalent to the expected answer.
+  const shown = shownPrompt({ direction, french, english, spanish: language === "Spanish" });
+  const example = language === "Spanish"
+    ? `a card showing "late" accepts "tarde" as well as "atrasado", and one showing "the girl" accepts "la niña" as well as "la chica"`
+    : `a card showing "late" accepts "en retard" as well as "tard", as each fits some sentences`;
+  return `You are reviewing a ${language} learner's flashcard answer. Decide whether their answer should be accepted.
 
 The card showed the ${shownSide} side: "${shown || ""}"
-The expected ${expectedSide} answer was: "${expected}"
+The card's own ${expectedSide} answers, which the learner had not seen: "${expected}"
 The user typed: "${typed}"
+
+Judge the answer only by what the card showed. Any correct ${expectedSide} translation of the words shown is right, even when it is not one of the card's own answers: those are some of the right answers, not all of them. For example, ${example}. Only what the shown side itself asks for narrows what is right, such as a note in brackets ("(tú)", "(formal)") or the form an arrow names.
 
 Consider:
 - Synonyms and near-synonyms (e.g., "instead of" vs "in place of", "salesperson" vs "salesman")
@@ -83,8 +103,10 @@ Consider:
 Do NOT accept:
 - Answers in the wrong language
 - Answers with wrong grammatical gender in ${language}${language === "Spanish" ? "\n- Spanish answers with an accent that changes a verb's tense or person (hablo for habló)" : ""}
-- Answers that mean something different
+- Answers that mean something different from the words the card showed
 - Answers that are partially correct but miss the core meaning
+
+The reasoning is shown to the learner: write it as one short sentence in everyday words about the card's words. Call the card's sides "the card's English" and "the card's ${language}", and never use the word "gloss".
 
 Respond with ONLY a JSON object, no other text:
 {"verdict": "accept" | "reject" | "uncertain", "reasoning": "one sentence explanation"}`;
