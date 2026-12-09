@@ -112,14 +112,24 @@ try {
   ck("Text is numbered from 1 too", layout.textNumbers[0] === "1", layout.textNumbers.join());
   ck("every Grammar number sits on its first line, not above it", layout.numberGaps.every((d) => d <= 3), layout.numberGaps.join());
 
-  // Owner, 2026-12-08: the dialogue's lines get their own instruction, above
-  // sentence 1, so the sheet's instruction no longer reads as sentence 1's.
+  // Owner, 2026-12-09: "one fucking instruction at the fucking top!" The
+  // Sentences section has one instruction, above sentence 1, and none
+  // between its sentences: not the sheet's, not one for the dialogue's lines.
   const instr = await page.evaluate(() => {
-    const el = document.querySelector("[data-lesson-test-part='text'] [data-test-dialogue-instruction]");
-    const first = document.querySelector("[data-lesson-test-part='text'] [data-dialogue-number]");
-    return { text: el?.textContent, above: !!(el && first && (el.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING)) };
+    const part = document.querySelector("[data-lesson-test-part='text']");
+    const els = [...part.querySelectorAll("[data-lesson-test-instruction]")];
+    const first = part.querySelector("[data-dialogue-number], [data-ex-number]");
+    return {
+      count: els.length,
+      text: els[0]?.textContent,
+      above: !!(els[0] && first && (els[0].compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING)),
+      others: part.querySelectorAll("[data-test-dialogue-instruction], [data-test-exercise]").length,
+      sheet: /Traducir|Translate these/.test(part.textContent),
+      notes: part.querySelectorAll("[data-ex-note]").length,
+    };
   });
-  ck("the dialogue's lines have their own instruction, above sentence 1", instr.text === "Translate these lines of the dialogue into Spanish." && instr.above, instr.text);
+  ck("Sentences has one instruction, above sentence 1", instr.count === 1 && instr.text === "Translate each sentence into Spanish." && instr.above, `${instr.count}: ${instr.text}`);
+  ck("and no other instruction between its sentences", instr.others === 0 && !instr.sheet && instr.notes === 0, JSON.stringify(instr));
 
   // Owner, 2026-11-28: "remove the numbers from vocab cards".
   ck("the Vocab card shows no number", (await page.$("[data-lesson-test-part='words'] [data-test-card-number]")) === null);
@@ -177,6 +187,36 @@ try {
   ck("sections never reached say so, not 0 right", lines[1] === "Grammar: not reached, as the test stopped before it." && lines[2] === "Sentences: not reached, as the test stopped before it.", lines.join(" | "));
   ck("no question is left to answer", (await page.$$("[data-test-card-input], [data-lesson-test-part]")).length === 0);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace(".png", "-stopped.png") });
+
+  // Owner, 2026-12-09: "stop with the carry on test thing, if we leave the
+  // test is done and we have to restart it". A test left half done is ended:
+  // Lessons says Test, not Carry on test, and Test shows Start, not the old
+  // test. The last result stays.
+  await page.click("[data-lesson-test-start]");
+  await page.waitForSelector("[data-test-card-input]", { timeout: 10000 });
+  await page.click("[data-test-card-dontknow]");
+  await page.click("[data-test-card-next]");
+  await page.waitForSelector("[data-test-card-input]", { timeout: 5000 });
+  await page.click("[data-lesson-test-back]");
+  await page.waitForSelector("[data-lesson-test-open='leccion1']", { timeout: 10000 });
+  const label = (await page.textContent("[data-lesson-test-open='leccion1']")).trim();
+  ck("after leaving a test, Lessons says Test, not Carry on test", label === "Test", label);
+  await page.click("[data-lesson-test-open='leccion1']");
+  await page.waitForSelector("[data-lesson-test-start]:not([disabled])", { timeout: 10000 });
+  ck("and Test shows Start, with no question from the test left", (await page.$$("[data-test-card-input], [data-lesson-test-part]")).length === 0);
+  ck("the last result stays as it was", (await page.getAttribute("[data-lesson-test-result]", "data-lesson-test-result")) === "not-passed");
+  // A reload of the test page is not leaving it: the test stays, with its
+  // answer.
+  await page.click("[data-lesson-test-start]");
+  await page.waitForSelector("[data-test-card-input]", { timeout: 10000 });
+  await page.click("[data-test-card-dontknow]");
+  await page.click("[data-test-card-next]");
+  await page.waitForSelector("[data-test-card-input]", { timeout: 5000 });
+  await page.waitForTimeout(1000);
+  await page.reload();
+  await page.waitForSelector("[data-lesson-test-figure='words']", { timeout: 15000 }).catch(() => null);
+  const after = await page.textContent("[data-lesson-test-figure='words']").catch(() => "");
+  ck("a reload of the test page keeps the test under way, with its answer", /^1 of 20 cards answered/.test(after), after);
 } finally {
   await browser.close();
 }

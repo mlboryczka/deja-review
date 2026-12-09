@@ -26,7 +26,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { T } from "./theme";
 import { DIALOGUE_PREFIX } from "./lib/dialogueRounds.js";
-import { PER_PART, newTest, scoreTest, toAsk, needed, withoutTextItems, allAsked, partsOf, inSection, BY_KIND, attemptsOf, withAttemptStarted, withFinish, sectionPools } from "./lib/lessonTest.js";
+import { PER_PART, newTest, scoreTest, toAsk, needed, withoutTextItems, allAsked, partsOf, inSection, BY_KIND, attemptsOf, withAttemptStarted, withFinish, sectionPools, sentencesInto, sentencesInstruction, sentenceNote } from "./lib/lessonTest.js";
 import { useExerciseAnswers, testAnswer, TestExerciseItems, setExercisesPack } from "./ExercisesPage";
 import { useDialogueRows, testSentenceAnswer, latestSentenceAnswer, TestSentences, setDialoguesPack } from "./DialoguesPage";
 import MasteredBadge from "./MasteredBadge";
@@ -157,6 +157,19 @@ export default function LessonTestPage({ side, user, lesson, tests, saveTests, c
   const itemKeys = useMemo(() => toAsk(byKind ? inSection(test?.items, false) : test?.items).map((e) => e.k), [test?.items, byKind]);
   const sentenceItemKeys = useMemo(() => (byKind ? toAsk(inSection(test?.items, true)).map((e) => e.k) : []), [test?.items, byKind]);
   const sentenceKeys = useMemo(() => toAsk(test?.sentences).map((e) => e.k), [test?.sentences]);
+  // The Sentences section's one instruction, at its top (owner, 2026-12-09:
+  // "one fucking instruction at the fucking top!"; lib/lessonTest.js). It says
+  // into English as well where a sheet's sentence or a sentence card in this
+  // test goes that way.
+  const sentencesLine = useMemo(() => {
+    const exerciseOf = (k) => {
+      const [sheet, n] = String(k).split("/");
+      return side.exercisesById?.[sheet]?.exercises?.find((ex) => String(ex.n) === n) || null;
+    };
+    const intoEnglish = (byKind ? inSection(test?.items, true) : []).some((e) => sentencesInto(exerciseOf(e.k)) === "English")
+      || (byKind ? inSection(test?.cards, true) : []).some((e) => String(e.k).endsWith(":fr"));
+    return sentencesInstruction(side.exercisesPack?.language || "Spanish", intoEnglish);
+  }, [test?.items, test?.cards, byKind, side]);
 
   return (
     <div style={S.scroll} data-lesson-test-page={lesson.id} ref={scrollRef} onScroll={keepScroll}>
@@ -218,13 +231,15 @@ export default function LessonTestPage({ side, user, lesson, tests, saveTests, c
                   {p.id === "grammar" && itemKeys.length > 0 && (
                     <TestExerciseItems user={user} keys={itemKeys} since={test.started} onNeedKey={onNeedKey} />
                   )}
+                  {p.id === "text" && <div style={S.instr} data-lesson-test-instruction>{sentencesLine}</div>}
                   {p.id === "text" && sentenceKeys.length > 0 && (
                     <TestSentences user={user} keys={sentenceKeys} since={test.started} onNeedKey={onNeedKey} />
                   )}
                   {/* By kind: after the dialogue's lines, the sheet's sentences
-                      and then the sentence cards, numbered on from them. */}
+                      and then the sentence cards, numbered on from them, with
+                      no sheet's instruction among them. */}
                   {p.id === "text" && byKind && sentenceItemKeys.length > 0 && (
-                    <TestExerciseItems user={user} keys={sentenceItemKeys} since={test.started} onNeedKey={onNeedKey} start={(test.sentences || []).length + 1} />
+                    <TestExerciseItems user={user} keys={sentenceItemKeys} since={test.started} onNeedKey={onNeedKey} start={(test.sentences || []).length + 1} noteOf={sentenceNote} />
                   )}
                   {p.id === "text" && byKind && inSection(test.cards, true).length > 0 && (
                     <TestCards key={`${test.started}-vocab`} lessonId={lesson.id} test={test} cards={cards} testCards={testCards} entries={inSection(test.cards, true)} deals={false}
@@ -468,6 +483,8 @@ const S = {
   partHead: { display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap", marginBottom: 10 },
   partTitle: { fontFamily: T.font.serif, fontSize: 18, fontWeight: 600, color: T.color.primary },
   partFig: { fontSize: 12.5, color: T.color.onSurfaceVariant, fontVariantNumeric: "tabular-nums" },
+  // The Sentences section's one instruction, under its heading.
+  instr: { fontFamily: T.font.serif, fontSize: 14.5, fontStyle: "italic", color: T.color.primary, lineHeight: 1.5, paddingTop: 2 },
   list: { margin: "0 0 12px", paddingLeft: 18, fontSize: 14, lineHeight: 1.6 },
   li: { margin: 0 },
   primary: { padding: "9px 16px", border: "none", borderRadius: T.radius.md, background: T.gradient.ink, color: T.color.onPrimary, fontFamily: T.font.sans, fontWeight: 700, fontSize: 12.5, cursor: "pointer", whiteSpace: "nowrap" },

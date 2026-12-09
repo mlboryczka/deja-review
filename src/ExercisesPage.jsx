@@ -526,7 +526,12 @@ export function testAnswer(store, key, since) {
 // 2026-11-28: "Grammar should be one section (and stop keeping the numbers
 // from the original exercise, they should obviously be sequential for the
 // test)").
-export function TestExerciseItems({ user, keys, since, onNeedKey, start = 1 }) {
+// `noteOf`, for the Sentences section, whose one instruction is at its top
+// (owner, 2026-12-09: "one fucking instruction at the fucking top!"): no
+// exercise's instruction is shown, and each item shows instead what its
+// exercise asks beyond translating, if anything (lib/lessonTest.js
+// sentenceNote), under its sentence.
+export function TestExerciseItems({ user, keys, since, onNeedKey, start = 1, noteOf = null }) {
   const store = useAnswers(user?.id);
   const listRef = useRef(null);
   const focusNext = useCallback((fromKey) => {
@@ -550,6 +555,32 @@ export function TestExerciseItems({ user, keys, since, onNeedKey, start = 1 }) {
     g.entries.push({ key, item: found.item, number: ++number });
   }
   if (store.loading) return <p style={S.intro}>Loading your answers…</p>;
+  const item = (e, exercise) => (
+    <Item
+      key={e.key}
+      user={user}
+      item={e.item}
+      itemKeyValue={e.key}
+      number={e.number}
+      answer={testAnswer(store, e.key, since)}
+      store={store}
+      focusNext={focusNext}
+      onNeedKey={onNeedKey}
+      gapW={gapWidth(exercise.items)}
+      noHint
+      inTest
+      note={noteOf ? noteOf(exercise) : ""}
+    />
+  );
+  if (noteOf) {
+    return (
+      <div ref={listRef} data-test-exercise-sentences>
+        <ol style={{ ...S.testItems, marginTop: 0 }}>
+          {groups.flatMap(({ exercise, entries }) => entries.map((e) => item(e, exercise)))}
+        </ol>
+      </div>
+    );
+  }
   return (
     <div ref={listRef}>
       {groups.map(({ id, exercise, entries }, gi) => (
@@ -560,22 +591,7 @@ export function TestExerciseItems({ user, keys, since, onNeedKey, start = 1 }) {
             {exercise.example && <div style={S.exExample}><Rich text={exercise.example} /></div>}
           </div>
           <ol style={S.testItems}>
-            {entries.map((e) => (
-              <Item
-                key={e.key}
-                user={user}
-                item={e.item}
-                itemKeyValue={e.key}
-                number={e.number}
-                answer={testAnswer(store, e.key, since)}
-                store={store}
-                focusNext={focusNext}
-                onNeedKey={onNeedKey}
-                gapW={gapWidth(exercise.items)}
-                noHint
-                inTest
-              />
-            ))}
+            {entries.map((e) => item(e, exercise))}
           </ol>
         </div>
       ))}
@@ -658,7 +674,7 @@ let ticketSeq = 0;
 // `noHint`: no Hint button, in a lesson test (lib/lessonTest.js). `inTest`:
 // the number sits on the line of the sentence's first words, as it should
 // (owner, 2026-11-28: "fix the janky element alignments"), not above them.
-function Item({ user, item, itemKeyValue: key, number, answer, store, focusNext, onNeedKey, gapW, noHint = false, inTest = false }) {
+function Item({ user, item, itemKeyValue: key, number, answer, store, focusNext, onNeedKey, gapW, noHint = false, inTest = false, note = "" }) {
   const kind = kindOf(item);
   const draftKey = `${user?.id}|${key}`;
   const [typed, setTypedState] = useState(() => drafts.get(draftKey) ?? emptyTyped(item));
@@ -791,6 +807,10 @@ function Item({ user, item, itemKeyValue: key, number, answer, store, focusNext,
             ) : (
               <div style={S.prompt}><Rich text={item.prompt} /></div>
             )}
+            {/* In a test's Sentences: what the item's exercise asks beyond
+                translating ("With the imperfect."), as the section's one
+                instruction at its top doesn't say it (TestExerciseItems). */}
+            {note && <div style={S.itemNote} data-ex-note>{note}</div>}
             {kind === "truth" && (
               <div style={S.truthRow}>
                 {[[true, P.truth.yes], [false, P.truth.no]].map(([v, label]) => (
@@ -1013,6 +1033,7 @@ const S = {
   testInstrNext: { paddingTop: 22, borderTop: `1px solid ${LINE}` },
   itemBody: { flex: 1, minWidth: 0 },
   prompt: { fontFamily: T.font.serif, fontSize: 15.5, lineHeight: 1.9, color: T.color.primary },
+  itemNote: { fontSize: 12.5, fontStyle: "italic", color: T.color.onSurfaceVariant, lineHeight: 1.5, marginTop: -2 },
   gap: { display: "inline-block", margin: "0 4px", padding: "1px 6px", borderWidth: 0, borderBottomWidth: 2, borderStyle: "solid", borderColor: "rgba(3,22,50,0.25)", borderRadius: 0, background: "rgba(3,22,50,0.035)", fontFamily: T.font.serif, fontSize: 15.5, color: T.color.primary, outline: "none", boxSizing: "content-box" },
   gapRow: { display: "flex", alignItems: "center", gap: 10 },
   gapPrompt: { flex: 1, minWidth: 0, fontFamily: T.font.serif, fontSize: 15.5, lineHeight: 1.9, color: T.color.primary },

@@ -12,7 +12,7 @@ import { reconcileLessons, ADOPTED_SOURCE } from "./lib/lessonSync";
 import { archivedSource, ARCHIVE_PREFIX } from "./lib/archive";
 import { readPlace, writePlace, dropSets, packSet, unpackEntries } from "./lib/studyPlace";
 import { CHOICE_KEY, choicesOf, mergedOver, startedLessons, lessonsInCards, onCards, setKeyOf, dealScopeOf } from "./lib/lessonChoice";
-import { testsKeyOf, testsOf, masteredOf, withCardAnswer, PASSED_TARGET, partsOf, dailySwitches } from "./lib/lessonTest";
+import { testsKeyOf, testsOf, masteredOf, withCardAnswer, PASSED_TARGET, partsOf, dailySwitches, withTestLeft } from "./lib/lessonTest";
 import { lessonOfExercises, lessonOfSheet as sheetLessonOf } from "./lib/lessonMastery";
 import { lazyPage } from "./lib/lazyPage";
 import MasteredBadge from "./MasteredBadge";
@@ -1115,7 +1115,15 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   useEffect(() => {
     try { sessionStorage.setItem(pageKey, JSON.stringify({ mode, testLesson })); } catch { /* private window: a reload opens Cards */ }
   }, [pageKey, mode, testLesson]);
+  // Opening a lesson's test from the Lessons page always shows a new one:
+  // a test still under way was left (a closed tab, another course), so it
+  // ends here, before the page draws it (owner, 2026-12-09: "stop with the
+  // carry on test thing, if we leave the test is done and we have to restart
+  // it"; lib/lessonTest.js withTestLeft). A reload of the test page doesn't
+  // come through here, so it stays where you were.
+  const saveTestsRef = useRef(null);
   const openLessonTest = useCallback((id) => {
+    saveTestsRef.current?.((all) => (all[id]?.test ? { ...all, [id]: withTestLeft(all[id]) } : all));
     setTestLesson(id);
     setMode("lessontest");
   }, []);
@@ -1547,6 +1555,18 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
       .catch((e) => console.error("Saving the lesson test failed:", e))
       .finally(() => { testSavesRef.current -= 1; });
   }, [course.id]);
+  saveTestsRef.current = saveLessonTests;
+  // Leaving a lesson's test page for anywhere else ends the test under way
+  // (owner, 2026-12-09, as above): All lessons, the sidebar, another lesson's
+  // test. A reload keeps the page (pageKey), so it doesn't end it.
+  const testPageRef = useRef({ mode, testLesson });
+  useEffect(() => {
+    const was = testPageRef.current;
+    testPageRef.current = { mode, testLesson };
+    if (was.mode !== "lessontest" || !was.testLesson) return;
+    if (mode === "lessontest" && testLesson === was.testLesson) return;
+    saveLessonTests((all) => (all[was.testLesson]?.test ? { ...all, [was.testLesson]: withTestLeft(all[was.testLesson]) } : all));
+  }, [mode, testLesson, saveLessonTests]);
   const mastered = useMemo(() => masteredOf(lessonTests), [lessonTests]);
   const masteredRef = useRef(mastered);
   masteredRef.current = mastered;
@@ -4892,9 +4912,11 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                       style={S.lessonLink}
                       disabled={!added}
                       onClick={() => openLessonTest(lesson.id)}
-                      title={lessonTests[lesson.id]?.test ? "Carry on with this lesson's test" : "Test this lesson"}
+                      title="Test this lesson"
                     >
-                      {lessonTests[lesson.id]?.test ? "Carry on test" : "Test"}
+                      {/* Never "Carry on test": a test left is ended
+                          (openLessonTest), so Test always starts a new one. */}
+                      Test
                     </button>
                     <button
                       data-tour-study={lesson.id}

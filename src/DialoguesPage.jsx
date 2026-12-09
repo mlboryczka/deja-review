@@ -346,10 +346,9 @@ export function TestSentences({ user, keys, since, onNeedKey, start = 1 }) {
   }
   return (
     <div data-test-dialogue onFocus={() => setGoing(true)}>
-      {/* The dialogue's lines have no instruction on a sheet, so the test
-          gives them one, as the sheet's sentences after them have (owner,
-          2026-12-08: the sheet's instruction showed under sentence 1). */}
-      <div style={S.testInstr} data-test-dialogue-instruction>{`Translate these lines of the dialogue into ${P.language}.`}</div>
+      {/* No instruction of its own: the Sentences section has one at its top
+          for all its sentences (LessonTestPage; owner, 2026-12-09: "one
+          fucking instruction at the fucking top!"). */}
       <ol style={S.testItems}>{rows}</ol>
     </div>
   );
@@ -858,7 +857,6 @@ const S = {
   item: { display: "flex", gap: 12, padding: "10px 0", borderBottom: `1px solid ${LINE}` },
   itemNum: { width: 22, flexShrink: 0, paddingTop: 3, fontSize: 12, fontWeight: 700, color: "rgba(3,22,50,0.4)", fontVariantNumeric: "tabular-nums" },
   itemBody: { flex: 1, minWidth: 0 },
-  testInstr: { fontFamily: T.font.serif, fontSize: 14.5, fontStyle: "italic", color: T.color.primary, lineHeight: 1.5, paddingTop: 4 },
   testItems: { listStyle: "none", margin: "10px 0 0", padding: 0 },
   testItem: { display: "flex", alignItems: "baseline", gap: 12, padding: "12px 0", borderTop: `1px solid ${LINE}` },
   testItemNum: { width: 22, flexShrink: 0, fontSize: 12, fontWeight: 700, color: "rgba(3,22,50,0.4)", fontVariantNumeric: "tabular-nums" },

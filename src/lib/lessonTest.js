@@ -587,6 +587,64 @@ function newTestByKind({ lessonId, cards, sectionOf, sheets, dialogue, dialogues
   };
 }
 
+// ── The Sentences section's one instruction (owner, 2026-12-09) ──────────
+// "one fucking instruction at the fucking top!": the section's sentences come
+// from the dialogue, the sheets and the sentence cards, and each sheet's
+// instruction used to head its own sentences, so instructions showed between
+// sentences (and under sentence 1, as the dialogue shows its lines one at a
+// time). Now the section has one instruction at its top, and a sheet's
+// sentences none of their own.
+//
+// Which way a sheet's sentences go: into English where its English line says
+// so ("Translate each sentence into English"), else into the course's
+// language.
+export function sentencesInto(ex) {
+  const m = /\binto (Spanish|French|English)\b/i.exec(String(ex?.english ?? ""));
+  return m && /^english$/i.test(m[1]) ? "English" : null;
+}
+
+// The one instruction: into the course's language, and into English as well
+// where the test has sentences that go that way.
+export function sentencesInstruction(language, someIntoEnglish = false) {
+  return someIntoEnglish
+    ? `Translate each sentence into ${language}, or into English where it is in ${language}.`
+    : `Translate each sentence into ${language}.`;
+}
+
+// What a sheet asks beyond translating, which changes the right answer ("with
+// solo (only)", "speaking to a friend (tú)"), shown under each of its
+// sentences, since the marking reads the sheet's whole instruction and marks
+// an answer that ignores it wrong. It is what follows "into Spanish" (French,
+// English) in the same sentence of the English line, after a comma or a
+// space. What comes after a full stop or a colon only explains ("They mix
+// ser, estar, ir and tener", ": times, dates and ages") and is left out, and
+// so is "quickly". Returned as a sentence: "With solo (only)."
+export function sentenceNote(ex) {
+  const m = /\binto (?:Spanish|French|English)\b([\s\S]*)$/i.exec(String(ex?.english ?? ""));
+  if (!m || !/^[, ]/.test(m[1])) return "";
+  const rest = m[1];
+  let depth = 0, end = rest.length;
+  for (let i = 0; i < rest.length; i++) {
+    const ch = rest[i];
+    if (ch === "(") depth++;
+    else if (ch === ")") depth = Math.max(0, depth - 1);
+    else if (ch === "." && depth === 0 && (i === rest.length - 1 || /\s/.test(rest[i + 1]))) { end = i; break; }
+  }
+  const note = rest.slice(0, end).replace(/^[,\s]+/, "").replace(/^quickly\b,?\s*/i, "").trim();
+  return note ? `${note[0].toUpperCase()}${note.slice(1)}.` : "";
+}
+
+// A lesson's test left before its end (owner, 2026-12-09: "stop with the
+// carry on test thing, if we leave the test is done and we have to restart
+// it"): the test cleared and its attempt ended, as Restart ends one, with no
+// result, so the last result stays as it is. The answers given in it still
+// count on Stats (Attempts, below). A lesson with no test under way is kept
+// as it is.
+export function withTestLeft(cur, now = Date.now()) {
+  if (!cur?.test) return cur;
+  return { ...cur, test: null, att: withAttemptEnded(attemptsOf(cur), now) };
+}
+
 // The parts as a test of its design names them: by kind, Text is Sentences.
 export const partsOf = (design) => (design === "kind"
   ? PARTS.map((p) => (p.id === "text" ? { ...p, label: "Sentences", one: "sentence", many: "sentences" } : p))
