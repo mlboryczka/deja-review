@@ -1624,6 +1624,18 @@ It also holds the two things inline styles can't do: the rules for a short
 card and `.study-column`, both described below. `styles.css` repeats some
 colours as CSS variables, so keep those in step with `T`.
 
+On 2026-12-11 the owner approved a polish of the study screen from the unslop
+design skill, after seeing the screen before and after side by side. The
+study screen keeps its navy, terracotta and paper colours and its fonts, and
+it now follows these rules. Nothing is blurred behind the card. Sidebar
+labels and the card counter are in sentence case ("Cards", "Card 1 of 15"),
+never capitals with wide letter spacing. The main buttons (Show answer, Got
+It) are plain navy with no shadow, and button text is weight 600 at most.
+The speaker, microphone and edit buttons are line icons drawn like the
+sidebar's, never emoji. Spacing is in steps of 4px. The tap hint is 12px at
+75% opacity, so it is readable. Transitions name their properties (colour,
+background, border colour) instead of `all`.
+
 There was no phone layout from 2026-09-29 until 2026-10-27. On 2026-10-27
 the owner asked for an iPhone app in the App Store ("i want it to be a proper
 application"). The phone layout was made for that app. The same layout works
@@ -1677,8 +1689,8 @@ Several of these rules were "fixed" against an assumption and released broken.
   container type draws overflowing content where no scroll bar reaches. In a
   window 460px tall or less, `mainInner` scrolls up and down (`.study-column`
   in `styles.css`), and sideways scrolling is hidden. It scrolls only in such
-  short windows, because a scrolling column cuts off the blurred shapes behind
-  the card at the column's edges, which would show in wide windows.
+  short windows. The reason was that a scrolling column cut off the blurred
+  shapes behind the card, and those shapes were removed on 2026-12-11.
 - **The card is sized by its height, with a minimum and a maximum:**
   `height: 100%`, `minHeight: 170`, `maxHeight: min(375px, 62.5cqw)` and
   `aspectRatio: 1.6 / 1`. So the card is 600×375px at most. Without the
@@ -3753,7 +3765,7 @@ button, Podcasts. Spanish has no Podcasts (owner, 2026-10-22).
     unchanged. Apply, Remove and Revert act on `es_user_cards`
     (`courseOfFeedback`). The owner's feedback list labels the card
     "Spanish".
-  - Editing a card (✏️) works in Spanish. `api/admin-update-card.js` and
+  - Editing a card (the pencil button) works in Spanish. `api/admin-update-card.js` and
     Remove take `course: "es"` and use `es_user_cards`. The edit is logged in
     `es_parse_corrections`.
   - The server's daily status run checks every student's Spanish deck after

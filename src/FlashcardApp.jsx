@@ -5521,8 +5521,6 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
           ) : card ? (
             <div style={S.cardArea}>
               {/* Decorative blur shapes (per Stitch design) */}
-              <div style={S.blurTL} />
-              <div style={S.blurBR} />
 
               <div style={S.cardTopSpacer} />
               <div style={S.cardWrap} onClick={onCardClick} data-tour="card">
@@ -5538,7 +5536,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                           onClick={(e) => { e.stopPropagation(); speakCard(); }}
                           title={`Play ${course.language} pronunciation`}
                         >
-                          🔊
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /></svg>
                         </button>
                         {STT_AVAILABLE && PRONUNCIATION_ENABLED && (
                           <button
@@ -5546,7 +5544,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                             onClick={(e) => { e.stopPropagation(); if (recState === "recording") stopRecording(); else startRecording(); }}
                             title="Record yourself speaking"
                           >
-                            🎤
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><line x1="12" x2="12" y1="19" y2="22" /></svg>
                           </button>
                         )}
                       </div>
@@ -5568,7 +5566,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                           onClick={(e) => { e.stopPropagation(); speakCard(); }}
                           title={`Play ${course.language} pronunciation`}
                         >
-                          🔊
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /></svg>
                         </button>
                       </div>
                     )}
@@ -5581,7 +5579,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                         onClick={(e) => { e.stopPropagation(); setEditingCard(card); }}
                         title="Edit this card"
                       >
-                        ✏️
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /><path d="m15 5 4 4" /></svg>
                       </button>
                     </div>
                     {!showFeedback && <ReportCardButton onReport={reportCard} />}
@@ -6860,7 +6858,7 @@ const S = {
   // bar, so the stage arrows sit in the same column as the lesson arrows.
   sideGroup: { display:"flex", alignItems:"center", width:"100%", padding:"9px 36px 5px 64px", border:"none", background:"transparent", cursor:"pointer", fontFamily:T.font.sans, fontSize:13, fontWeight:600, color:"rgba(3,22,50,0.7)", textAlign:"left", boxSizing:"border-box" },
   sideSubItemActive: { color:T.color.secondary, fontWeight:700, borderRightColor:T.color.secondary, background:"rgba(255,255,255,0.5)" },
-  sideItem: { display:"flex", alignItems:"center", gap:14, padding:"14px 32px", border:"none", borderTopWidth:0, borderTopStyle:"solid", borderTopColor:"transparent", borderBottomWidth:0, borderBottomStyle:"solid", borderBottomColor:"transparent", borderLeftWidth:0, borderLeftStyle:"solid", borderLeftColor:"transparent", borderRightWidth:4, borderRightStyle:"solid", borderRightColor:"transparent", background:"transparent", cursor:"pointer", fontFamily:T.font.sans, fontSize:13, fontWeight:600, color:"rgba(3,22,50,0.6)", textTransform:"uppercase", letterSpacing:"0.1em", textAlign:"left", transition:"all 0.2s" },
+  sideItem: { display:"flex", alignItems:"center", gap:14, padding:"12px 32px", border:"none", borderTopWidth:0, borderTopStyle:"solid", borderTopColor:"transparent", borderBottomWidth:0, borderBottomStyle:"solid", borderBottomColor:"transparent", borderLeftWidth:0, borderLeftStyle:"solid", borderLeftColor:"transparent", borderRightWidth:4, borderRightStyle:"solid", borderRightColor:"transparent", background:"transparent", cursor:"pointer", fontFamily:T.font.sans, fontSize:14, fontWeight:500, color:"rgba(3,22,50,0.6)", textAlign:"left", transition:"background-color 0.15s, color 0.15s, border-color 0.15s" },
   // Minimized: the item is just its icon, centred in the rail. The right-edge
   // marker still shows which page you are on.
   sideItemMin: { justifyContent:"center", padding:"14px 0", gap:0 },
@@ -6989,14 +6987,12 @@ const S = {
   // spacer stays 46 and cardArea's `safe center` places the card, so resting
   // geometry at every window height is untouched.
   cardTopSpacer: { flex:"0 2 46px", minHeight:0, width:"100%", pointerEvents:"none" },
-  blurTL: { position:"absolute", top:-60, left:-60, width:360, height:360, background:"rgba(3,22,50,0.04)", borderRadius:"50%", filter:"blur(60px)", pointerEvents:"none", zIndex:0 },
-  blurBR: { position:"absolute", bottom:60, right:-60, width:360, height:360, background:"rgba(156,66,52,0.05)", borderRadius:"50%", filter:"blur(60px)", pointerEvents:"none", zIndex:0 },
 
   // ── Card content (eyebrow, hint, audio circles, hover actions) ────
-  cardHint: { position:"absolute", bottom:14, left:"50%", transform:"translateX(-50%)", fontSize:10, color:T.color.onSurfaceVariant, fontFamily:T.font.sans, fontStyle:"italic", opacity:0.45 },
+  cardHint: { position:"absolute", bottom:14, left:"50%", transform:"translateX(-50%)", fontSize:12, color:T.color.onSurfaceVariant, fontFamily:T.font.sans, opacity:0.75 },
   cardAudio: { display:"flex", gap:14, marginTop:20, justifyContent:"center" },
   cardVoiceNote: { marginTop:10, fontSize:13, opacity:0.75, textAlign:"center" },
-  cardAudioBtn: { width:52, height:52, display:"flex", alignItems:"center", justifyContent:"center", border:"none", borderRadius:"50%", background:T.color.surfaceLow, cursor:"pointer", fontSize:20, color:T.color.primary, transition:"all 0.15s" },
+  cardAudioBtn: { width:52, height:52, display:"flex", alignItems:"center", justifyContent:"center", border:"none", borderRadius:"50%", background:T.color.surfaceLow, cursor:"pointer", fontSize:20, color:T.color.primary, transition:"background-color 0.15s, color 0.15s, border-color 0.15s" },
   cardAudioMic: { background:T.color.surfaceLow, color:T.color.secondary },
   cardAudioMicActive: { background:T.color.secondary, color:T.color.onSecondary, animation:"pulse 1.2s infinite" },
   // The pencil, the flag and the ⓘ are matching 30px circles 14px in from the
@@ -7017,8 +7013,8 @@ const S = {
   reviewMarkNotice: { position:"absolute", top:8, left:"50%", transform:"translateX(-50%)", zIndex:5, maxWidth:"calc(100% - 32px)", padding:"8px 16px", borderRadius:T.radius.lg, background:T.color.errorContainer, color:T.color.onErrorContainer, fontSize:14, fontFamily:T.font.sans, fontWeight:600, textAlign:"center", boxShadow:"0 2px 8px rgba(0,0,0,0.12)" },
   flipHint: { fontSize:11.5, color:T.color.onSurfaceVariant, fontFamily:T.font.sans, margin:"10px 0 0", textAlign:"center" },
   actionRow: { display:"flex", gap:12, justifyContent:"center", marginTop:0, marginBottom:0, width:"100%", maxWidth:420, alignSelf:"center", flexShrink:0 },
-  actionAgainRect: { flex:1, display:"flex", alignItems:"center", justifyContent:"center", gap:8, padding:"13px 24px", border:"1px solid rgba(3,22,50,0.1)", borderRadius:T.radius.md, background:"transparent", color:T.color.onSurfaceVariant, fontSize:14, fontWeight:700, cursor:"pointer", fontFamily:T.font.sans, letterSpacing:"-0.01em", transition:"all 0.15s" },
-  actionGotRect: { flex:1, display:"flex", alignItems:"center", justifyContent:"center", gap:8, padding:"13px 24px", border:"none", borderRadius:T.radius.md, background:T.gradient.ink, color:T.color.onPrimary, fontSize:14, fontWeight:700, cursor:"pointer", fontFamily:T.font.sans, letterSpacing:"-0.01em", boxShadow:"0 8px 24px rgba(3,22,50,0.15)", transition:"all 0.15s" },
+  actionAgainRect: { flex:1, display:"flex", alignItems:"center", justifyContent:"center", gap:8, padding:"12px 24px", border:"1px solid rgba(3,22,50,0.1)", borderRadius:T.radius.md, background:"transparent", color:T.color.onSurfaceVariant, fontSize:14, fontWeight:600, cursor:"pointer", fontFamily:T.font.sans, transition:"background-color 0.15s, color 0.15s, border-color 0.15s" },
+  actionGotRect: { flex:1, display:"flex", alignItems:"center", justifyContent:"center", gap:8, padding:"12px 24px", border:"none", borderRadius:T.radius.md, background:T.color.primary, color:T.color.onPrimary, fontSize:14, fontWeight:600, cursor:"pointer", fontFamily:T.font.sans, transition:"background-color 0.15s, color 0.15s, border-color 0.15s" },
 
   // ── Info tooltip (ⓘ keyboard shortcuts) ───────────────────────────
   infoWrap: { position:"absolute", bottom:14, right:14, zIndex:5 },
@@ -7036,7 +7032,7 @@ const S = {
   topBarLeft: { display:"flex", alignItems:"center", gap:12, flex:1, minWidth:0 },
   // Chip-style toggle button — used in the study filter row in place of
   // raw checkboxes. Same pill shape as catBtn but with an active state.
-  chipToggle: { padding:"6px 13px", borderWidth:1, borderStyle:"solid", borderColor:T.color.outlineGhost, borderRadius:T.radius.full, background:"transparent", cursor:"pointer", fontSize:11, fontFamily:T.font.sans, color:T.color.onSurfaceVariant, fontWeight:500, letterSpacing:"0.02em", transition:"all 0.15s" },
+  chipToggle: { padding:"6px 12px", borderWidth:1, borderStyle:"solid", borderColor:T.color.outlineGhost, borderRadius:T.radius.full, background:"transparent", cursor:"pointer", fontSize:11, fontFamily:T.font.sans, color:T.color.onSurfaceVariant, fontWeight:500, letterSpacing:"0.02em", transition:"background-color 0.15s, color 0.15s, border-color 0.15s" },
   chipToggleA: { background:T.color.primary, color:T.color.onPrimary, borderColor:T.color.primary, fontWeight:600 },
   // Sits inside the scrolling chip row, so it must not wrap on its own either.
   typeGroup: { display:"flex", gap:2, padding:3, background:T.color.surfaceLow, borderRadius:T.radius.md, flexShrink:0 },
@@ -7053,7 +7049,7 @@ const S = {
   pageHeadFlag: { marginTop:12 },
   // Podcasts: the flag in the page's top-right corner.
   cornerFlag: { position:"absolute", top:14, right:24, zIndex:25 },
-  gearBtn: { width:34, height:34, display:"flex", alignItems:"center", justifyContent:"center", padding:0, borderWidth:1, borderStyle:"solid", borderColor:"rgba(3,22,50,0.08)", borderRadius:T.radius.full, background:"transparent", color:T.color.onSurfaceVariant, cursor:"pointer", transition:"all 0.15s" },
+  gearBtn: { width:34, height:34, display:"flex", alignItems:"center", justifyContent:"center", padding:0, borderWidth:1, borderStyle:"solid", borderColor:"rgba(3,22,50,0.08)", borderRadius:T.radius.full, background:"transparent", color:T.color.onSurfaceVariant, cursor:"pointer", transition:"background-color 0.15s, color 0.15s, border-color 0.15s" },
   gearBtnA: { background:T.color.surfaceLowest, color:T.color.primary, borderColor:"rgba(3,22,50,0.22)", boxShadow:T.shadow.focus },
   settingsMenu: { position:"absolute", top:"calc(100% + 10px)", right:0, width:344, background:T.color.surfaceLowest, borderRadius:T.radius.xl, border:"1px solid rgba(3,22,50,0.08)", boxShadow:T.shadow.modal, padding:"6px 0", zIndex:40, fontFamily:T.font.sans },
   settingsSec: { padding:"14px 18px" },
@@ -7065,12 +7061,12 @@ const S = {
   settingsLabel: { fontSize:13, fontWeight:600, color:T.color.primary },
   dirBtn: { padding:"5px 12px", border:"none", borderRadius:T.radius.sm, background:"transparent", cursor:"pointer", fontSize:11, fontFamily:T.font.sans, color:T.color.onSurfaceVariant, fontWeight:500 },
   dirBtnA: { background:T.color.surfaceLowest, color:T.color.primary, fontWeight:600, boxShadow:T.shadow.focus },
-  counter: { textAlign:"center", fontSize:11, color:T.color.onSurfaceVariant, fontFamily:T.font.sans, letterSpacing:"0.05em", textTransform:"uppercase", fontWeight:500 },
+  counter: { textAlign:"center", fontSize:12, color:T.color.onSurfaceVariant, fontFamily:T.font.sans, fontWeight:400, fontVariantNumeric:"tabular-nums" },
   counterBreakdown: { opacity:0.7 },
   // Unavailable keeps the shape and drops the fill, so the row never shifts
   // and the control still reads as a control rather than a ghost of one.
   backBtnOff: { background:"transparent", color:T.color.onSurfaceVariant, borderColor:"rgba(3,22,50,0.07)", boxShadow:"none", cursor:"default" },
-  backBtn: { display:"flex", alignItems:"center", gap:6, padding:"6px 14px 6px 11px", background:T.color.surfaceLowest, borderWidth:1, borderStyle:"solid", borderColor:"rgba(3,22,50,0.22)", borderRadius:T.radius.full, cursor:"pointer", fontSize:11.5, color:T.color.onSurface, fontFamily:T.font.sans, fontWeight:700, letterSpacing:"0.01em", boxShadow:"0 1px 3px rgba(3,22,50,0.07)", transition:"all 0.15s" },
+  backBtn: { display:"flex", alignItems:"center", gap:6, padding:"6px 12px", background:T.color.surfaceLowest, borderWidth:1, borderStyle:"solid", borderColor:"rgba(3,22,50,0.22)", borderRadius:T.radius.full, cursor:"pointer", fontSize:12, color:T.color.onSurface, fontFamily:T.font.sans, fontWeight:500, letterSpacing:"0.01em", boxShadow:"0 1px 3px rgba(3,22,50,0.07)", transition:"background-color 0.15s, color 0.15s, border-color 0.15s" },
   // flex:0 1 auto — the card shrinks on short windows but never grows to fill
   // the page. Letting it grow is what pushed the buttons down to the bottom
   // edge and left a gulf in the middle; cardArea now centres the card and its
