@@ -33,7 +33,7 @@ export default [
   { prompt: "My dad is at the bookstore too.", answer: "Mi papá también está en la librería.", also: ["Mi papá está en la librería también.","Mi padre también está en la librería.","Mi padre está en la librería también."], words: ["mi papá / mi padre","también","la librería"] },
   { prompt: "Thank you very much. Your bookstore is very beautiful. (usted)", answer: "Muchas gracias. Su librería es muy bonita.", words: ["Muchas gracias","la librería","bonito"] },
   { prompt: "My sister has six books about Mexico.", answer: "Mi hermana tiene seis libros sobre México.", words: ["una hermana","seis","un libro","sobre"] },
-  { prompt: "Those seven books over there are my dad's.", answer: "Aquellos siete libros son de mi papá.", also: ["Aquellos siete libros son de mi padre."], words: ["siete","un libro","mi papá / mi padre"] },
+  { prompt: "My dad is going to take those seven books.", answer: "Mi papá va a llevar esos siete libros.", also: ["Mi padre va a llevar esos siete libros.","Mi papá va a llevar aquellos siete libros.","Mi padre va a llevar aquellos siete libros."], words: ["siete","un libro","mi papá / mi padre"] },
   { prompt: "My dad has eight sisters.", answer: "Mi papá tiene ocho hermanas.", also: ["Mi padre tiene ocho hermanas."], words: ["mi papá / mi padre","ocho","una hermana"] },
   { prompt: "The bookstore has been in the city for ten years.", answer: "La librería está en la ciudad desde hace diez años.", words: ["la librería","la ciudad","diez"] },
   { prompt: "The salesman's earphones are wireless.", answer: "Los audífonos del vendedor son inalámbricos.", words: ["los audífonos","el vendedor","inalámbrico"] },
