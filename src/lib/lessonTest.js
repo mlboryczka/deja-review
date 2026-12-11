@@ -716,6 +716,21 @@ export function scoreTest(test, answerOf = () => null) {
   return { parts, complete, passed, failed, ...(lost ? { failedPart: lost[0] } : null) };
 }
 
+// What the Test over card says when a part can no longer pass (owner,
+// 2026-12-11, from a mockup): "That was your fifth wrong sentence, so you
+// can't reach the 16 you need." Past the twentieth, the count as a number.
+const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth", "twentieth"];
+export function endingLine(score, design = "source") {
+  const id = score?.failedPart;
+  const p = score?.parts?.[id];
+  const part = partsOf(design).find((x) => x.id === id);
+  if (!p || !part) return "Too many answers were wrong to pass.";
+  const wrong = p.answered - p.right;
+  const nth = ORDINALS[wrong - 1];
+  const first = nth ? `That was your ${nth} wrong ${part.one}` : `That makes ${wrong} wrong ${part.many}`;
+  return `${first}, so you can’t reach the ${needed(p.total)} you need.`;
+}
+
 // The figure each part needs: 16 of 20.
 export const needed = (total) => Math.ceil(PASS_AT * total - 1e-9);
 

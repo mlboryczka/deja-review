@@ -24,9 +24,10 @@
 //   exercisesPack, dialoguesPack  the Exercises and Dialogues pages' packs
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { T } from "./theme";
 import { DIALOGUE_PREFIX } from "./lib/dialogueRounds.js";
-import { PER_PART, newTest, scoreTest, toAsk, needed, withoutTextItems, allAsked, partsOf, inSection, BY_KIND, attemptsOf, withAttemptStarted, withFinish, sectionPools, sentencesInto, sentencesInstruction, sentenceNote } from "./lib/lessonTest.js";
+import { PER_PART, newTest, scoreTest, toAsk, needed, withoutTextItems, allAsked, partsOf, inSection, BY_KIND, attemptsOf, withAttemptStarted, withFinish, endingLine, sectionPools, sentencesInto, sentencesInstruction, sentenceNote } from "./lib/lessonTest.js";
 import { useExerciseAnswers, testAnswer, TestExerciseItems, setExercisesPack } from "./ExercisesPage";
 import { useDialogueRows, testSentenceAnswer, latestSentenceAnswer, TestSentences, setDialoguesPack } from "./DialoguesPage";
 import MasteredBadge from "./MasteredBadge";
@@ -35,6 +36,11 @@ const LINE = "rgba(3,22,50,0.07)";
 const GREEN = "#2f6f5e";
 const RED = "#a3412e";
 const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+// How long the Test over card stays before the result, and how long the card,
+// the grey and the page take to fade (the same in styles.css,
+// "The lesson test's Test over card").
+export const ENDING_MS = 5000;
+const FADE_MS = 450;
 const dayOf = (iso) => new Date(iso).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
 
 export default function LessonTestPage({ side, user, lesson, tests, saveTests, cards, sectionOf, direction, testCards, onBack, onNeedKey }) {
@@ -56,20 +62,75 @@ export default function LessonTestPage({ side, user, lesson, tests, saveTests, c
     : testAnswer(exStore, k, test?.started));
   const score = test ? scoreTest(test, answerOf) : null;
 
-  // A test answered in full, or one a part can no longer pass, is finished:
-  // its result is kept and the test cleared, once.
+  // A test answered in full is finished at once: its result is kept and the
+  // test cleared, once. A test a part can no longer pass ends too (owner,
+  // 2026-12-08), but not with a jump straight to the result while you are
+  // typing the next answer (owner, 2026-12-11: "we need to give the user some
+  // notification, not just an abrupt jump"): the screen greys out and a
+  // "Test over" card says why, for ENDING_MS or until See result, then the
+  // card, the grey and the test fade out together and the result fades in
+  // (owner: "the elements need to appear and disappear in sync").
   const finishing = useRef(null);
-  useEffect(() => {
-    if (!test || !(score?.complete || score?.failed) || finishing.current === test.started) return;
-    finishing.current = test.started;
+  const scoreRef = useRef(score);
+  scoreRef.current = score;
+  const testRef = useRef(test);
+  testRef.current = test;
+  const finish = () => {
+    const t = testRef.current;
+    if (!t || finishing.current === t.started) return;
+    finishing.current = t.started;
+    const sc = scoreRef.current;
     saveTests((all) => {
       const cur = all[lesson.id] || {};
-      if (cur.test?.started !== test.started) return all;
+      if (cur.test?.started !== t.started) return all;
       // The result kept, the attempt ended, and a failed retest after a pass
       // asking for the daily cards back (lib/lessonTest.js withFinish).
-      return { ...all, [lesson.id]: withFinish(cur, score, test.design, Date.now()) };
+      return { ...all, [lesson.id]: withFinish(cur, sc, t.design, Date.now()) };
     });
+  };
+  // { started, line, phase: "in" | "out" } while the Test over card shows.
+  const [ending, setEnding] = useState(null);
+  const [resultFadesIn, setResultFadesIn] = useState(false);
+  useEffect(() => {
+    if (!test || finishing.current === test.started) return;
+    if (score?.complete) finish();
+    else if (score?.failed && ending?.started !== test.started) {
+      setEnding({ started: test.started, line: endingLine(score, test.design), phase: "in" });
+    }
   });
+  const showEnding = !!(ending && test && ending.started === test.started);
+  useEffect(() => {
+    if (!ending) return undefined;
+    if (ending.phase === "in") {
+      const t = setTimeout(() => setEnding((e) => (e === ending ? { ...e, phase: "out" } : e)), ENDING_MS);
+      return () => clearTimeout(t);
+    }
+    // Faded out: the result is kept, the page goes back to its top and
+    // fades in with it.
+    const t = setTimeout(() => {
+      finish();
+      setEnding(null);
+      setResultFadesIn(true);
+      if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    }, FADE_MS);
+    return () => clearTimeout(t);
+    // finish reads the latest test and score through refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ending]);
+  // While the card shows, the answer being typed loses the cursor and the
+  // test can't be answered or left from the keyboard.
+  const pageRef = useRef(null);
+  const cardRef = useRef(null);
+  useEffect(() => {
+    const el = pageRef.current;
+    if (!el) return undefined;
+    if (!showEnding) { el.inert = false; return undefined; }
+    if (el.contains(document.activeElement)) document.activeElement.blur();
+    el.inert = true;
+    cardRef.current?.focus({ preventScroll: true });
+    return () => { el.inert = false; };
+  }, [showEnding]);
+  const seeResult = () => setEnding((e) => (e && e.phase === "in" ? { ...e, phase: "out" } : e));
 
   const start = () => {
     const t = newTest({
@@ -173,7 +234,12 @@ export default function LessonTestPage({ side, user, lesson, tests, saveTests, c
 
   return (
     <div style={S.scroll} data-lesson-test-page={lesson.id} ref={scrollRef} onScroll={keepScroll}>
-      <div style={S.page}>
+      <div
+        ref={pageRef}
+        style={S.page}
+        className={showEnding && ending.phase === "out" ? "lesson-test-fade-out" : resultFadesIn && !test ? "lesson-test-fade-in" : undefined}
+        onAnimationEnd={(e) => { if (e.target === e.currentTarget && e.animationName === "lesson-test-fade-in") setResultFadesIn(false); }}
+      >
         <button type="button" style={S.back} onClick={onBack} data-lesson-test-back>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
           All lessons
@@ -248,10 +314,34 @@ export default function LessonTestPage({ side, user, lesson, tests, saveTests, c
                 </section>
               );
             })}
-            {(score.complete || score.failed) && <p style={S.note}>Working out your result…</p>}
+            {(score.complete || score.failed) && !showEnding && <p style={S.note}>Working out your result…</p>}
           </>
         )}
       </div>
+      {showEnding && createPortal(
+        <div className={ending.phase === "out" ? "lesson-test-veil-out" : "lesson-test-veil-in"} style={S.veil} data-lesson-test-ending={ending.phase}>
+          <div
+            ref={cardRef}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="lesson-test-ending-title"
+            aria-describedby="lesson-test-ending-line"
+            tabIndex={-1}
+            className={ending.phase === "out" ? "lesson-test-card-out" : "lesson-test-card-in"}
+            style={S.endCard}
+          >
+            <div style={S.endBody}>
+              <div style={S.endText}>
+                <div id="lesson-test-ending-title" style={S.endTitle}>Test over</div>
+                <div id="lesson-test-ending-line" data-lesson-test-ending-line>{ending.line}</div>
+              </div>
+              <button type="button" style={S.endButton} onClick={seeResult} data-lesson-test-see-result>See result</button>
+            </div>
+            <div className="lesson-test-countdown" style={{ ...S.endBar, animationDuration: `${ENDING_MS}ms` }} />
+          </div>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }
@@ -471,6 +561,15 @@ function ResultCard({ result, lessonTitle }) {
 }
 
 const S = {
+  // The Test over card (owner, 2026-12-11, from a mockup): the screen greyed
+  // out, the card in its middle, a bar under it running down to the result.
+  veil: { position: "fixed", inset: 0, zIndex: 1100, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, background: "rgba(40,40,44,0.45)", boxSizing: "border-box" },
+  endCard: { width: "min(600px, 100%)", background: "#fff4f2", borderWidth: 1, borderStyle: "solid", borderColor: "#f0c5bf", borderRadius: 14, overflow: "hidden", outline: "none", fontFamily: T.font.sans, color: T.color.onSurface, boxShadow: T.shadow.modal },
+  endBody: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "18px 26px", padding: 34, fontSize: 16.5, lineHeight: 1.5 },
+  endText: { flex: "1 1 260px", minWidth: 0 },
+  endTitle: { fontFamily: T.font.serif, fontSize: 24, fontWeight: 600, lineHeight: 1.5, color: T.color.error, marginBottom: 4 },
+  endButton: { padding: "13px 22px", border: "none", borderRadius: T.radius.md, background: T.gradient.ink, color: T.color.onPrimary, fontFamily: T.font.sans, fontWeight: 700, fontSize: 14.5, cursor: "pointer", whiteSpace: "nowrap" },
+  endBar: { height: 4, background: T.color.error, transformOrigin: "left" },
   scroll: { flex: 1, minHeight: 0, overflowY: "auto", boxSizing: "border-box" },
   page: { maxWidth: 760, margin: "0 auto", padding: "36px 32px 90px", boxSizing: "border-box", fontFamily: T.font.sans, color: T.color.onSurface },
   back: { display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 14px 6px 11px", marginBottom: 18, background: "transparent", borderWidth: 1, borderStyle: "solid", borderColor: LINE, borderRadius: T.radius.full, cursor: "pointer", fontFamily: T.font.sans, fontSize: 11.5, color: T.color.onSurface, fontWeight: 700, letterSpacing: "0.01em" },

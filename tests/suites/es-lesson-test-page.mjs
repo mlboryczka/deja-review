@@ -178,7 +178,33 @@ try {
   ck("4 wrong of 20 in Vocab: the test goes on", (await page.$("[data-lesson-test-result]")) === null);
   await page.click("[data-test-card-dontknow]");
   await page.click("[data-test-card-next]");
-  await page.waitForSelector("[data-lesson-test-result]", { timeout: 5000 });
+  // Owner, 2026-12-11: "we need to give the user some notification, not just
+  // an abrupt jump". The screen greys out and a Test over card says why, for
+  // 5 seconds, before the result.
+  await page.waitForSelector("[data-lesson-test-ending='in']", { timeout: 5000 });
+  const ending = await page.evaluate(() => {
+    const el = document.querySelector("[data-lesson-test-ending]");
+    const st = getComputedStyle(el);
+    const page = document.querySelector("[data-lesson-test-page] > div");
+    return {
+      line: document.querySelector("[data-lesson-test-ending-line]")?.textContent,
+      fixed: st.position === "fixed" && st.top === "0px" && st.left === "0px",
+      covers: el.getBoundingClientRect().width === innerWidth && el.getBoundingClientRect().height === innerHeight,
+      inert: page?.inert === true,
+      typing: document.activeElement?.matches?.("input, textarea") || false,
+      result: !!document.querySelector("[data-lesson-test-result]"),
+    };
+  });
+  ck("the 5th wrong greys out the screen with a Test over card", ending.fixed && ending.covers, JSON.stringify(ending));
+  ck("which says why the test is over", ending.line === "That was your fifth wrong card, so you can’t reach the 16 you need.", ending.line);
+  ck("the test behind it can't be typed in", ending.inert && !ending.typing, JSON.stringify(ending));
+  ck("and the result isn't shown yet", !ending.result);
+  await page.waitForTimeout(3000);
+  ck("the card is still there 3 seconds later", (await page.getAttribute("[data-lesson-test-ending]", "data-lesson-test-ending").catch(() => null)) === "in");
+  await page.waitForSelector("[data-lesson-test-result]", { timeout: 6000 });
+  // The card, the grey and the test fade out together, then the result in.
+  const gone = await page.evaluate(() => ({ card: !!document.querySelector("[data-lesson-test-ending]"), page: document.querySelector("[data-lesson-test-page] > div")?.inert }));
+  ck("then the card goes and the result shows", !gone.card && gone.page === false, JSON.stringify(gone));
   const res = await page.getAttribute("[data-lesson-test-result]", "data-lesson-test-result");
   const why = await page.textContent("[data-lesson-test-stopped]").catch(() => "");
   ck("the 5th wrong ends it at once as Not passed", res === "not-passed", res);

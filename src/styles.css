@@ -269,3 +269,29 @@ html.phone [data-lesson-panel] > [data-tour="notes"] {
 html.phone main {
   padding-bottom: env(safe-area-inset-bottom);
 }
+
+/* ───────────────────────────────────────────────────────────────────────
+   The lesson test's Test over card (src/LessonTestPage.jsx)
+   ─────────────────────────────────────────────────────────────────────── */
+/* Owner, 2026-12-11: "the animation needs to be smooth and the elements need
+   to appear and disappear in sync". The grey and the card come in together,
+   with one length and one easing, and go out together with the test page
+   behind them; then the result fades in. The bar under the card runs down
+   for as long as the card stays (ENDING_MS, set on the element). The fade's
+   length is FADE_MS in LessonTestPage.jsx. Only opacity and transform move,
+   so nothing jumps while it plays. */
+@keyframes lesson-test-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lesson-test-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes lesson-test-card-in { from { opacity: 0; transform: translateY(14px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes lesson-test-card-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-6px) scale(0.99); } }
+@keyframes lesson-test-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.lesson-test-veil-in { animation: lesson-test-in 450ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.lesson-test-card-in { animation: lesson-test-card-in 450ms cubic-bezier(0.22, 1, 0.36, 1) both; will-change: opacity, transform; }
+.lesson-test-veil-out, .lesson-test-fade-out { animation: lesson-test-out 450ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+.lesson-test-card-out { animation: lesson-test-card-out 450ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+.lesson-test-fade-in { animation: lesson-test-in 450ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+.lesson-test-countdown { animation-name: lesson-test-countdown; animation-timing-function: linear; animation-fill-mode: both; }
+@media (prefers-reduced-motion: reduce) {
+  .lesson-test-card-in, .lesson-test-card-out { animation-name: lesson-test-in; }
+  .lesson-test-card-out { animation-name: lesson-test-out; }
+}

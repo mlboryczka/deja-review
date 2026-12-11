@@ -18,7 +18,7 @@
 // No browser and no network.
 
 import { checker } from "../check.mjs";
-import { allAsked, needsTheText, withoutTextItems, newTest, scoreTest, needed, spreadPick, spreadIndexes, withCardAnswer, toAsk, masteredOf, resultOf, PER_PART, repeats, cardTexts, itemTexts, isWordList, isPhrase } from "../../src/lib/lessonTest.js";
+import { allAsked, needsTheText, withoutTextItems, newTest, scoreTest, needed, spreadPick, spreadIndexes, withCardAnswer, toAsk, masteredOf, resultOf, endingLine, PER_PART, repeats, cardTexts, itemTexts, isWordList, isPhrase } from "../../src/lib/lessonTest.js";
 import { EXERCISES_BY_ID } from "../../src/data/exercises/es/index.js";
 import { DIALOGUE_OF, DIALOGUES_BY_ID } from "../../src/data/exercises/es/dialogues.js";
 import { findItem } from "../../src/lib/exerciseMarking.js";
@@ -194,6 +194,11 @@ console.log("\nScoring");
   const stoppedAt = resultOf(five, Date.parse("2026-12-08T10:00:00Z"), "kind");
   ck("its result is Not passed and says where it stopped", stoppedAt.passed === false && stoppedAt.stopped === "grammar" && stoppedAt.answered.grammar === 5);
   ck("a test answered in full keeps no stopping point", !("stopped" in resultOf(weak)));
+  // Owner, 2026-12-11: the Test over card says why before the result shows.
+  ck("the Test over card names the fifth wrong answer", endingLine(five, "source") === "That was your fifth wrong exercise item, so you can’t reach the 16 you need.", endingLine(five, "source"));
+  const textFive = { failedPart: "text", parts: { text: { total: 20, answered: 16, right: 11 } } };
+  ck("in a test by kind, a wrong sentence is a sentence", endingLine(textFive, "kind") === "That was your fifth wrong sentence, so you can’t reach the 16 you need.", endingLine(textFive, "kind"));
+  ck("a small part names its own figure", endingLine({ failedPart: "words", parts: { words: { total: 5, answered: 1, right: 0 } } }, "kind") === "That was your first wrong card, so you can’t reach the 4 you need.");
   const marking = scoreTest(t, (k) => (k.startsWith("i") ? (Number(k.slice(1)) < 4 ? { verdict: "wrong" } : Number(k.slice(1)) < 8 ? { pending: true } : null) : null));
   ck("answers still being marked don't count as wrong", !marking.failed);
   const w = withCardAnswer({ cards: [{ k: "1:fr" }] }, "1:fr", true);
