@@ -377,7 +377,7 @@ const S = {
   // window, so on a single scroll the pronoun rules — the ones people are
   // actually stuck on — sit below the fold every time the panel opens.
   tabs: { display: "flex", gap: 2, padding: "0 12px", flexShrink: 0, borderBottom: "1px solid rgba(3,22,50,0.06)", overflowX: "auto", scrollbarWidth: "none" },
-  tab: { appearance: "none", border: "none", background: "transparent", cursor: "pointer", fontFamily: T.font.sans, fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: T.color.onSurfaceVariant, padding: "11px 9px 9px", whiteSpace: "nowrap", borderBottom: "2px solid transparent", marginBottom: -1 },
+  tab: { appearance: "none", border: "none", background: "transparent", cursor: "pointer", fontFamily: T.font.sans, fontSize: 10, fontWeight: 600, color: T.color.onSurfaceVariant, padding: "12px 8px 8px", whiteSpace: "nowrap", borderBottom: "2px solid transparent", marginBottom: -1 },
   tabOn: { color: T.color.secondary, borderBottom: `2px solid ${T.color.secondary}` },
 
   body: { flex: 1, minHeight: 0, overflowY: "auto", padding: "18px 20px 34px" },
@@ -388,27 +388,27 @@ const S = {
   pdfBody: { flex: 1, minHeight: 0, overflowY: "auto", background: "rgba(3,22,50,0.06)" },
   pdfPages: { display: "flex", flexDirection: "column", gap: 6 },
   pdfPage: { display: "block", width: "100%", height: "auto", background: "#fff" },
-  pdfStatus: { fontSize: 12.5, lineHeight: 1.5, color: T.color.onSurfaceVariant, margin: 0, padding: "18px 20px" },
+  pdfStatus: { fontSize: 13, lineHeight: 1.5, color: T.color.onSurfaceVariant, margin: 0, padding: "18px 20px" },
 
   // The one sentence saying what this section is for. Louder than a note:
   // several sections were tables with nothing telling you what to do.
-  lead: { fontSize: 13.5, lineHeight: 1.5, color: T.color.onSurface, fontWeight: 500, margin: "0 0 16px" },
-  note: { fontSize: 12.5, lineHeight: 1.5, color: T.color.onSurfaceVariant, margin: "0 0 12px" },
-  strong: { color: T.color.onSurface, fontWeight: 700 },
+  lead: { fontSize: 14, lineHeight: 1.5, color: T.color.onSurface, fontWeight: 500, margin: "0 0 16px" },
+  note: { fontSize: 13, lineHeight: 1.5, color: T.color.onSurfaceVariant, margin: "0 0 12px" },
+  strong: { color: T.color.onSurface, fontWeight: 600 },
 
-  subH: { fontSize: 10, fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: T.color.onSurface, margin: "0 0 9px" },
+  subH: { fontSize: 10, fontWeight: 600, color: T.color.onSurface, margin: "0 0 9px" },
   subHSpaced: { marginTop: 24 },
 
   list: { margin: "0 0 16px", paddingLeft: 16 },
-  li: { fontSize: 12.5, lineHeight: 1.55, color: T.color.onSurface, marginBottom: 7 },
+  li: { fontSize: 13, lineHeight: 1.55, color: T.color.onSurface, marginBottom: 7 },
   // An example carried by the bullet it proves, parenthesised so it reads as
   // an aside to the rule rather than as another rule.
-  liEx: { display: "block", marginTop: 6, fontSize: 12.5, fontWeight: 400, color: T.color.onSurfaceVariant },
-  egLabel: { fontSize: 9.5, fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: T.color.onSurfaceVariant, marginRight: 7 },
+  liEx: { display: "block", marginTop: 6, fontSize: 13, fontWeight: 400, color: T.color.onSurfaceVariant },
+  egLabel: { fontSize: 10, fontWeight: 600, color: T.color.onSurfaceVariant, marginRight: 7 },
 
-  formsLabel: { fontSize: 9.5, fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: T.color.onSurfaceVariant, margin: "14px 0 6px" },
-  forms: { fontSize: 13, lineHeight: 1.7, color: T.color.onSurface, fontWeight: 600, margin: "0 0 16px", paddingLeft: 11, borderLeft: "2px solid rgba(156,66,52,0.34)" },
-  formsDot: { color: T.color.onSurfaceVariant, fontWeight: 400, padding: "0 3px" },
+  formsLabel: { fontSize: 10, fontWeight: 600, color: T.color.onSurfaceVariant, margin: "14px 0 6px" },
+  forms: { fontSize: 13, lineHeight: 1.7, color: T.color.onSurface, fontWeight: 600, margin: "0 0 16px", paddingLeft: 12, borderLeft: "2px solid rgba(156,66,52,0.34)" },
+  formsDot: { color: T.color.onSurfaceVariant, fontWeight: 400, padding: "0 4px" },
 
   // A table is its own object: space around it, so it does not bleed into the
   // block below. No closing line (see Block). The paradigms are the widest
@@ -418,8 +418,8 @@ const S = {
   tableDense: { fontSize: 12 },
   // The caption names the table, the headers name its columns. They sit one
   // above the other, so they must not look like the same thing.
-  caption: { fontSize: 11, fontWeight: 700, letterSpacing: "0.01em", color: T.color.onSurface, paddingBottom: 8 },
-  th: { fontSize: 9.5, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: T.color.onSurfaceVariant, textAlign: "left", padding: "0 10px 6px 0", borderBottom: "1px solid rgba(3,22,50,0.08)", whiteSpace: "nowrap" },
+  caption: { fontSize: 11, fontWeight: 600, letterSpacing: "0.01em", color: T.color.onSurface, paddingBottom: 8 },
+  th: { fontSize: 10, fontWeight: 600, color: T.color.onSurfaceVariant, textAlign: "left", padding: "0 10px 6px 0", borderBottom: "1px solid rgba(3,22,50,0.08)", whiteSpace: "nowrap" },
   // The French is the thing you came to look at, so it carries the weight.
   tdKey: { padding: "6px 10px 6px 0", color: T.color.onSurface, fontWeight: 600, whiteSpace: "nowrap", verticalAlign: "top" },
   td: { padding: "6px 10px 6px 0", color: T.color.onSurfaceVariant, verticalAlign: "top" },

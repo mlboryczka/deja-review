@@ -49,7 +49,7 @@ export const T = {
 
   // The "Midnight Gradient" — primary CTA background, never a flat hex
   gradient: {
-    ink: "linear-gradient(135deg, #031632 0%, #1a2b48 100%)",
+    ink: "#031632",
   },
 
   font: {
@@ -73,7 +73,7 @@ export const T = {
     // Subtle card lift
     card: "0 8px 32px rgba(3, 22, 50, 0.06)",
     // CTA with more presence
-    button: "0 8px 24px rgba(3, 22, 50, 0.12)",
+    button: "none",
     // Modals
     modal: "0 20px 60px rgba(3, 22, 50, 0.15)",
     // Small lift for inputs on focus

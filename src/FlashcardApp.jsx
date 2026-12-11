@@ -5157,7 +5157,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                 );
               })()}
               <div style={S.streakCard}>
-                <div style={{fontSize:16}}>🔥</div>
+                <div style={{display:"flex", color:"rgba(253,248,246,0.75)"}}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" /></svg></div>
                 <div style={S.streakNum}>{streak}</div>
                 <div style={S.streakSub}>day streak</div>
               </div>
@@ -6407,14 +6407,14 @@ const EM = {
   header: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 },
   title: { margin: 0, fontSize: 24, color: T.color.primary, fontFamily: T.font.serif, fontWeight: 600, letterSpacing: "-0.015em" },
   closeBtn: { background: "none", border: "none", fontSize: 28, cursor: "pointer", color: T.color.onSurfaceVariant, padding: "0 8px", lineHeight: 1 },
-  label: { display: "block", fontSize: 12, fontWeight: 600, color: T.color.primary, marginBottom: 6, marginTop: 14, textTransform: "uppercase", letterSpacing: "0.05em" },
+  label: { display: "block", fontSize: 12, fontWeight: 600, color: T.color.primary, marginBottom: 6, marginTop: 14, },
   input: { width: "100%", padding: 12, fontSize: 17, border: "none", background: T.color.surfaceLow, borderRadius: T.radius.lg, boxSizing: "border-box", fontFamily: T.font.serif, color: T.color.onSurface },
   textarea: { width: "100%", minHeight: 80, padding: 12, fontSize: 14, border: "none", background: T.color.surfaceLow, borderRadius: T.radius.lg, boxSizing: "border-box", resize: "vertical", fontFamily: T.font.sans, color: T.color.onSurface, lineHeight: 1.5 },
   error: { padding: 12, background: T.color.errorContainer, color: T.color.onErrorContainer, borderRadius: T.radius.lg, fontSize: 13, marginTop: 14 },
   footer: { display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 20, alignItems: "center" },
-  deleteBtn: { padding: "9px 14px", background: "transparent", color: T.color.secondary, border: "none", borderRadius: T.radius.md, cursor: "pointer", fontSize: 13, fontFamily: T.font.sans, fontWeight: 500 },
-  cancelBtn: { padding: "11px 20px", background: "transparent", border: "none", borderRadius: T.radius.md, cursor: "pointer", fontSize: 14, color: T.color.onSurfaceVariant, fontFamily: T.font.sans, fontWeight: 500 },
-  saveBtn: { padding: "12px 26px", background: T.gradient.ink, color: T.color.onPrimary, border: "none", borderRadius: T.radius.md, cursor: "pointer", fontSize: 14, fontWeight: 600, fontFamily: T.font.sans, boxShadow: T.shadow.button, letterSpacing: "0.01em" },
+  deleteBtn: { padding: "8px 14px", background: "transparent", color: T.color.secondary, border: "none", borderRadius: T.radius.md, cursor: "pointer", fontSize: 13, fontFamily: T.font.sans, fontWeight: 500 },
+  cancelBtn: { padding: "12px 20px", background: "transparent", border: "none", borderRadius: T.radius.md, cursor: "pointer", fontSize: 14, color: T.color.onSurfaceVariant, fontFamily: T.font.sans, fontWeight: 500 },
+  saveBtn: { padding: "12px 26px", background: T.gradient.ink, color: T.color.onPrimary, border: "none", borderRadius: T.radius.md, cursor: "pointer", fontSize: 14, fontWeight: 600, fontFamily: T.font.sans, letterSpacing: "0.01em" },
 };
 
 // ─── THE SIDEBAR'S STAGES (Spanish) ──────────────────────────────────────
@@ -6794,7 +6794,7 @@ const S = {
   shellPhone: { height:"100dvh" },
   phoneBar: { position:"fixed", top:0, left:0, right:0, zIndex:40, display:"flex", alignItems:"center", gap:4, height:`calc(${PHONE_BAR_HEIGHT}px + env(safe-area-inset-top))`, paddingTop:"env(safe-area-inset-top)", paddingLeft:6, paddingRight:16, boxSizing:"border-box", background:T.color.background, borderBottom:"1px solid rgba(3,22,50,0.07)" },
   phoneMenuBtn: { display:"flex", alignItems:"center", justifyContent:"center", width:44, height:44, padding:0, border:"none", background:"transparent", color:T.color.onSurface, cursor:"pointer", borderRadius:T.radius.md },
-  phoneBarTitle: { fontFamily:T.font.serif, fontSize:17, fontWeight:700, color:T.color.onSurface },
+  phoneBarTitle: { fontFamily:T.font.serif, fontSize:17, fontWeight:600, color:T.color.onSurface },
   drawerScrim: { position:"fixed", top:0, right:0, bottom:0, left:0, zIndex:50, background:"rgba(3,22,50,0.32)", transition:`opacity ${PANEL_ANIM_MS}ms ${PANEL_EASING}` },
   // minHeight:0 is what lets the flex children actually shrink; without it a
   // flex item refuses to go below its content size and the card pushes the
@@ -6856,15 +6856,15 @@ const S = {
   // Longhands, not the borderRight shorthand: React diffs per property, so a
   // shorthand base plus a longhand override strands the old value when the
   // item deactivates.
-  sideSubItem: { display:"block", width:"100%", padding:"7px 32px 7px 64px", border:"none", borderTopWidth:0, borderTopStyle:"solid", borderTopColor:"transparent", borderBottomWidth:0, borderBottomStyle:"solid", borderBottomColor:"transparent", borderLeftWidth:0, borderLeftStyle:"solid", borderLeftColor:"transparent", borderRightWidth:4, borderRightStyle:"solid", borderRightColor:"transparent", background:"transparent", cursor:"pointer", fontFamily:T.font.sans, fontSize:13, fontWeight:500, color:"rgba(3,22,50,0.55)", textAlign:"left", boxSizing:"border-box" },
+  sideSubItem: { display:"block", width:"100%", padding:"8px 32px 8px 64px", border:"none", borderTopWidth:0, borderTopStyle:"solid", borderTopColor:"transparent", borderBottomWidth:0, borderBottomStyle:"solid", borderBottomColor:"transparent", borderLeftWidth:0, borderLeftStyle:"solid", borderLeftColor:"transparent", borderRightWidth:4, borderRightStyle:"solid", borderRightColor:"transparent", background:"transparent", cursor:"pointer", fontFamily:T.font.sans, fontSize:13, fontWeight:500, color:"rgba(3,22,50,0.55)", textAlign:"left", boxSizing:"border-box" },
   // A lesson under a heading (Basic Lessons) sits one step further in.
   sideSubItemNested: { paddingLeft:80 },
   // A part of a lesson, under that lesson's row (Exercises' Lesson 7, 8, 12).
   sideSubItemPart: { paddingLeft:96 },
   // 36px on the right, as a lesson row's 32px plus the 4px kept for its red
   // bar, so the stage arrows sit in the same column as the lesson arrows.
-  sideGroup: { display:"flex", alignItems:"center", width:"100%", padding:"9px 36px 5px 64px", border:"none", background:"transparent", cursor:"pointer", fontFamily:T.font.sans, fontSize:13, fontWeight:600, color:"rgba(3,22,50,0.7)", textAlign:"left", boxSizing:"border-box" },
-  sideSubItemActive: { color:T.color.secondary, fontWeight:700, borderRightColor:T.color.secondary, background:"rgba(255,255,255,0.5)" },
+  sideGroup: { display:"flex", alignItems:"center", width:"100%", padding:"8px 36px 4px 64px", border:"none", background:"transparent", cursor:"pointer", fontFamily:T.font.sans, fontSize:13, fontWeight:600, color:"rgba(3,22,50,0.7)", textAlign:"left", boxSizing:"border-box" },
+  sideSubItemActive: { color:T.color.secondary, fontWeight:600, borderRightColor:T.color.secondary, background:"rgba(255,255,255,0.5)" },
   sideItem: { display:"flex", alignItems:"center", gap:14, padding:"12px 32px", border:"none", borderTopWidth:0, borderTopStyle:"solid", borderTopColor:"transparent", borderBottomWidth:0, borderBottomStyle:"solid", borderBottomColor:"transparent", borderLeftWidth:0, borderLeftStyle:"solid", borderLeftColor:"transparent", borderRightWidth:4, borderRightStyle:"solid", borderRightColor:"transparent", background:"transparent", cursor:"pointer", fontFamily:T.font.sans, fontSize:14, fontWeight:500, color:"rgba(3,22,50,0.6)", textAlign:"left", transition:"background-color 0.15s, color 0.15s, border-color 0.15s" },
   // Minimized: the item is just its icon, centred in the rail. The right-edge
   // marker still shows which page you are on.
@@ -6892,14 +6892,14 @@ const S = {
   // On the rail the right margin is 4px wider than the left. The nav items
   // carry a 4px marker border on their right, which moves their icons 2px
   // left of the rail's middle; this puts the switch's icons on that same line.
-  modSwitch: { display:"flex", flexDirection:"row", gap:2, flex:"none", marginTop:0, marginRight:20, marginBottom:18, marginLeft:20, paddingTop:3, paddingRight:3, paddingBottom:3, paddingLeft:3, background:T.color.surfaceHigh, borderRadius:T.radius.lg, boxSizing:"border-box" },
-  modSwitchGrid: { display:"grid", gridTemplateColumns:"1fr 1fr", gap:2, flex:"none", marginTop:0, marginRight:20, marginBottom:18, marginLeft:20, paddingTop:3, paddingRight:3, paddingBottom:3, paddingLeft:3, background:T.color.surfaceHigh, borderRadius:T.radius.lg, boxSizing:"border-box" },
-  modSwitchMin: { display:"flex", flexDirection:"column", gap:2, flex:"none", marginTop:6, marginRight:14, marginBottom:12, marginLeft:10, paddingTop:3, paddingRight:3, paddingBottom:3, paddingLeft:3, background:T.color.surfaceHigh, borderRadius:T.radius.lg, boxSizing:"border-box" },
+  modSwitch: { display:"flex", flexDirection:"row", gap:2, flex:"none", marginTop:0, marginRight:20, marginBottom:18, marginLeft:20, paddingTop:4, paddingRight:4, paddingBottom:4, paddingLeft:4, background:T.color.surfaceHigh, borderRadius:T.radius.lg, boxSizing:"border-box" },
+  modSwitchGrid: { display:"grid", gridTemplateColumns:"1fr 1fr", gap:2, flex:"none", marginTop:0, marginRight:20, marginBottom:18, marginLeft:20, paddingTop:4, paddingRight:4, paddingBottom:4, paddingLeft:4, background:T.color.surfaceHigh, borderRadius:T.radius.lg, boxSizing:"border-box" },
+  modSwitchMin: { display:"flex", flexDirection:"column", gap:2, flex:"none", marginTop:6, marginRight:14, marginBottom:12, marginLeft:10, paddingTop:4, paddingRight:4, paddingBottom:4, paddingLeft:4, background:T.color.surfaceHigh, borderRadius:T.radius.lg, boxSizing:"border-box" },
   // A half. Its border is declared side by side and transparent, so nothing
   // that reads the nav's right-hand marker counts it as a marked page.
   modBtn: { display:"flex", alignItems:"center", justifyContent:"center", minWidth:0, marginTop:0, marginRight:0, marginBottom:0, marginLeft:0, borderTopWidth:0, borderTopStyle:"solid", borderTopColor:"transparent", borderRightWidth:0, borderRightStyle:"solid", borderRightColor:"transparent", borderBottomWidth:0, borderBottomStyle:"solid", borderBottomColor:"transparent", borderLeftWidth:0, borderLeftStyle:"solid", borderLeftColor:"transparent", borderRadius:T.radius.md, cursor:"pointer", fontFamily:T.font.sans, fontSize:12, fontWeight:600, lineHeight:"16px", whiteSpace:"nowrap", transition:"background 0.15s, color 0.15s, box-shadow 0.15s" },
   // Side by side, sharing the width / stacked, each its own height.
-  modBtnWide: { flexGrow:1, flexShrink:1, flexBasis:0, paddingTop:7, paddingRight:0, paddingBottom:7, paddingLeft:0 },
+  modBtnWide: { flexGrow:1, flexShrink:1, flexBasis:0, paddingTop:8, paddingRight:0, paddingBottom:8, paddingLeft:0 },
   modBtnRail: { flexGrow:0, flexShrink:0, flexBasis:"auto", paddingTop:8, paddingRight:0, paddingBottom:8, paddingLeft:0 },
   // Selected / not.
   modBtnOn: { background:T.color.surfaceLowest, boxShadow:T.shadow.focus, color:T.color.primary },
@@ -7018,7 +7018,7 @@ const S = {
   // the 29px the well keeps free under the answer box, so the card stays put.
   reviewMarkUnder: { width:"fit-content", maxWidth:"100%", boxSizing:"border-box", alignSelf:"center", textAlign:"center", padding:"3px 10px", marginBottom:2, lineHeight:"17px", background:T.color.errorContainer, color:T.color.onErrorContainer, borderRadius:T.radius.md, fontSize:"clamp(11px, 3vw, 14px)", fontWeight:600, fontFamily:T.font.sans },
   reviewMarkNotice: { position:"absolute", top:8, left:"50%", transform:"translateX(-50%)", zIndex:5, maxWidth:"calc(100% - 32px)", padding:"8px 16px", borderRadius:T.radius.lg, background:T.color.errorContainer, color:T.color.onErrorContainer, fontSize:14, fontFamily:T.font.sans, fontWeight:600, textAlign:"center", boxShadow:"0 2px 8px rgba(0,0,0,0.12)" },
-  flipHint: { fontSize:11.5, color:T.color.onSurfaceVariant, fontFamily:T.font.sans, margin:"10px 0 0", textAlign:"center" },
+  flipHint: { fontSize:12, color:T.color.onSurfaceVariant, fontFamily:T.font.sans, margin:"10px 0 0", textAlign:"center" },
   actionRow: { display:"flex", gap:12, justifyContent:"center", marginTop:0, marginBottom:0, width:"100%", maxWidth:420, alignSelf:"center", flexShrink:0 },
   actionAgainRect: { flex:1, display:"flex", alignItems:"center", justifyContent:"center", gap:8, padding:"12px 24px", border:"1px solid rgba(3,22,50,0.1)", borderRadius:T.radius.md, background:"transparent", color:T.color.onSurfaceVariant, fontSize:14, fontWeight:600, cursor:"pointer", fontFamily:T.font.sans, transition:"background-color 0.15s, color 0.15s, border-color 0.15s" },
   actionGotRect: { flex:1, display:"flex", alignItems:"center", justifyContent:"center", gap:8, padding:"12px 24px", border:"none", borderRadius:T.radius.md, background:T.color.primary, color:T.color.onPrimary, fontSize:14, fontWeight:600, cursor:"pointer", fontFamily:T.font.sans, transition:"background-color 0.15s, color 0.15s, border-color 0.15s" },
@@ -7042,14 +7042,14 @@ const S = {
   chipToggle: { padding:"6px 12px", borderWidth:1, borderStyle:"solid", borderColor:T.color.outlineGhost, borderRadius:T.radius.full, background:"transparent", cursor:"pointer", fontSize:11, fontFamily:T.font.sans, color:T.color.onSurfaceVariant, fontWeight:500, letterSpacing:"0.02em", transition:"background-color 0.15s, color 0.15s, border-color 0.15s" },
   chipToggleA: { background:T.color.primary, color:T.color.onPrimary, borderColor:T.color.primary, fontWeight:600 },
   // Sits inside the scrolling chip row, so it must not wrap on its own either.
-  typeGroup: { display:"flex", gap:2, padding:3, background:T.color.surfaceLow, borderRadius:T.radius.md, flexShrink:0 },
+  typeGroup: { display:"flex", gap:2, padding:4, background:T.color.surfaceLow, borderRadius:T.radius.md, flexShrink:0 },
   settingsWrap: { position:"relative", flexShrink:0 },
   // The French / Spanish flag (LanguageFlag): the gear's size and ring.
   flagWrap: { position:"relative", flexShrink:0 },
   flagBtn: { width:34, height:34, display:"flex", alignItems:"center", justifyContent:"center", padding:0, border:"1px solid rgba(3,22,50,0.08)", borderRadius:T.radius.full, background:T.color.surfaceLowest, cursor:"pointer", transition:"box-shadow 0.15s" },
   flagBtnA: { boxShadow:"0 0 0 3px rgba(3,22,50,0.1)" },
   flagMenu: { position:"absolute", top:"calc(100% + 8px)", right:0, minWidth:170, background:T.color.surfaceLowest, borderRadius:T.radius.lg, border:"1px solid rgba(3,22,50,0.08)", boxShadow:"0 12px 36px rgba(3,22,50,0.15)", padding:6, zIndex:45 },
-  flagItem: { display:"flex", alignItems:"center", gap:10, width:"100%", padding:"9px 10px", border:"none", borderRadius:T.radius.md, background:"transparent", cursor:"pointer", fontFamily:T.font.sans, fontSize:13, fontWeight:600, color:T.color.primary, textAlign:"left" },
+  flagItem: { display:"flex", alignItems:"center", gap:10, width:"100%", padding:"8px 10px", border:"none", borderRadius:T.radius.md, background:"transparent", cursor:"pointer", fontFamily:T.font.sans, fontSize:13, fontWeight:600, color:T.color.primary, textAlign:"left" },
   flagTick: { marginLeft:"auto", color:T.color.secondary },
   // Lessons and Stats: the heading, and the flag in the corner beside it.
   pageHead: { display:"flex", alignItems:"flex-start", justifyContent:"space-between", gap:16 },
@@ -7061,12 +7061,12 @@ const S = {
   settingsMenu: { position:"absolute", top:"calc(100% + 10px)", right:0, width:344, background:T.color.surfaceLowest, borderRadius:T.radius.xl, border:"1px solid rgba(3,22,50,0.08)", boxShadow:T.shadow.modal, padding:"6px 0", zIndex:40, fontFamily:T.font.sans },
   settingsSec: { padding:"14px 18px" },
   settingsSecRule: { borderTop:"1px solid rgba(3,22,50,0.07)" },
-  settingsSeg: { display:"flex", gap:2, padding:3, background:T.color.surfaceLow, borderRadius:T.radius.md },
+  settingsSeg: { display:"flex", gap:2, padding:4, background:T.color.surfaceLow, borderRadius:T.radius.md },
   settingsSegBtn: { flex:"1 1 auto", whiteSpace:"nowrap" },
-  settingsCap: { fontSize:10, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", color:"rgba(68,71,77,0.78)", marginBottom:8 },
-  settingsRow: { display:"flex", alignItems:"center", justifyContent:"space-between", gap:16, width:"100%", padding:"7px 0", border:"none", background:"transparent", cursor:"pointer", fontFamily:T.font.sans, textAlign:"left" },
+  settingsCap: { fontSize:12, fontWeight:600, color:"rgba(68,71,77,0.78)", marginBottom:8 },
+  settingsRow: { display:"flex", alignItems:"center", justifyContent:"space-between", gap:16, width:"100%", padding:"8px 0", border:"none", background:"transparent", cursor:"pointer", fontFamily:T.font.sans, textAlign:"left" },
   settingsLabel: { fontSize:13, fontWeight:600, color:T.color.primary },
-  dirBtn: { padding:"5px 12px", border:"none", borderRadius:T.radius.sm, background:"transparent", cursor:"pointer", fontSize:11, fontFamily:T.font.sans, color:T.color.onSurfaceVariant, fontWeight:500 },
+  dirBtn: { padding:"4px 12px", border:"none", borderRadius:T.radius.sm, background:"transparent", cursor:"pointer", fontSize:11, fontFamily:T.font.sans, color:T.color.onSurfaceVariant, fontWeight:500 },
   dirBtnA: { background:T.color.surfaceLowest, color:T.color.primary, fontWeight:600, boxShadow:T.shadow.focus },
   counter: { textAlign:"center", fontSize:12, color:T.color.onSurfaceVariant, fontFamily:T.font.sans, fontWeight:400, fontVariantNumeric:"tabular-nums" },
   counterBreakdown: { opacity:0.7 },
@@ -7171,13 +7171,13 @@ const S = {
   // and forcing caps on it both loses that and mangles the accented capital.
   // Sentence case needs a little more size and a lot less tracking than the
   // 9px micro-caps it replaces.
-  cardBadge: { position:"absolute", top:23, right:70, padding:"4px 10px", borderRadius:999, border:`1px solid ${T.color.outline}`, fontSize:10.5, fontWeight:600, letterSpacing:"0.01em", color:T.color.onSurfaceVariant, fontFamily:T.font.sans, background:"transparent", pointerEvents:"none", maxWidth:"48%", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" },
+  cardBadge: { position:"absolute", top:23, right:70, padding:"4px 10px", borderRadius:999, border:`1px solid ${T.color.outline}`, fontSize:11, fontWeight:600, letterSpacing:"0.01em", color:T.color.onSurfaceVariant, fontFamily:T.font.sans, background:"transparent", pointerEvents:"none", maxWidth:"48%", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" },
   cardInstruction: { fontSize:"clamp(12px, 4.6cqh, 15px)", textAlign:"center", fontWeight:500, fontStyle:"italic", color:T.color.onSurfaceVariant, fontFamily:T.font.sans, lineHeight:1.35, maxWidth:"34em", margin:"0 auto 14px", padding:"0 12px" },
-  cardText: { fontSize:"clamp(19px, 10.7cqh, 40px)", whiteSpace:"pre-line", textAlign:"center", fontWeight:700, color:T.color.primary, lineHeight:1.15, padding:"0 12px", fontFamily:T.font.serif, letterSpacing:"-0.025em" },
+  cardText: { fontSize:"clamp(19px, 10.7cqh, 40px)", whiteSpace:"pre-line", textAlign:"center", fontWeight:600, color:T.color.primary, lineHeight:1.15, padding:"0 12px", fontFamily:T.font.serif, letterSpacing:"-0.025em" },
   cardTextB: { fontSize:"clamp(16px, 8.3cqh, 31px)", whiteSpace:"pre-line", textAlign:"center", fontWeight:600, color:T.color.primary, lineHeight:1.25, padding:"0 12px", fontFamily:T.font.serif, letterSpacing:"-0.015em" },
   // The lesson you are in, set as a title rather than a pill: it names where
   // you are, and the only pill-shaped things in this row are controls.
-  lessonName: { fontFamily:T.font.serif, fontSize:15, fontWeight:600, color:T.color.primary, whiteSpace:"nowrap", letterSpacing:"-0.01em", flexShrink:0 },
+  lessonName: { fontFamily:T.font.serif, fontSize:15, fontWeight:600, color:T.color.primary, whiteSpace:"nowrap", flexShrink:0 },
   lessonGroupHeading: { fontSize:20, fontWeight:600, color:T.color.primary, fontFamily:T.font.serif, margin:"32px 0 14px" },
   lessonGroupToggle: { display:"flex", alignItems:"center", gap:10, padding:0, border:"none", background:"transparent", cursor:"pointer", fontSize:20, fontWeight:600, color:T.color.primary, fontFamily:T.font.serif, margin:"32px 0 14px", textAlign:"left" },
   lessonGroupChevron: { display:"flex", opacity:0.6, transition:"transform 0.2s" },
@@ -7188,7 +7188,7 @@ const S = {
   lessonRowTitle: { fontSize:15, fontFamily:T.font.serif, color:T.color.onSurface },
   lessonCardName: { minWidth:0, display:"flex", flexDirection:"column", gap:2 },
   lessonCount: { fontSize:12, color:T.color.onSurfaceVariant, fontFamily:T.font.sans, fontVariantNumeric:"tabular-nums", whiteSpace:"nowrap", textAlign:"right" },
-  lessonLink: { padding:"4px 2px", border:"none", background:"transparent", cursor:"pointer", fontSize:12.5, fontWeight:600, fontFamily:T.font.sans, color:T.color.primary, textDecoration:"underline", textDecorationColor:"rgba(3,22,50,0.25)", textUnderlineOffset:3, whiteSpace:"nowrap" },
+  lessonLink: { padding:"4px 2px", border:"none", background:"transparent", cursor:"pointer", fontSize:13, fontWeight:600, fontFamily:T.font.sans, color:T.color.primary, textDecoration:"underline", textDecorationColor:"rgba(3,22,50,0.25)", textUnderlineOffset:3, whiteSpace:"nowrap" },
   lessonActs: { display:"flex", alignItems:"center", justifyContent:"flex-end", gap:14 },
   lessonSub: { fontSize:12, color:T.color.onSurfaceVariant, fontFamily:T.font.sans },
   lessonSwitch: { display:"inline-flex", alignItems:"center", gap:7, padding:0, border:"none", background:"transparent", cursor:"pointer", fontSize:12, fontWeight:500, fontFamily:T.font.sans, color:T.color.onSurfaceVariant, whiteSpace:"nowrap" },
@@ -7203,23 +7203,23 @@ const S = {
   checkpointHead: { fontSize:22, color:T.color.primary, fontFamily:T.font.serif, fontWeight:600, margin:"0 0 16px" },
   checkpointAreas: { display:"flex", flexDirection:"column", gap:10, margin:"0 auto 16px", maxWidth:420, textAlign:"left" },
   checkpointArea: { background:T.color.surfaceLowest, borderRadius:T.radius.md, padding:"10px 14px" },
-  checkpointAreaName: { fontSize:13, fontWeight:700, color:T.color.primary, fontFamily:T.font.sans },
+  checkpointAreaName: { fontSize:13, fontWeight:600, color:T.color.primary, fontFamily:T.font.sans },
   checkpointAreaDelta: { fontSize:13, color:T.color.secondary, fontFamily:T.font.sans, fontWeight:600, marginTop:2 },
   checkpointAreaTotal: { fontSize:12, color:T.color.onSurfaceVariant, fontFamily:T.font.sans, marginTop:2, fontVariantNumeric:"tabular-nums" },
   checkpointNote: { fontSize:14, color:T.color.onSurface, fontFamily:T.font.sans, margin:"0 auto 14px", maxWidth:420, lineHeight:1.5 },
-  resetSBtn: { padding:"11px 26px", border:"none", borderRadius:T.radius.md, background:T.color.surfaceLowest, color:T.color.primary, fontSize:13, cursor:"pointer", fontFamily:T.font.sans, fontWeight:600, boxShadow:T.shadow.focus },
+  resetSBtn: { padding:"12px 26px", border:"none", borderRadius:T.radius.md, background:T.color.surfaceLowest, color:T.color.primary, fontSize:13, cursor:"pointer", fontFamily:T.font.sans, fontWeight:600, boxShadow:T.shadow.focus },
   // Stats — bento dashboard
   statsHeading: { fontSize:36, fontWeight:600, color:T.color.primary, fontFamily:T.font.serif, letterSpacing:"-0.02em", margin:"8px 0 28px" },
   // ── Stats layout: metric cards, then the all-cards bar ─────────────
   statsRow3: { display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:12, marginBottom:12 },
   metricCard: { background:T.color.surfaceLow, borderRadius:T.radius.xl, padding:"22px 24px" },
-  metricLabel: { fontSize:11, fontFamily:T.font.sans, fontWeight:600, color:T.color.onSurfaceVariant, textTransform:"uppercase", letterSpacing:"0.04em", marginBottom:6 },
+  metricLabel: { fontSize:12, fontFamily:T.font.sans, fontWeight:600, color:T.color.onSurfaceVariant, marginBottom:6 },
   metricVal: { fontSize:32, fontFamily:T.font.serif, fontWeight:600, color:T.color.primary, lineHeight:1.1 },
   metricUnit: { fontSize:18, fontFamily:T.font.serif, fontWeight:600, color:T.color.primary },
   metricSub: { fontSize:12, fontFamily:T.font.sans, color:T.color.onSurfaceVariant, marginTop:4 },
   streakCard: { background:T.color.primaryContainer, borderRadius:T.radius.xl, padding:"22px 24px", display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", textAlign:"center" },
   streakNum: { fontSize:32, fontFamily:T.font.serif, fontWeight:600, color:T.color.background, lineHeight:1.1, margin:"4px 0 4px" },
-  streakSub: { fontSize:10, fontFamily:T.font.sans, fontWeight:600, color:"rgba(253,248,246,0.5)", textTransform:"uppercase", letterSpacing:"0.1em" },
+  streakSub: { fontSize:12, fontFamily:T.font.sans, fontWeight:500, color:"rgba(253,248,246,0.75)", },
   // Pipeline
   pipelineCard: { background:T.color.surfaceLowest, border:`0.5px solid ${T.color.outlineGhost}`, borderRadius:T.radius.xl, padding:"22px 24px", marginBottom:12 },
   pipeTitle: { fontSize:14, fontFamily:T.font.sans, fontWeight:600, color:T.color.primary, marginBottom:14 },
@@ -7232,7 +7232,7 @@ const S = {
   cahierDismiss: { marginLeft:"auto", border:"none", background:"transparent", cursor:"pointer", color:T.color.onSurfaceVariant, fontSize:13, padding:4 },
   finishLine: { marginTop:14, paddingTop:14, borderTop:"1px solid rgba(3,22,50,0.06)", fontSize:14, fontFamily:T.font.sans, color:T.color.primary },
   statsFootnote: { fontSize:12, fontFamily:T.font.sans, color:T.color.onSurfaceVariant, margin:"12px 0 0", lineHeight:1.5 },
-  resetBtn: { display:"block", width:"100%", padding:"13px", border:"none", borderRadius:T.radius.md, background:"transparent", color:T.color.secondary, fontSize:13, cursor:"pointer", fontFamily:T.font.sans, fontWeight:600, marginTop:24 },
+  resetBtn: { display:"block", width:"100%", padding:"12px", border:"none", borderRadius:T.radius.md, background:"transparent", color:T.color.secondary, fontSize:13, cursor:"pointer", fontFamily:T.font.sans, fontWeight:600, marginTop:24 },
   // Legacy stats styles (kept to avoid crashes if any references remain)
   // ── Onboarding (empty deck state) ─────────────────────────────────
   // Full-bleed page (no sidebar) with hero on top and import method
@@ -7244,17 +7244,17 @@ const S = {
   onbInner: { maxWidth:1100, margin:"0 auto", padding:"96px 40px 80px", boxSizing:"border-box" },
   onbHero: { display:"grid", gridTemplateColumns:"1fr 1fr", gap:64, alignItems:"center", marginBottom:88 },
   onbHeroLeft: { display:"flex", flexDirection:"column", gap:24 },
-  onbHeroTitle: { fontSize:64, fontWeight:700, color:T.color.primary, fontFamily:T.font.serif, letterSpacing:"-0.03em", lineHeight:1.05, margin:0 },
+  onbHeroTitle: { fontSize:64, fontWeight:600, color:T.color.primary, fontFamily:T.font.serif, letterSpacing:"-0.03em", lineHeight:1.05, margin:0 },
   onbHeroText: { fontSize:17, color:T.color.onSurfaceVariant, fontFamily:T.font.sans, lineHeight:1.6, maxWidth:440, margin:0 },
-  onbHeroCta: { display:"inline-flex", alignItems:"center", gap:10, padding:"16px 28px", background:T.gradient.ink, color:T.color.onPrimary, border:"none", borderRadius:T.radius.lg, fontSize:14, fontWeight:700, cursor:"pointer", fontFamily:T.font.sans, boxShadow:"0 8px 32px rgba(3,22,50,0.16)", letterSpacing:"0.02em", alignSelf:"flex-start", marginTop:8 },
+  onbHeroCta: { display:"inline-flex", alignItems:"center", gap:10, padding:"16px 28px", background:T.gradient.ink, color:T.color.onPrimary, border:"none", borderRadius:T.radius.lg, fontSize:14, fontWeight:600, cursor:"pointer", fontFamily:T.font.sans, letterSpacing:"0.02em", alignSelf:"flex-start", marginTop:8 },
   // Right side: stack of 3 typographic sample card previews (no photos)
   onbHeroRight: { position:"relative", height:420 },
-  onbSample: { position:"absolute", width:300, padding:"24px 28px", background:T.color.surfaceLowest, borderRadius:T.radius.xl, boxShadow:"0 16px 48px rgba(3,22,50,0.08)", display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", textAlign:"center", minHeight:140 },
+  onbSample: { position:"absolute", width:300, padding:"24px 28px", background:T.color.surfaceLowest, borderRadius:T.radius.xl, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", textAlign:"center", minHeight:140 },
   onbSample1: { top:0, left:20, transform:"rotate(-3deg)", borderTop:`3px solid ${T.color.secondary}` },
   onbSample2: { top:130, left:90, transform:"rotate(2deg)", borderTop:"3px solid #76261b", zIndex:2 },
   onbSample3: { top:260, left:30, transform:"rotate(-1deg)", borderTop:"3px solid #1a2b48" },
-  onbSampleEyebrow: { fontSize:9, fontFamily:T.font.sans, fontWeight:700, color:T.color.onSurfaceVariant, textTransform:"uppercase", letterSpacing:"0.18em", marginBottom:10 },
-  onbSampleWord: { fontSize:24, fontFamily:T.font.serif, fontWeight:700, color:T.color.primary, letterSpacing:"-0.015em", lineHeight:1.2 },
+  onbSampleEyebrow: { fontSize:9, fontFamily:T.font.sans, fontWeight:600, color:T.color.onSurfaceVariant, marginBottom:10 },
+  onbSampleWord: { fontSize:24, fontFamily:T.font.serif, fontWeight:600, color:T.color.primary, letterSpacing:"-0.015em", lineHeight:1.2 },
   onbSampleEn: { fontSize:12, fontFamily:T.font.sans, color:T.color.onSurfaceVariant, marginTop:8, fontStyle:"italic" },
 
   // ── Import methods bento (3 cards) ────────────────────────────────
@@ -7265,11 +7265,11 @@ const S = {
   onbCardIconFeatured: { background:T.color.primary, color:T.color.onPrimary },
   onbCardTitle: { fontSize:22, fontFamily:T.font.serif, fontWeight:600, color:T.color.primary, margin:"4px 0 0", letterSpacing:"-0.015em" },
   onbCardDesc: { fontSize:13, fontFamily:T.font.sans, color:T.color.onSurfaceVariant, lineHeight:1.55, margin:0 },
-  onbCardArrow: { marginTop:"auto", alignSelf:"flex-end", fontSize:18, color:T.color.onSurfaceVariant, fontWeight:700 },
+  onbCardArrow: { marginTop:"auto", alignSelf:"flex-end", fontSize:18, color:T.color.onSurfaceVariant, fontWeight:600 },
 
   // Admin seed deck button — small text link below the bento
   onbAdmin: { marginTop:24, textAlign:"center" },
-  onbAdminBtn: { padding:"10px 20px", background:"transparent", border:"none", color:T.color.onSurfaceVariant, fontSize:11, cursor:"pointer", fontFamily:T.font.sans, fontWeight:600, letterSpacing:"0.05em", textTransform:"uppercase", textDecoration:"underline" },
+  onbAdminBtn: { padding:"10px 20px", background:"transparent", border:"none", color:T.color.onSurfaceVariant, fontSize:11, cursor:"pointer", fontFamily:T.font.sans, fontWeight:600, textDecoration:"underline" },
 
   // Legacy onboarding styles kept as fallbacks
   onboarding: { maxWidth:520, margin:"60px auto", padding:"48px 36px", background:T.color.surfaceLowest, border:"none", borderRadius:T.radius.xl, textAlign:"center", boxShadow:T.shadow.card },
@@ -7282,30 +7282,30 @@ const S = {
   giveUpRow: { display:"flex", justifyContent:"center", marginBottom:4, flexShrink:0 },
   giveUpBtn: { padding:"6px 14px", background:"transparent", border:"none", cursor:"pointer", fontSize:11, color:T.color.onSurfaceVariant, fontFamily:T.font.sans, fontWeight:600, letterSpacing:"0.02em", textDecoration:"underline" },
   typeInput: { flex:1, maxWidth:280, padding:"11px 15px", border:"none", background:T.color.surfaceLowest, borderRadius:T.radius.lg, fontSize:16, fontFamily:T.font.serif, outline:"none", color:T.color.primary, boxShadow:T.shadow.focus },
-  typeSubmit: { padding:"11px 22px", border:"none", borderRadius:T.radius.md, background:T.gradient.ink, color:T.color.onPrimary, fontSize:14, fontWeight:600, cursor:"pointer", fontFamily:T.font.sans, boxShadow:T.shadow.button, letterSpacing:"0.01em" },
+  typeSubmit: { padding:"11px 22px", border:"none", borderRadius:T.radius.md, background:T.gradient.ink, color:T.color.onPrimary, fontSize:14, fontWeight:600, cursor:"pointer", fontFamily:T.font.sans, letterSpacing:"0.01em" },
   // Audio: speak/mic toolbar inside the card
   // Pronunciation result panel below the card
   pronPanel: { marginTop:16, marginBottom:16, padding:"20px 22px", background:T.color.surfaceLowest, border:"none", borderRadius:T.radius.xl, fontFamily:T.font.sans, boxShadow:T.shadow.card },
   pronRecordingRow: { display:"flex", alignItems:"center", gap:14, fontSize:14, color:T.color.secondary, fontWeight:500 },
   pronRecordingDot: { width:14, height:14, borderRadius:"50%", background:T.color.secondary, animation:"pulse 1s infinite", flexShrink:0 },
-  pronStopBtn: { marginLeft:"auto", background:T.color.secondary, color:T.color.onSecondary, border:"none", borderRadius:T.radius.md, padding:"7px 16px", fontSize:12, cursor:"pointer", fontFamily:T.font.sans, fontWeight:600 },
+  pronStopBtn: { marginLeft:"auto", background:T.color.secondary, color:T.color.onSecondary, border:"none", borderRadius:T.radius.md, padding:"8px 16px", fontSize:12, cursor:"pointer", fontFamily:T.font.sans, fontWeight:600 },
   pronProcessing: { display:"flex", alignItems:"center", gap:14, color:T.color.onSurfaceVariant, fontSize:14 },
   spinner: { width:18, height:18, border:`2px solid ${T.color.surfaceHigh}`, borderTopColor:T.color.secondary, borderRadius:"50%", animation:"spin 0.8s linear infinite" },
   pronError: { display:"flex", flexDirection:"column", gap:14, color:T.color.secondary, fontSize:13 },
   pronHeader: { display:"flex", alignItems:"center", gap:24, marginBottom:18 },
   pronScoreBlock: { display:"flex", flexDirection:"column", alignItems:"center", minWidth:72 },
-  pronScoreBig: { fontSize:48, fontWeight:700, lineHeight:1, fontFamily:T.font.serif, letterSpacing:"-0.03em" },
-  pronScoreLabel: { fontSize:9, color:T.color.onSurfaceVariant, textTransform:"uppercase", letterSpacing:"0.15em", marginTop:4, fontWeight:600 },
+  pronScoreBig: { fontSize:48, fontWeight:600, lineHeight:1, fontFamily:T.font.serif, letterSpacing:"-0.03em" },
+  pronScoreLabel: { fontSize:9, color:T.color.onSurfaceVariant, marginTop:4, fontWeight:600 },
   pronSubScores: { display:"flex", gap:18, flex:1, flexWrap:"wrap" },
   scoreCell: { display:"flex", flexDirection:"column", alignItems:"center", minWidth:56 },
-  scoreCellNum: { fontSize:24, fontWeight:700, fontFamily:T.font.serif, lineHeight:1, letterSpacing:"-0.02em" },
-  scoreCellLabel: { fontSize:9, color:T.color.onSurfaceVariant, textTransform:"uppercase", letterSpacing:"0.12em", marginTop:4, fontWeight:600 },
+  scoreCellNum: { fontSize:24, fontWeight:600, fontFamily:T.font.serif, lineHeight:1, letterSpacing:"-0.02em" },
+  scoreCellLabel: { fontSize:9, color:T.color.onSurfaceVariant, marginTop:4, fontWeight:600 },
   pronWordRow: { display:"flex", gap:8, flexWrap:"wrap", marginBottom:14 },
-  pronWordChip: { color:T.color.onPrimary, border:"none", borderRadius:T.radius.md, padding:"7px 14px", fontSize:14, cursor:"pointer", fontFamily:T.font.serif },
+  pronWordChip: { color:T.color.onPrimary, border:"none", borderRadius:T.radius.md, padding:"8px 14px", fontSize:14, cursor:"pointer", fontFamily:T.font.serif },
   pronTranscribed: { fontSize:12, color:T.color.onSurfaceVariant, marginBottom:14, fontStyle:"italic" },
   pronBtnRow: { display:"flex", gap:10 },
-  pronRetryBtn: { padding:"9px 20px", background:T.color.surfaceHigh, border:"none", color:T.color.primary, borderRadius:T.radius.md, cursor:"pointer", fontSize:13, fontFamily:T.font.sans, fontWeight:600 },
-  pronDismissBtn: { padding:"9px 20px", background:"transparent", border:"none", color:T.color.onSurfaceVariant, borderRadius:T.radius.md, cursor:"pointer", fontSize:13, fontFamily:T.font.sans, fontWeight:500 },
+  pronRetryBtn: { padding:"8px 20px", background:T.color.surfaceHigh, border:"none", color:T.color.primary, borderRadius:T.radius.md, cursor:"pointer", fontSize:13, fontFamily:T.font.sans, fontWeight:600 },
+  pronDismissBtn: { padding:"8px 20px", background:"transparent", border:"none", color:T.color.onSurfaceVariant, borderRadius:T.radius.md, cursor:"pointer", fontSize:13, fontFamily:T.font.sans, fontWeight:500 },
   // Typing feedback
   // One 420px column under the card in type mode — the width of Again and Got
   // It — so the result banner and the link rows share both edges, and Continue
@@ -7333,13 +7333,13 @@ const S = {
   // Type-mode advance row (replaces Again/Got It). The matcher's verdict
   // auto-commits; this row just holds the Continue button plus an optional
   // "mark for review" override link when the matcher accepted the answer.
-  continueBtn: { alignSelf:"center", display:"flex", alignItems:"center", justifyContent:"center", gap:8, padding:"11px 26px", border:"none", borderRadius:T.radius.md, background:T.gradient.ink, color:T.color.onPrimary, fontSize:15, fontWeight:700, cursor:"pointer", fontFamily:T.font.sans, letterSpacing:"-0.01em", boxShadow:"0 6px 20px rgba(3,22,50,0.14)", transition:"all 0.15s" },
+  continueBtn: { alignSelf:"center", display:"flex", alignItems:"center", justifyContent:"center", gap:8, padding:"12px 26px", border:"none", borderRadius:T.radius.md, background:T.gradient.ink, color:T.color.onPrimary, fontSize:15, fontWeight:600, cursor:"pointer", fontFamily:T.font.sans, transition:"all 0.15s" },
   // Feedback admin view
   // Beta feedback (general user feedback)
   // Feedback log (shared by the modal and the Feedback Review page)
   fbLogHeader: { display:"flex", alignItems:"center", gap:10, paddingBottom:14, borderBottom:"1px solid rgba(3,22,50,0.08)" },
   fbLogTitle: { margin:0, fontSize:24, fontFamily:T.font.serif, fontWeight:600, color:T.color.primary },
-  fbLogCount: { fontSize:12, fontFamily:T.font.sans, fontWeight:500, color:T.color.onSurfaceVariant, background:T.color.surfaceLow, padding:"3px 10px", borderRadius:T.radius.md },
+  fbLogCount: { fontSize:12, fontFamily:T.font.sans, fontWeight:500, color:T.color.onSurfaceVariant, background:T.color.surfaceLow, padding:"4px 10px", borderRadius:T.radius.md },
   fbLogClose: { background:"none", border:"none", fontSize:24, lineHeight:1, cursor:"pointer", color:T.color.onSurfaceVariant, padding:"0 4px" },
   fbLogNote: { fontSize:13, fontFamily:T.font.sans, color:T.color.onSurfaceVariant, padding:"12px 0 0" },
   fbLogEmpty: { textAlign:"center", padding:32, color:T.color.onSurfaceVariant, fontFamily:T.font.sans, fontSize:14 },
@@ -7360,8 +7360,8 @@ const S = {
   fbReviewFixLabel: { fontSize:13, color:T.color.onSurfaceVariant, lineHeight:"22.5px" },
   fbReviewFixText: { color:T.color.onSurfaceVariant, overflowWrap:"anywhere" },
   fbReviewActions: { display:"flex", gap:8, marginTop:12 },
-  fbReviewPrimary: { padding:"7px 16px", background:T.gradient.ink, color:T.color.onPrimary, border:"none", borderRadius:T.radius.md, cursor:"pointer", fontSize:13, fontWeight:600, fontFamily:T.font.sans },
-  fbReviewBtn: { padding:"7px 14px", background:"transparent", color:T.color.onSurfaceVariant, border:"1px solid rgba(3,22,50,0.15)", borderRadius:T.radius.md, cursor:"pointer", fontSize:13, fontWeight:500, fontFamily:T.font.sans },
+  fbReviewPrimary: { padding:"8px 16px", background:T.gradient.ink, color:T.color.onPrimary, border:"none", borderRadius:T.radius.md, cursor:"pointer", fontSize:13, fontWeight:600, fontFamily:T.font.sans },
+  fbReviewBtn: { padding:"8px 14px", background:"transparent", color:T.color.onSurfaceVariant, border:"1px solid rgba(3,22,50,0.15)", borderRadius:T.radius.md, cursor:"pointer", fontSize:13, fontWeight:500, fontFamily:T.font.sans },
   fbReviewLink: { padding:0, background:"none", border:"none", color:T.color.primary, textDecoration:"underline", cursor:"pointer", fontSize:13, fontFamily:T.font.sans },
   fbReviewError: { fontSize:13, color:T.color.error, marginTop:8 },
   fbEntry: { display:"grid", gridTemplateColumns:"32px minmax(0, 1fr)", columnGap:12, padding:"16px 0", borderBottom:"1px solid rgba(3,22,50,0.08)", fontFamily:T.font.sans },
@@ -7387,7 +7387,7 @@ const S = {
   feedbackModalBox: { background:T.color.surfaceLowest, borderRadius:T.radius.xl, maxWidth:600, width:"100%", padding:"24px 28px 8px", boxShadow:"0 32px 96px rgba(3,22,50,0.18)", fontFamily:T.font.sans, maxHeight:"80vh", overflow:"hidden", display:"flex", flexDirection:"column" },
   // Users table
   usersTable: { width:"100%", borderCollapse:"collapse", fontFamily:T.font.sans, fontSize:13 },
-  usersTh: { textAlign:"left", padding:"10px 12px", fontSize:10, fontWeight:700, color:T.color.onSurfaceVariant, textTransform:"uppercase", letterSpacing:"0.08em", borderBottom:`1px solid ${T.color.outlineGhost}` },
+  usersTh: { textAlign:"left", padding:"10px 12px", fontSize:12, fontWeight:600, color:T.color.onSurfaceVariant, borderBottom:`1px solid ${T.color.outlineGhost}` },
   usersTd: { padding:"10px 12px", borderBottom:`1px solid ${T.color.outlineGhost}`, color:T.color.onSurface },
   usersTdNum: { padding:"10px 12px", borderBottom:`1px solid ${T.color.outlineGhost}`, color:T.color.primary, fontWeight:600, textAlign:"center" },
 };

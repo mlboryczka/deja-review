@@ -1636,6 +1636,18 @@ sidebar's, never emoji. Spacing is in steps of 4px. The tap hint is 12px at
 75% opacity, so it is readable. Transitions name their properties (colour,
 background, border colour) instead of `all`.
 
+Later on 2026-12-11 the owner had the same rules applied to every other
+screen: Lessons, lesson notes, Stats, the tutor, Exercises, Dialogues, the
+lesson test, Podcasts, settings, sign-in, feedback, the tour and uploads.
+The theme's ink gradient (`T.gradient.ink`) is now plain navy and its button
+shadow (`T.shadow.button`) is none, so every main button is flat navy. Text
+sizes are whole pixels (12.5px became 13px), small labels are at least 12px,
+and the sign-in page uses the app's navy and paper instead of green and a
+gradient. The streak's fire, the sign-in envelope and the upload page icon
+are line icons. The typing box, the Check button and the verdict boxes keep
+their old padding (11px and 13px), because the space under the card is sized
+to their height and any change moves the card.
+
 There was no phone layout from 2026-09-29 until 2026-10-27. On 2026-10-27
 the owner asked for an iPhone app in the App Store ("i want it to be a proper
 application"). The phone layout was made for that app. The same layout works

@@ -365,7 +365,7 @@ fonder / créer une entreprise
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
               >
-                <div style={M.dropZoneIcon}>📄</div>
+                <div style={M.dropZoneIcon}><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" /></svg></div>
                 {extracting ? (
                   <>
                     <div style={M.dropZoneTextStrong}>Reading file…</div>
@@ -531,7 +531,7 @@ const M = {
     fontSize: 36,
     color: T.color.primary,
     fontFamily: T.font.serif,
-    fontWeight: 700,
+    fontWeight: 600,
     letterSpacing: "-0.025em",
     lineHeight: 1.1,
   },
@@ -560,7 +560,7 @@ const M = {
   },
   tab: {
     flex: 1,
-    padding: "9px 14px",
+    padding: "8px 14px",
     background: "transparent",
     border: "none",
     borderRadius: T.radius.md,
@@ -584,8 +584,6 @@ const M = {
     fontWeight: 600,
     color: T.color.primary,
     marginBottom: 8,
-    textTransform: "uppercase",
-    letterSpacing: "0.05em",
   },
   textarea: {
     width: "100%",
@@ -628,14 +626,15 @@ const M = {
     transform: "scale(1.01)",
   },
   dropZoneIcon: {
-    fontSize: 44,
-    marginBottom: 14,
+    display: "flex",
+    justifyContent: "center",
+    marginBottom: 12,
     opacity: 0.7,
   },
   dropZoneTextStrong: {
     fontSize: 17,
     color: T.color.primary,
-    fontWeight: 700,
+    fontWeight: 600,
     marginBottom: 6,
     fontFamily: T.font.serif,
     letterSpacing: "-0.01em",
@@ -688,7 +687,7 @@ const M = {
     justifyContent: "flex-end",
   },
   cancelBtn: {
-    padding: "11px 20px",
+    padding: "12px 20px",
     background: "transparent",
     border: "none",
     borderRadius: T.radius.md,

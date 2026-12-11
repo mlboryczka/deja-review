@@ -77,7 +77,7 @@ export default function Auth() {
         <h1 style={styles.title}>Déjà Review</h1>
         {sent ? (
           <div style={styles.sent}>
-            <div style={styles.sentIcon}>✉</div>
+            <div style={styles.sentIcon}><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /></svg></div>
             <p style={styles.sentText}>
               We've emailed a sign-in code to {email}. Type it here to sign in on this page.
             </p>
@@ -145,7 +145,7 @@ const styles = {
     justifyContent: "center",
     padding: 20,
     fontFamily: "'Georgia', 'Garamond', serif",
-    background: "linear-gradient(135deg, #f7f5f0 0%, #ebe7dd 100%)",
+    background: "#fdf8f6",
   },
   card: {
     maxWidth: 420,
@@ -158,7 +158,7 @@ const styles = {
   },
   title: {
     fontSize: 28,
-    fontWeight: 700,
+    fontWeight: 600,
     margin: "0 0 28px",
     letterSpacing: "-0.5px",
     color: "#0a0a0a",
@@ -172,7 +172,7 @@ const styles = {
     marginBottom: 4,
   },
   input: {
-    padding: "11px 14px",
+    padding: "12px 14px",
     border: "1.5px solid #ddd",
     borderRadius: 10,
     fontSize: 15,
@@ -184,7 +184,7 @@ const styles = {
     padding: "12px",
     border: "none",
     borderRadius: 10,
-    background: "#2d6a4f",
+    background: "#031632",
     color: "#fff",
     fontSize: 14,
     fontWeight: 600,
@@ -212,7 +212,7 @@ const styles = {
     lineHeight: 1.5,
     margin: "16px 0 8px",
   },
-  sentIcon: { fontSize: 40, marginBottom: 12 },
+  sentIcon: { color: "#031632", marginBottom: 12, display: "flex", justifyContent: "center" },
   sentText: {
     fontSize: 14,
     color: "#555",
@@ -223,7 +223,7 @@ const styles = {
   linkBtn: {
     background: "none",
     border: "none",
-    color: "#2d6a4f",
+    color: "#031632",
     fontSize: 12,
     textDecoration: "underline",
     cursor: "pointer",

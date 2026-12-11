@@ -245,7 +245,7 @@ export default function App() {
           onClick={tryAgain}
           style={{
             marginTop: 6,
-            padding: "9px 20px",
+            padding: "8px 20px",
             fontSize: 14,
             fontFamily: "inherit",
             color: "#fff",

@@ -203,7 +203,7 @@ textarea:focus-visible {
 [data-tour-mark] {
   background: rgba(156, 66, 52, 0.1) !important;
   color: #9c4234 !important;
-  font-weight: 700 !important;
+  font-weight: 600 !important;
 }
 /* A lesson's "In my daily cards" switch has no padding of its own: the tint
    reaches past it with a ring of the same colour, so the switch keeps its

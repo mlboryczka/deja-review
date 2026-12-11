@@ -502,7 +502,7 @@ function TestCards({ lessonId, test, cards, testCards, entries = test.cards, dea
           </div>
           <div style={S.cardBack}>{`Answer: ${p.back}`}</div>
           {!ok && shown.result !== "revealed" && (
-            <div style={{ marginTop: 8, fontSize: 12.5 }} data-test-card-dispute={dispute?.state || "none"}>
+            <div style={{ marginTop: 8, fontSize: 13 }} data-test-card-dispute={dispute?.state || "none"}>
               {!dispute && <button type="button" style={S.link} onClick={() => askAccept(false)} data-test-card-accept>My answer should be accepted</button>}
               {dispute?.state === "asking" && <span style={{ color: T.color.onSurfaceVariant }}>Reviewing your answer…</span>}
               {dispute?.state === "rejected" && (
@@ -519,7 +519,7 @@ function TestCards({ lessonId, test, cards, testCards, entries = test.cards, dea
               )}
             </div>
           )}
-          {shown.accepted && <div style={{ marginTop: 6, fontSize: 12.5, color: T.color.onSurfaceVariant }}>This answer will be accepted from now on.</div>}
+          {shown.accepted && <div style={{ marginTop: 6, fontSize: 13, color: T.color.onSurfaceVariant }}>This answer will be accepted from now on.</div>}
           <button
             ref={nextRef}
             type="button"
@@ -583,14 +583,14 @@ const S = {
   // out, the card in its middle, a bar under it running down to the result.
   veil: { position: "fixed", inset: 0, zIndex: 1100, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, background: "rgba(40,40,44,0.45)", boxSizing: "border-box" },
   endCard: { width: "min(600px, 100%)", background: "#fff4f2", borderWidth: 1, borderStyle: "solid", borderColor: "#f0c5bf", borderRadius: 14, overflow: "hidden", outline: "none", fontFamily: T.font.sans, color: T.color.onSurface, boxShadow: T.shadow.modal },
-  endBody: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "18px 26px", padding: 34, fontSize: 16.5, lineHeight: 1.5 },
+  endBody: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "18px 26px", padding: 34, fontSize: 17, lineHeight: 1.5 },
   endText: { flex: "1 1 260px", minWidth: 0 },
   endTitle: { fontFamily: T.font.serif, fontSize: 24, fontWeight: 600, lineHeight: 1.5, color: T.color.error, marginBottom: 4 },
-  endButton: { padding: "13px 22px", border: "none", borderRadius: T.radius.md, background: T.gradient.ink, color: T.color.onPrimary, fontFamily: T.font.sans, fontWeight: 700, fontSize: 14.5, cursor: "pointer", whiteSpace: "nowrap" },
+  endButton: { padding: "12px 22px", border: "none", borderRadius: T.radius.md, background: T.gradient.ink, color: T.color.onPrimary, fontFamily: T.font.sans, fontWeight: 600, fontSize: 15, cursor: "pointer", whiteSpace: "nowrap" },
   endBar: { height: 4, background: T.color.error, transformOrigin: "left" },
   scroll: { flex: 1, minHeight: 0, overflowY: "auto", boxSizing: "border-box" },
   page: { maxWidth: 760, margin: "0 auto", padding: "36px 32px 90px", boxSizing: "border-box", fontFamily: T.font.sans, color: T.color.onSurface },
-  back: { display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 14px 6px 11px", marginBottom: 18, background: "transparent", borderWidth: 1, borderStyle: "solid", borderColor: LINE, borderRadius: T.radius.full, cursor: "pointer", fontFamily: T.font.sans, fontSize: 11.5, color: T.color.onSurface, fontWeight: 700, letterSpacing: "0.01em" },
+  back: { display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 14px 6px 12px", marginBottom: 18, background: "transparent", borderWidth: 1, borderStyle: "solid", borderColor: LINE, borderRadius: T.radius.full, cursor: "pointer", fontFamily: T.font.sans, fontSize: 12, color: T.color.onSurface, fontWeight: 600, letterSpacing: "0.01em" },
   h1: { fontFamily: T.font.serif, fontWeight: 600, fontSize: 30, color: T.color.primary, letterSpacing: "-0.02em", margin: "0 0 20px", lineHeight: 1.2 },
   byline: { display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", fontSize: 13, color: T.color.onSurfaceVariant, margin: "-12px 0 20px" },
   card: { padding: "20px 22px 18px", background: T.color.surfaceLowest, borderWidth: 1, borderStyle: "solid", borderColor: LINE, borderRadius: T.radius.xl, marginBottom: 16 },
@@ -599,12 +599,12 @@ const S = {
   note: { margin: "0 0 12px", fontSize: 13, lineHeight: 1.5, color: T.color.onSurfaceVariant },
   partHead: { display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap", marginBottom: 10 },
   partTitle: { fontFamily: T.font.serif, fontSize: 18, fontWeight: 600, color: T.color.primary },
-  partFig: { fontSize: 12.5, color: T.color.onSurfaceVariant, fontVariantNumeric: "tabular-nums" },
+  partFig: { fontSize: 13, color: T.color.onSurfaceVariant, fontVariantNumeric: "tabular-nums" },
   // The Sentences section's one instruction, under its heading.
-  instr: { fontFamily: T.font.serif, fontSize: 14.5, fontStyle: "italic", color: T.color.primary, lineHeight: 1.5, paddingTop: 2 },
+  instr: { fontFamily: T.font.serif, fontSize: 15, fontStyle: "italic", color: T.color.primary, lineHeight: 1.5, paddingTop: 2 },
   list: { margin: "0 0 12px", paddingLeft: 18, fontSize: 14, lineHeight: 1.6 },
   li: { margin: 0 },
-  primary: { padding: "9px 16px", border: "none", borderRadius: T.radius.md, background: T.gradient.ink, color: T.color.onPrimary, fontFamily: T.font.sans, fontWeight: 700, fontSize: 12.5, cursor: "pointer", whiteSpace: "nowrap" },
+  primary: { padding: "8px 16px", border: "none", borderRadius: T.radius.md, background: T.gradient.ink, color: T.color.onPrimary, fontFamily: T.font.sans, fontWeight: 600, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap" },
   off: { opacity: 0.5, cursor: "default" },
   // No box of its own inside the part's (owner, 2026-11-28: "fix the janky
   // element alignments"): ruled above, as the Grammar and Text rows are, and
@@ -613,12 +613,12 @@ const S = {
   // line of the prompt, the prompt in the same serif, then the box and Check
   // (owner, 2026-11-28: "standardize and improve ui for vocab").
   cardBox: { display: "flex", alignItems: "baseline", gap: 12, marginTop: 10, padding: "14px 0 2px", borderTop: `1px solid ${LINE}` },
-  cardNum: { width: 22, flexShrink: 0, fontSize: 12, fontWeight: 700, color: "rgba(3,22,50,0.4)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" },
+  cardNum: { width: 22, flexShrink: 0, fontSize: 12, fontWeight: 600, color: "rgba(3,22,50,0.4)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" },
   cardBody: { flex: 1, minWidth: 0 },
-  cardInstr: { fontFamily: T.font.serif, fontSize: 14.5, fontStyle: "italic", color: T.color.primary, lineHeight: 1.5, marginBottom: 2 },
-  cardFront: { fontFamily: T.font.serif, whiteSpace: "pre-line", fontSize: 15.5, lineHeight: 1.6, color: T.color.primary },
+  cardInstr: { fontFamily: T.font.serif, fontSize: 15, fontStyle: "italic", color: T.color.primary, lineHeight: 1.5, marginBottom: 2 },
+  cardFront: { fontFamily: T.font.serif, whiteSpace: "pre-line", fontSize: 16, lineHeight: 1.6, color: T.color.primary },
   cardRow: { display: "flex", gap: 10, marginTop: 8, alignItems: "stretch" },
-  cardInput: { flex: 1, minWidth: 0, padding: "9px 12px", fontSize: 14, fontFamily: T.font.sans, borderWidth: 1, borderStyle: "solid", borderColor: "rgba(3,22,50,0.14)", borderRadius: T.radius.lg, background: T.color.surfaceLowest, color: T.color.onSurface, outline: "none", boxSizing: "border-box" },
+  cardInput: { flex: 1, minWidth: 0, padding: "8px 12px", fontSize: 14, fontFamily: T.font.sans, borderWidth: 1, borderStyle: "solid", borderColor: "rgba(3,22,50,0.14)", borderRadius: T.radius.lg, background: T.color.surfaceLowest, color: T.color.onSurface, outline: "none", boxSizing: "border-box" },
   verdict: { fontSize: 14, fontWeight: 600, margin: "8px 0 4px" },
   cardBack: { fontFamily: T.font.serif, whiteSpace: "pre-line", fontStyle: "italic", fontSize: 15, color: T.color.onSurface },
   link: { padding: 0, border: "none", background: "transparent", fontFamily: T.font.sans, fontSize: 12, fontWeight: 600, color: T.color.onSurfaceVariant, cursor: "pointer", textDecoration: "underline", textUnderlineOffset: 2 },

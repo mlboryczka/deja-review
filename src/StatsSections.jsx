@@ -25,7 +25,7 @@ function Tip({ tip }) {
   const left = Math.min(tip.x + 14, window.innerWidth - 260);
   return (
     <div style={{ ...S.tip, left, top: Math.max(8, tip.y - 12 - 16 * tip.lines.length) }} role="tooltip">
-      {tip.lines.map((l, i) => <div key={i} style={i === 0 ? { fontWeight: 700 } : null}>{l}</div>)}
+      {tip.lines.map((l, i) => <div key={i} style={i === 0 ? { fontWeight: 600 } : null}>{l}</div>)}
     </div>
   );
 }
@@ -378,12 +378,12 @@ const S = {
   trendHead: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 },
   trendBig: { fontFamily: T.font.serif, fontSize: 30, fontWeight: 600, color: NAVY, lineHeight: 1.1 },
   trendLine: { fontSize: 13, fontFamily: T.font.sans, color: T.color.onSurfaceVariant, marginTop: 6 },
-  strong: { color: NAVY, fontWeight: 700 },
-  seg: { display: "inline-flex", gap: 2, padding: 3, background: T.color.surfaceLow, borderRadius: T.radius.md, flexShrink: 0 },
-  segBtn: { padding: "5px 12px", border: "none", borderRadius: T.radius.sm, background: "transparent", cursor: "pointer", fontSize: 11, fontWeight: 500, color: T.color.onSurfaceVariant, whiteSpace: "nowrap", fontFamily: T.font.sans },
+  strong: { color: NAVY, fontWeight: 600 },
+  seg: { display: "inline-flex", gap: 2, padding: 4, background: T.color.surfaceLow, borderRadius: T.radius.md, flexShrink: 0 },
+  segBtn: { padding: "4px 12px", border: "none", borderRadius: T.radius.sm, background: "transparent", cursor: "pointer", fontSize: 11, fontWeight: 500, color: T.color.onSurfaceVariant, whiteSpace: "nowrap", fontFamily: T.font.sans },
   segBtnOn: { background: T.color.surfaceLowest, color: NAVY, fontWeight: 600, boxShadow: T.shadow.focus },
   svg: { display: "block", width: "100%", height: "auto", overflow: "visible" },
-  tip: { position: "fixed", pointerEvents: "none", zIndex: 1300, background: NAVY, color: T.color.background, fontSize: 12, lineHeight: 1.45, padding: "7px 10px", borderRadius: T.radius.md, whiteSpace: "nowrap", boxShadow: "0 4px 16px rgba(3,22,50,0.2)", fontFamily: T.font.sans },
+  tip: { position: "fixed", pointerEvents: "none", zIndex: 1300, background: NAVY, color: T.color.background, fontSize: 12, lineHeight: 1.45, padding: "8px 10px", borderRadius: T.radius.md, whiteSpace: "nowrap", boxShadow: "0 4px 16px rgba(3,22,50,0.2)", fontFamily: T.font.sans },
   track: { display: "flex", borderRadius: 6, overflow: "hidden", background: T.color.surfaceHigh, marginBottom: 10 },
   split: { display: "flex", gap: 28, alignItems: "center" },
   bigVal: { fontSize: 32, fontFamily: T.font.serif, fontWeight: 600, color: NAVY, lineHeight: 1.1 },
@@ -397,24 +397,24 @@ const S = {
   today: { boxShadow: `0 0 0 2px ${T.color.background}, 0 0 0 3.5px ${T.color.secondary}` },
   foldRow: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, marginBottom: 14 },
   barKey: { display: "flex", gap: 16 },
-  barKeyItem: { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontFamily: T.font.sans, color: T.color.onSurfaceVariant },
+  barKeyItem: { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontFamily: T.font.sans, color: T.color.onSurfaceVariant },
   barKeySq: { width: 10, height: 10, borderRadius: 3, flexShrink: 0 },
   foldHead: { display: "flex", alignItems: "center", gap: 10, padding: 0, border: "none", background: "transparent", cursor: "pointer", fontFamily: T.font.serif, fontSize: 18, fontWeight: 600, color: NAVY, textAlign: "left", marginBottom: 14 },
   parts: { display: "flex", flexDirection: "column", gap: 10 },
   part: { display: "flex", flexDirection: "column", gap: 5 },
   partHead: { display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" },
-  partLabel: { fontSize: 12.5, fontFamily: T.font.sans, fontWeight: 600, color: NAVY, minWidth: 58 },
-  rating: { fontSize: 11.5, fontFamily: T.font.sans, fontWeight: 600, padding: "2px 9px", borderRadius: 999, whiteSpace: "nowrap" },
+  partLabel: { fontSize: 13, fontFamily: T.font.sans, fontWeight: 600, color: NAVY, minWidth: 58 },
+  rating: { fontSize: 12, fontFamily: T.font.sans, fontWeight: 600, padding: "2px 8px", borderRadius: 999, whiteSpace: "nowrap" },
   areaList: { display: "flex", flexDirection: "column", gap: 10 },
   nested: { display: "flex", flexDirection: "column", gap: 8, margin: "-2px 0 2px 18px", paddingLeft: 14, borderLeft: `2px solid ${T.color.surfaceHigh}` },
   area: { background: T.color.surfaceLowest, borderRadius: T.radius.xl, padding: "14px 18px", border: "1px solid rgba(3,22,50,0.06)" },
   areaHead: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, marginBottom: 10, flexWrap: "wrap" },
   areaName: { fontSize: 15, fontFamily: T.font.serif, fontWeight: 600, color: NAVY },
   areaSub: { fontSize: 12, fontFamily: T.font.sans, color: T.color.onSurfaceVariant },
-  testLine: { fontSize: 12.5, fontFamily: T.font.sans, color: T.color.onSurfaceVariant, margin: "-2px 0 8px", fontVariantNumeric: "tabular-nums" },
+  testLine: { fontSize: 13, fontFamily: T.font.sans, color: T.color.onSurfaceVariant, margin: "-2px 0 8px", fontVariantNumeric: "tabular-nums" },
   areaFoot: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, marginTop: -2 },
-  areaFig: { fontSize: 12.5, fontFamily: T.font.sans, color: T.color.onSurfaceVariant, fontVariantNumeric: "tabular-nums" },
-  deltaUp: { fontSize: 12, fontFamily: T.font.sans, fontWeight: 700, color: NAVY, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" },
+  areaFig: { fontSize: 13, fontFamily: T.font.sans, color: T.color.onSurfaceVariant, fontVariantNumeric: "tabular-nums" },
+  deltaUp: { fontSize: 12, fontFamily: T.font.sans, fontWeight: 600, color: NAVY, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" },
   deltaDown: { fontSize: 12, fontFamily: T.font.sans, fontWeight: 600, color: T.color.onSurfaceVariant, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" },
   deltaFlat: { fontSize: 12, fontFamily: T.font.sans, fontWeight: 500, color: T.color.onSurfaceVariant, opacity: 0.7, whiteSpace: "nowrap" },
 };

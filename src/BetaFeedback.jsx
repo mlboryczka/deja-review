@@ -689,11 +689,11 @@ const BF = {
   },
   title: {
     margin: 0,
-    fontSize: 13.5,
+    fontSize: 14,
     lineHeight: 1,
     color: T.color.primary,
     fontFamily: T.font.serif,
-    fontWeight: 700,
+    fontWeight: 600,
     letterSpacing: "-0.01em",
   },
   // 22px square; the -4px pulls the glyph's right edge onto the content edge,
@@ -712,7 +712,7 @@ const BF = {
     gap: 6,
     minHeight: 0,
     flexShrink: 1,
-    padding: "9px 11px",
+    padding: "8px 12px",
     background: T.color.surfaceLow,
     border: "1px solid transparent",
     borderRadius: T.radius.lg,
@@ -728,7 +728,7 @@ const BF = {
     maxHeight: 240,
     padding: 0,
     margin: 0,
-    fontSize: 12.5,
+    fontSize: 13,
     border: "none",
     background: "transparent",
     resize: "none",
@@ -753,7 +753,7 @@ const BF = {
 
   // ── Messages ─────────────────────────────────────────────────────
   error: {
-    padding: "6px 9px",
+    padding: "6px 8px",
     background: T.color.errorContainer,
     color: T.color.onErrorContainer,
     borderRadius: T.radius.md,
@@ -802,7 +802,7 @@ const BF = {
     color: T.color.onPrimary,
     borderRadius: 10,
     boxShadow: "0 10px 28px rgba(3,22,50,0.16)",
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: 600,
     fontFamily: T.font.sans,
     transition: `opacity ${DOCK_ANIM_MS}ms ${PANEL_EASING}, transform ${DOCK_ANIM_MS}ms ${PANEL_EASING}`,
@@ -810,7 +810,7 @@ const BF = {
   toastFailed: {
     background: T.color.errorContainer,
     color: T.color.onErrorContainer,
-    fontSize: 12.5,
+    fontSize: 13,
   },
   toastClose: {
     background: "transparent",
@@ -826,7 +826,7 @@ const BF = {
     border: "none",
     color: "inherit",
     font: "inherit",
-    fontWeight: 700,
+    fontWeight: 600,
     textDecoration: "underline",
     cursor: "pointer",
     padding: 0,

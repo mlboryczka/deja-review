@@ -38,8 +38,8 @@ export const MARKED_STYLE = {
   answer: { display: "flex", alignItems: "flex-start", gap: 8, marginTop: 4, fontFamily: T.font.serif, fontSize: 15, lineHeight: 1.6, whiteSpace: "pre-wrap" },
   correct: { marginTop: 3, marginLeft: UNDER, fontFamily: T.font.serif, fontStyle: "italic", fontSize: 15, lineHeight: 1.55, color: T.color.primary },
   links: { display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 14, rowGap: 4, marginTop: BREAK, marginLeft: UNDER },
-  says: { marginTop: BREAK, marginLeft: UNDER, fontSize: 13.5, lineHeight: 1.55, color: T.color.primary },
+  says: { marginTop: BREAK, marginLeft: UNDER, fontSize: 14, lineHeight: 1.55, color: T.color.primary },
   quiet: { marginTop: BREAK, marginLeft: UNDER, fontSize: 12, color: T.color.onSurfaceVariant },
-  error: { marginTop: BREAK, marginLeft: UNDER, fontSize: 12.5, lineHeight: 1.5, color: T.color.error },
+  error: { marginTop: BREAK, marginLeft: UNDER, fontSize: 13, lineHeight: 1.5, color: T.color.error },
   reviewing: { fontSize: 12, color: T.color.onSurfaceVariant, fontStyle: "italic" },
 };

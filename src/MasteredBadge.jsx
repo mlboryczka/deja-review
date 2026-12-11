@@ -30,6 +30,6 @@ const base = {
   verticalAlign: "middle", lineHeight: 1.4, letterSpacing: 0, fontStyle: "normal",
 };
 const S = {
-  badge: { ...base, fontSize: 11.5, padding: "2px 9px" },
+  badge: { ...base, fontSize: 12, padding: "2px 8px" },
   small: { ...base, fontSize: 10, padding: "1px 6px", gap: 3 },
 };

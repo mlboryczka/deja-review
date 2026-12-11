@@ -1546,7 +1546,7 @@ const S = {
     border: "1px solid rgba(3,22,50,0.12)",
     borderRadius: T.radius.md,
     padding: "4px 10px",
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: 500,
     fontFamily: T.font.sans,
     color: T.color.onSurfaceVariant,
@@ -1567,7 +1567,7 @@ const S = {
   contextChip: {
     display: "block",
     marginTop: 7,
-    padding: "3px 11px 4px",
+    padding: "4px 12px 4px",
     background: T.color.surfaceHigh,
     borderRadius: T.radius.full,
     fontFamily: T.font.serif,
@@ -1599,7 +1599,7 @@ const S = {
     background: T.color.surfaceLowest,
     border: "1px solid rgba(3,22,50,0.08)",
     borderRadius: T.radius.md,
-    fontSize: 12.5,
+    fontSize: 13,
     fontFamily: T.font.sans,
     color: T.color.onSurface,
     cursor: "pointer",
@@ -1611,7 +1611,7 @@ const S = {
   // the answer you came for.
   userBubble: {
     maxWidth: "85%",
-    padding: "8px 13px",
+    padding: "8px 12px",
     background: T.color.surfaceHigh,
     color: T.color.onSurfaceVariant,
     borderRadius: T.radius.md,
@@ -1628,7 +1628,7 @@ const S = {
     background: T.color.surfaceLowest,
     color: T.color.onSurface,
     borderRadius: T.radius.md,
-    fontSize: 13.5,
+    fontSize: 14,
     lineHeight: 1.6,
     whiteSpace: "pre-wrap",
     boxShadow: T.shadow.card,
@@ -1654,7 +1654,7 @@ const S = {
   },
   chipMain: { flex: 1, minWidth: 0 },
   chipFront: { fontFamily: T.font.serif, fontSize: 14, fontWeight: 600, color: T.color.onSurface },
-  chipBack: { fontSize: 12.5, color: T.color.onSurface, marginTop: 2 },
+  chipBack: { fontSize: 13, color: T.color.onSurface, marginTop: 2 },
   // The edit inputs sit at the size and weight of the text they replace, so
   // turning editing on doesn't reflow the chip.
   chipEditFront: {
@@ -1664,7 +1664,7 @@ const S = {
     fontSize: 14,
     fontWeight: 600,
     color: T.color.onSurface,
-    padding: "3px 6px",
+    padding: "4px 6px",
     background: T.color.surfaceHigh,
     border: "1px solid rgba(3,22,50,0.14)",
     borderRadius: T.radius.sm,
@@ -1674,9 +1674,9 @@ const S = {
     width: "100%",
     boxSizing: "border-box",
     fontFamily: T.font.sans,
-    fontSize: 12.5,
+    fontSize: 13,
     color: T.color.onSurface,
-    padding: "3px 6px",
+    padding: "4px 6px",
     marginTop: 3,
     background: T.color.surfaceHigh,
     border: "1px solid rgba(3,22,50,0.14)",
@@ -1711,7 +1711,7 @@ const S = {
   // and more consequential of the two.
   chipReplace: {
     flexShrink: 0,
-    padding: "7px 14px",
+    padding: "8px 14px",
     background: T.color.surfaceLowest,
     color: T.color.onSurface,
     border: "1px solid rgba(3,22,50,0.2)",
@@ -1723,7 +1723,7 @@ const S = {
   },
   chipAdd: {
     flexShrink: 0,
-    padding: "7px 14px",
+    padding: "8px 14px",
     background: T.gradient.ink,
     color: T.color.onPrimary,
     border: "none",
@@ -1735,7 +1735,7 @@ const S = {
   },
   chipAdded: {
     flexShrink: 0,
-    padding: "7px 14px",
+    padding: "8px 14px",
     background: "transparent",
     color: T.color.onSurfaceVariant,
     border: "1px solid rgba(3,22,50,0.12)",
@@ -1783,7 +1783,7 @@ const S = {
     borderRadius: T.radius.sm,
     border: "1px solid rgba(3,22,50,0.1)",
   },
-  pastedNote: { flex: 1, minWidth: 0, fontSize: 12.5, color: T.color.onSurfaceVariant, fontFamily: T.font.sans },
+  pastedNote: { flex: 1, minWidth: 0, fontSize: 13, color: T.color.onSurfaceVariant, fontFamily: T.font.sans },
   pastedRemove: {
     position: "absolute",
     top: -7,
@@ -1869,7 +1869,7 @@ const S = {
     background: T.color.surfaceHigh,
     border: "1px solid rgba(3,22,50,0.08)",
     borderRadius: T.radius.md,
-    fontSize: 13.5,
+    fontSize: 14,
     fontFamily: T.font.sans,
     color: T.color.onSurface,
     resize: "none",
