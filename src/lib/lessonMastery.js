@@ -41,8 +41,10 @@ export const REDO_GAP_DAYS = 7;
 export const LEARNED_AT = 0.8;
 const DAY_MS = 86400000;
 
-// Lesson 8's time-and-date sheet ("leccion8-anexo") is part of Lesson 8.
-export const lessonOfExercises = (id) => String(id).replace(/-anexo$/, "");
+// Lesson 8's time-and-date sheet ("leccion8-anexo") is part of Lesson 8, and
+// a lesson's test sentences ("prueba-leccion1", data/exercises/es/pruebas.js)
+// are part of that lesson.
+export const lessonOfExercises = (id) => String(id).replace(/-anexo$/, "").replace(/^prueba-/, "");
 
 // French (2026-12-01, owner: French and Spanish "the same components at the
 // same level of completion"): a French lesson can have several sheets and

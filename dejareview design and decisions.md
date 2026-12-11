@@ -2454,6 +2454,12 @@ Forty-three of the 70 suites need no browser:
   lesson's cards, exercise items and dialogue sentences, up to 20 of each
   part. Passing needs 16 of 20 (80%) in every part. A passed lesson's cards
   that were answered right are scheduled about 3.5 times later.
+- `es-lesson-test-sentences` tests the test of sentences alone (Spanish
+  Lessons 1 to 4, 2026-12-11): the banks' coverage, 20 sentences that use
+  every word card, a different 20 each time, 16 to pass, the cards of missed
+  sentences kept in the daily cards on a pass, the one Stats row, and the
+  results passed before kept. `es-lesson-test-sentences-page` checks it in
+  the browser. `es-lesson-test-page` checks the test by kind on Lesson 5.
 - `fr-lesson-test` tests a French lesson's test and French Stats by part. A
   French test has only the sections its lesson has, with up to 20 questions
   each. Passing needs 80% in each section.
@@ -3183,6 +3189,24 @@ The work is split across four files:
 - A French lesson shows only the sections its test has (owner, 2026-12-01:
   "Test the sections it has"). Leçon 8 has no Grammar row, and Les
   démonstratifs has no Vocab row.
+- Spanish Lessons 1 to 4 have test sentences (owner, 2026-12-11), so their
+  test is 20 sentences to translate into Spanish and nothing else, and their
+  one row on Stats is **Sentences**: the bank's sentences answered right, out
+  of all of them. The owner: "don't keep vocab and grammar, it's a waste of
+  time. the point is to actually pass the module and remove the cards". Each
+  bank (`src/data/exercises/es/pruebas/`) is 40 sentences that use only that
+  lesson's and earlier lessons' words and grammar, mark "you" as (tú),
+  (usted) or (ustedes), and use every word card of the lesson at least twice.
+  A test picks 20 that between them use every word card, a different 20 each
+  attempt, and passes at 16. On a pass the lesson leaves the daily cards, but
+  the cards in the sentences got wrong stay in them until the next result
+  (`result.keep`, `keptInDaily` in `src/lib/lessonTest.js`; the set dealt
+  says so as "|kept=…" after "|off=…", which the status check reads). The
+  banks are sheets "prueba-leccion1" and so on, marked and kept as exercise
+  items, and not on the Exercises page. `scripts/check-test-banks.mjs` checks
+  their coverage. Tests passed before keep their results: Lessons 1 and 2
+  stay Mastered (owner: "keep the log that i passed tests for lessons 1 and
+  2").
 - Items not tried yet count as not right. In Lesson 13, 7 right out of 8 tried
   shows as "7 of 116 items right · 8 tried", not 88%.
 

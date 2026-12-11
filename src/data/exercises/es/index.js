@@ -14,6 +14,7 @@
 // first. Their files say why.
 
 import { TITLES, TEXT_OF } from "./titles.js";
+import { TEST_SHEETS } from "./pruebas.js";
 import leccion1 from "./leccion1.js";
 import leccion2 from "./leccion2.js";
 import leccion3 from "./leccion3.js";
@@ -92,6 +93,8 @@ export const EXERCISE_LESSONS = [
   exercises: numbered(l.exercises.filter((ex) => !(LEFT_OUT[l.id] || []).includes(ex.n))),
 }));
 
-export const EXERCISES_BY_ID = Object.fromEntries(EXERCISE_LESSONS.map((l) => [l.id, l]));
+// With the lessons' test sentences (pruebas.js), which aren't on the
+// Exercises page's list but are marked and kept as its items are.
+export const EXERCISES_BY_ID = Object.fromEntries([...EXERCISE_LESSONS, ...TEST_SHEETS].map((l) => [l.id, l]));
 
 export default EXERCISE_LESSONS;

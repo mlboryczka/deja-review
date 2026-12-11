@@ -27,7 +27,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { T } from "./theme";
 import { DIALOGUE_PREFIX } from "./lib/dialogueRounds.js";
-import { PER_PART, newTest, scoreTest, toAsk, needed, withoutTextItems, allAsked, partsOf, inSection, BY_KIND, attemptsOf, withAttemptStarted, withFinish, endingLine, sectionPools, sentencesInto, sentencesInstruction, sentenceNote } from "./lib/lessonTest.js";
+import { PER_PART, newTest, scoreTest, toAsk, needed, withoutTextItems, allAsked, partsOf, inSection, BY_KIND, attemptsOf, withAttemptStarted, withFinish, endingLine, sectionPools, sentencesInto, sentencesInstruction, sentenceNote, missedCards, introBySentences } from "./lib/lessonTest.js";
 import { useExerciseAnswers, testAnswer, TestExerciseItems, setExercisesPack } from "./ExercisesPage";
 import { useDialogueRows, testSentenceAnswer, latestSentenceAnswer, TestSentences, setDialoguesPack } from "./DialoguesPage";
 import MasteredBadge from "./MasteredBadge";
@@ -50,6 +50,9 @@ export default function LessonTestPage({ side, user, lesson, tests, saveTests, c
   const exStore = useExerciseAnswers(user?.id);
   const dgStore = useDialogueRows(user?.id);
   const kept = tests?.[lesson.id] || {};
+  // The lesson's test sentences, if it has them: its test is those alone
+  // (lib/lessonTest.js, A test of sentences alone).
+  const testSheet = side.testSheetOf?.(lesson.id) || null;
   // Without exercises that need the lesson's text (lib/lessonTest.js), for a
   // test begun before they were left out.
   // And with every question asked, for a test begun when some weren't.
@@ -61,6 +64,8 @@ export default function LessonTestPage({ side, user, lesson, tests, saveTests, c
     ? testSentenceAnswer(dgStore, k, test?.started)
     : testAnswer(exStore, k, test?.started));
   const score = test ? scoreTest(test, answerOf) : null;
+  const answerOfRef = useRef(answerOf);
+  answerOfRef.current = answerOf;
 
   // A test answered in full is finished at once: its result is kept and the
   // test cleared, once. A test a part can no longer pass ends too (owner,
@@ -85,7 +90,9 @@ export default function LessonTestPage({ side, user, lesson, tests, saveTests, c
       if (cur.test?.started !== t.started) return all;
       // The result kept, the attempt ended, and a failed retest after a pass
       // asking for the daily cards back (lib/lessonTest.js withFinish).
-      return { ...all, [lesson.id]: withFinish(cur, sc, t.design, Date.now()) };
+      // A test of sentences passed keeps the cards of the sentences missed in
+      // the daily cards (lib/lessonTest.js missedCards).
+      return { ...all, [lesson.id]: withFinish(cur, sc, t.design, Date.now(), missedCards(t, answerOfRef.current)) };
     });
   };
   // { started, line, phase: "in" | "out" } while the Test over card shows.
@@ -139,6 +146,7 @@ export default function LessonTestPage({ side, user, lesson, tests, saveTests, c
       sectionOf,
       sheets: side.sheetsOf(lesson.id),
       dialogues: side.dialoguesOf(lesson.id),
+      testSheet: testSheet,
       course: side.course,
       latest: (k) => (String(k).startsWith(DIALOGUE_PREFIX) ? latestSentenceAnswer(dgStore, k) : exStore.latest[k] || null),
       direction,
@@ -205,7 +213,7 @@ export default function LessonTestPage({ side, user, lesson, tests, saveTests, c
   // French lesson can lack one (Leçon 8 has no grammar exercise). Worked out
   // only while that is showing.
   const pools = useMemo(
-    () => (test ? null : sectionPools({ cards, sectionOf, sheets: side.sheetsOf(lesson.id), dialogues: side.dialoguesOf(lesson.id), course: side.course })),
+    () => (test || testSheet ? null : sectionPools({ cards, sectionOf, sheets: side.sheetsOf(lesson.id), dialogues: side.dialoguesOf(lesson.id), course: side.course })),
     // sectionOf is the same lookup for the same lesson, whatever its identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [!test, cards, lesson.id, side],
@@ -215,8 +223,10 @@ export default function LessonTestPage({ side, user, lesson, tests, saveTests, c
   // A test by kind (lib/lessonTest.js) keeps its Sentences' sheet sentences
   // and sentence cards with Grammar's items and Vocab's cards, marked `s`.
   const byKind = test?.design === "kind";
-  const itemKeys = useMemo(() => toAsk(byKind ? inSection(test?.items, false) : test?.items).map((e) => e.k), [test?.items, byKind]);
-  const sentenceItemKeys = useMemo(() => (byKind ? toAsk(inSection(test?.items, true)).map((e) => e.k) : []), [test?.items, byKind]);
+  // A test of sentences keeps them all as `items`.
+  const bySentences = test?.design === "sentences";
+  const itemKeys = useMemo(() => (bySentences ? [] : toAsk(byKind ? inSection(test?.items, false) : test?.items).map((e) => e.k)), [test?.items, byKind, bySentences]);
+  const sentenceItemKeys = useMemo(() => (bySentences ? toAsk(test?.items) : byKind ? toAsk(inSection(test?.items, true)) : []).map((e) => e.k), [test?.items, byKind, bySentences]);
   const sentenceKeys = useMemo(() => toAsk(test?.sentences).map((e) => e.k), [test?.sentences]);
   // The Sentences section's one instruction, at its top (owner, 2026-12-09:
   // "one fucking instruction at the fucking top!"; lib/lessonTest.js). It says
@@ -253,7 +263,11 @@ export default function LessonTestPage({ side, user, lesson, tests, saveTests, c
 
         {!test && (
           <section style={S.card} data-lesson-test-intro>
-            {BY_KIND.has(lesson.id) ? (
+            {testSheet ? (
+              <p style={S.para} data-lesson-test-by-sentences>
+                {introBySentences(testSheet)}
+              </p>
+            ) : BY_KIND.has(lesson.id) ? (
               <p style={S.para} data-lesson-test-by-kind>
                 {introByKind(pools, side.sheetsOf(lesson.id).length)}
               </p>
@@ -266,7 +280,9 @@ export default function LessonTestPage({ side, user, lesson, tests, saveTests, c
               There is no Hint.
             </p>
             <p style={S.para}>
-              Once the lesson is Mastered, its cards are taken out of your daily cards. You can switch Daily back on for the lesson on the Lessons page.
+              {testSheet
+                ? "Once the lesson is Mastered, its cards are taken out of your daily cards, except the cards in the sentences you got wrong. You can switch Daily back on for the lesson on the Lessons page."
+                : "Once the lesson is Mastered, its cards are taken out of your daily cards. You can switch Daily back on for the lesson on the Lessons page."}
             </p>
             <button type="button" style={{ ...S.primary, ...(loading ? S.off : null) }} disabled={loading} onClick={start} data-lesson-test-start>
               {loading ? "Loading your answers…" : result ? "Take the test again" : "Start the test"}
@@ -304,7 +320,7 @@ export default function LessonTestPage({ side, user, lesson, tests, saveTests, c
                   {/* By kind: after the dialogue's lines, the sheet's sentences
                       and then the sentence cards, numbered on from them, with
                       no sheet's instruction among them. */}
-                  {p.id === "text" && byKind && sentenceItemKeys.length > 0 && (
+                  {p.id === "text" && (byKind || bySentences) && sentenceItemKeys.length > 0 && (
                     <TestExerciseItems user={user} keys={sentenceItemKeys} since={test.started} onNeedKey={onNeedKey} start={(test.sentences || []).length + 1} noteOf={sentenceNote} />
                   )}
                   {p.id === "text" && byKind && inSection(test.cards, true).length > 0 && (
@@ -552,7 +568,9 @@ function ResultCard({ result, lessonTitle }) {
         </p>
       )}
       <p style={{ ...S.para, marginBottom: 0 }}>
-        {result.passed
+        {result.passed && result.keep?.length
+          ? `${lessonTitle} is Mastered. Its cards are no longer in your daily cards, except the ${plural(result.keep.length, "card", "cards")} in the sentences you got wrong, which stay until you pass the test again. Switch Daily back on for the lesson on the Lessons page to bring them all back.`
+          : result.passed
           ? `${lessonTitle} is Mastered. Its cards are no longer in your daily cards; switch Daily back on for the lesson on the Lessons page to bring them back.`
           : "Take the test again whenever you like. It picks new questions each time."}
       </p>

@@ -44,12 +44,12 @@ const NO_SCORE = { total: 0, right: 0, almost: 0, tried: 0, hinted: 0, first: nu
 const QUESTIONS_KEPT = 200;
 const keptQuestions = new Map();
 const cardKey = (c) => String(c.row_id ?? c.id);
-function questionsOf(course, lesson, deck, sheets, dialogues) {
-  const sig = `${course}|${lesson.id}|${deck.map((c) => `${cardKey(c)}=${c.f}`).join("\u0001")}`;
+function questionsOf(course, lesson, deck, sheets, dialogues, testSheet = null) {
+  const sig = `${course}|${lesson.id}|${testSheet ? "sentences|" : ""}${deck.map((c) => `${cardKey(c)}=${c.f}`).join("\u0001")}`;
   let kept = keptQuestions.get(sig);
   if (!kept) {
     const front = new Map((lesson.cards || []).map(([f, , , section]) => [f, section || ""]));
-    const q = statsQuestions(sectionPools({ cards: deck, sectionOf: (c) => front.get(c.f) || "", sheets, dialogues, course }));
+    const q = statsQuestions(sectionPools({ cards: deck, sectionOf: (c) => front.get(c.f) || "", sheets, dialogues, testSheet, course }));
     kept = { vocab: q.vocab.map(cardKey), grammar: q.grammar, sentenceKeys: q.sentenceKeys, sentenceCards: q.sentenceCards.map(cardKey) };
     keptQuestions.set(sig, kept);
     if (keptQuestions.size > QUESTIONS_KEPT) keptQuestions.delete(keptQuestions.keys().next().value);
@@ -92,7 +92,9 @@ export function lessonRowsFor(side, { answers, tests, lessons, cards, now = Date
     const sheets = side.sheetsOf(l.id);
     const dialogues = side.dialoguesOf(l.id);
     if (!sheets.length && !dialogues.length) continue;
-    questions[l.id] = questionsOf(course, l, deck, sheets, dialogues);
+    // A lesson with test sentences (data/exercises/es/pruebas.js) has them as
+    // its one row, Sentences, as its test is them alone (lib/lessonTest.js).
+    questions[l.id] = questionsOf(course, l, deck, sheets, dialogues, side.testSheetOf?.(l.id) || null);
   }
   const scores = masteryByLesson({
     exercisesById: side.exercisesById, dialoguesById: side.dialoguesById, answers, isTest, questions, lessonOf: lessonOfSheet(course),

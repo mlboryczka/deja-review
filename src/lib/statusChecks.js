@@ -585,17 +585,21 @@ function checkNotEarly(idx, ctx) {
 // filter and the lesson (the set's scope), and the direction setting. Since
 // 2026-10-04 a set on Cards also says what it left out (lib/lessonChoice.js):
 // "|cahier" for the student's own cards only, "|off=a,b" for lessons
-// switched off.
+// switched off, and since 2026-12-11 "|kept=1,2" after it for cards dealt
+// though their lesson is off (the cards of sentences got wrong in a lesson
+// test passed, lib/lessonTest.js keptInDaily).
 function candidateItems(idx, deal, at, course = "fr") {
-  const [typeFilter = "all", lessonFilter = "all", narrowed = ""] = String(deal.scope || "all|all").split("|");
+  const [typeFilter = "all", lessonFilter = "all", narrowed = "", ...more] = String(deal.scope || "all|all").split("|");
   const ownOnly = narrowed === "cahier";
   const off = new Set(narrowed.startsWith("off=") ? narrowed.slice(4).split(",") : []);
+  const keptSeg = more.find((x) => x.startsWith("kept="));
+  const kept = new Set(keptSeg ? keptSeg.slice(5).split(",") : []);
   const items = [];
   for (const [id, c] of idx.deck) {
     if (c.created_at && ms(c.created_at) > at) continue;
     if (typeFilter !== "all" && classifyCard(c, course) !== typeFilter) continue;
     if (lessonFilter !== "all" && lessonIdOf(c) !== lessonFilter) continue;
-    if (lessonFilter === "all" && lessonIdOf(c) && (ownOnly || off.has(lessonIdOf(c)))) continue;
+    if (lessonFilter === "all" && lessonIdOf(c) && (ownOnly || (off.has(lessonIdOf(c)) && !kept.has(String(id))))) continue;
     const dirs = directionsOf(c);
     const use = dirs.length === 1 || deal.direction === "mix" ? dirs : [deal.direction];
     for (const dir of use) items.push({ id, dir, card: c });

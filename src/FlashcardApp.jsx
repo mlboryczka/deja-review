@@ -12,7 +12,7 @@ import { reconcileLessons, ADOPTED_SOURCE } from "./lib/lessonSync";
 import { archivedSource, ARCHIVE_PREFIX } from "./lib/archive";
 import { readPlace, writePlace, dropSets, packSet, unpackEntries } from "./lib/studyPlace";
 import { CHOICE_KEY, choicesOf, mergedOver, startedLessons, lessonsInCards, onCards, setKeyOf, dealScopeOf } from "./lib/lessonChoice";
-import { testsKeyOf, testsOf, masteredOf, withCardAnswer, PASSED_TARGET, partsOf, dailySwitches, withTestLeft } from "./lib/lessonTest";
+import { testsKeyOf, testsOf, masteredOf, withCardAnswer, PASSED_TARGET, partsOf, dailySwitches, withTestLeft, keptInDaily } from "./lib/lessonTest";
 import { lessonOfExercises, lessonOfSheet as sheetLessonOf } from "./lib/lessonMastery";
 import { lazyPage } from "./lib/lazyPage";
 import MasteredBadge from "./MasteredBadge";
@@ -1703,7 +1703,14 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // everything, which lessons are off; nothing under My cahier or inside a
   // lesson. A set dealt under other switches has its cards not yet reached
   // dealt again (the deck-build effect).
-  const switchSig = lessonFilter === "all" && scope === "all" ? lessonsOff : "";
+  // The cards a passed test of sentences keeps in the daily cards, though
+  // their lesson is off (lib/lessonTest.js keptInDaily).
+  const keptSig = useMemo(() => keptInDaily(lessonTests).sig, [lessonTests]);
+  const keptOn = useMemo(() => new Set(keptSig ? keptSig.split(",") : []), [keptSig]);
+  // They matter only while a lesson is off, and go in the set's scope after
+  // the lessons off ("|off=a,b|kept=1,2", lib/lessonChoice.js dealScopeOf),
+  // which the status check reads back (lib/statusChecks.js candidateItems).
+  const switchSig = lessonFilter === "all" && scope === "all" && lessonsOff ? `${lessonsOff}${keptSig ? `|kept=${keptSig}` : ""}` : "";
 
   // The cards a set may hold: one lesson's, or the whole deck's, and one
   // type's when the student has narrowed it. A set under way is read back
@@ -1720,8 +1727,8 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   const candidatesFrom = useCallback((cards) => {
     const pool = poolFrom(cards);
     if (lessonFilter !== "all") return pool;
-    return pool.filter((c) => onCards(c, { scope, lessonsOn, lessonIds }));
-  }, [poolFrom, lessonFilter, scope, lessonsOn, lessonIds]);
+    return pool.filter((c) => onCards(c, { scope, lessonsOn, lessonIds, keptOn }));
+  }, [poolFrom, lessonFilter, scope, lessonsOn, lessonIds, keptOn]);
   dealtFromRef.current = candidatesFrom;
 
   // The record of each set dealt (lib/dealLog.js), for the status check. Never

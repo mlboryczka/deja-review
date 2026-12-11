@@ -83,12 +83,14 @@ export function lessonsInCards(lessonIds, started, choices) {
 
 // Whether Cards may deal this card. `scope` is "all" (everything) or "cahier"
 // (the student's own cards only). A lesson card whose lesson is no longer in
-// the catalogue has no switch, so it is dealt as it always was.
-export function onCards(card, { scope, lessonsOn, lessonIds }) {
+// the catalogue has no switch, so it is dealt as it always was. `keptOn`: row
+// ids of cards dealt though their lesson is off, the cards of the sentences
+// got wrong in a lesson test passed (lib/lessonTest.js keptInDaily).
+export function onCards(card, { scope, lessonsOn, lessonIds, keptOn = null }) {
   const id = lessonIdOf(card);
   if (!id) return true;
   if (scope === "cahier") return false;
-  return lessonsOn.has(id) || !lessonIds.includes(id);
+  return lessonsOn.has(id) || !lessonIds.includes(id) || !!keptOn?.has(String(card.row_id ?? card.id));
 }
 
 // The key a set is kept under (lib/studyPlace.js). The whole deck and each

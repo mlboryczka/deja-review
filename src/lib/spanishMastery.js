@@ -8,6 +8,7 @@
 // and one said in a live class keeps its verdict (lib/courseMastery.js).
 
 import { EXERCISES_BY_ID } from "../data/exercises/es/index.js";
+import { TEST_SHEET_OF } from "../data/exercises/es/pruebas.js";
 import { DIALOGUES_BY_ID, DIALOGUE_OF } from "../data/exercises/es/dialogues.js";
 import { SPANISH_MARKING } from "./exerciseMarking.js";
 import { lessonRowsFor, answerForStatsOf, loadMastery } from "./courseMastery.js";
@@ -20,6 +21,9 @@ export const SPANISH_SIDE = {
   dialoguesById: DIALOGUES_BY_ID,
   sheetsOf: (id) => [EXERCISES_BY_ID[id], EXERCISES_BY_ID[`${id}-anexo`]].filter(Boolean),
   dialoguesOf: (id) => [DIALOGUE_OF[id]].filter(Boolean),
+  // A lesson's test sentences (data/exercises/es/pruebas.js), or null: its
+  // test is then those sentences alone (lib/lessonTest.js).
+  testSheetOf: (id) => TEST_SHEET_OF[id] || null,
   marking: SPANISH_MARKING,
 };
 

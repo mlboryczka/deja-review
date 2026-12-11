@@ -347,7 +347,8 @@ export function allAsked(test) {
 //   dialogues   a French lesson's dialogues, in order (instead of `dialogue`)
 //   course      "es" or "fr": which rules sort the exercises (above)
 //   latest      key -> the latest answer kept for that item or sentence
-export function newTest({ lessonId, cards, sectionOf = () => "", sheets = [], dialogue = null, dialogues = null, course = "es", latest = () => null, direction = "mix", now = Date.now(), rng = Math.random, design = "kind" }) {
+export function newTest({ lessonId, cards, sectionOf = () => "", sheets = [], dialogue = null, dialogues = null, testSheet = null, course = "es", latest = () => null, direction = "mix", now = Date.now(), rng = Math.random, design = "kind" }) {
+  if (testSheet) return newTestBySentences({ lessonId, cards, testSheet, direction, now, rng });
   if (design === "kind") return newTestByKind({ lessonId, cards, sectionOf, sheets, dialogue, dialogues, course, direction, now, rng });
   // The dialogue first: its sentences are spread from start to end, and a
   // short dialogue is asked in full, so the other parts make way for it.
@@ -504,7 +505,12 @@ export const isSentenceCard = (c, sectionOf, course = "es") => rulesOf(course).s
 //   sentenceCards  the sentence cards          } card
 // `dialogues`: a French lesson's dialogues, in order (Leçon 6 has three); a
 // Spanish lesson passes its one as `dialogue`. `course` picks the rules above.
-export function sectionPools({ cards, sectionOf = () => "", sheets = [], dialogue = null, dialogues = null, course = "es" }) {
+export function sectionPools({ cards, sectionOf = () => "", sheets = [], dialogue = null, dialogues = null, testSheet = null, course = "es" }) {
+  // A lesson with test sentences (Sentences only, below): they are its one
+  // section, on Stats as in the test.
+  if (testSheet) {
+    return { vocab: [], rules: [], lines: [], sentenceCards: [], sheetSentences: [testItems(testSheet).map((e) => ({ kind: "item", k: e.k, t: itemTexts(e.item) }))], bySentences: true };
+  }
   const r = rulesOf(course);
   const all = cards || [];
   const vocab = all.filter((c) => !isSentenceCard(c, sectionOf, course));
@@ -634,6 +640,99 @@ export function sentenceNote(ex) {
   return note ? `${note[0].toUpperCase()}${note.slice(1)}.` : "";
 }
 
+// ── A test of sentences alone (owner, 2026-12-11) ─────────────────────────
+// For a lesson with test sentences (data/exercises/es/pruebas.js), the test is
+// PER_PART of them to translate into Spanish, and nothing else: "don't keep
+// vocab and grammar, it's a waste of time. the point is to actually pass the
+// module and remove the cards". The sentences were written to use only that
+// lesson's and earlier lessons' words and grammar, and between them every
+// word card of the lesson, so writing them is knowing the lesson.
+//   - The 20 are picked so that every word card the bank uses is in one of
+//     them where 20 allow it: the sentence using the most words not yet used
+//     first, ties at random, then the rest at random. Each attempt picks
+//     afresh, so a retest isn't the same 20.
+//   - Marked as an exercise item is (Right and Almost are right; first try
+//     only), pass with PASS_AT of them, and the test stops when that can no
+//     longer be reached, as before.
+//   - Each sentence keeps the deck's cards for its words (`c`, row ids). On a
+//     pass, the lesson leaves the daily cards as before, but the cards of a
+//     sentence got wrong stay in them (result.keep; keptInDaily).
+// Kept as `items`, design "sentences": { k, c }.
+export const testItems = (sheet) => (sheet?.exercises || []).flatMap((ex) =>
+  (ex.items || []).map((item, i) => ({ k: `${sheet.id}/${ex.n}/${i + 1}`, item })));
+
+export function pickCovering(entries, n, rng = Math.random) {
+  const left = shuffledIn(entries, rng);
+  const uncovered = new Set(entries.flatMap((e) => e.item.words || []));
+  const picked = [];
+  while (picked.length < n && left.length && uncovered.size) {
+    let best = 0, bestGain = -1;
+    left.forEach((e, i) => {
+      const gain = (e.item.words || []).filter((w) => uncovered.has(w)).length;
+      if (gain > bestGain) { best = i; bestGain = gain; }
+    });
+    if (bestGain <= 0) break;
+    const [e] = left.splice(best, 1);
+    picked.push(e);
+    for (const w of e.item.words || []) uncovered.delete(w);
+  }
+  picked.push(...left.slice(0, Math.max(0, n - picked.length)));
+  return shuffledIn(picked, rng);
+}
+
+function newTestBySentences({ lessonId, cards, testSheet, direction, now, rng }) {
+  const byFront = new Map();
+  for (const c of cards || []) {
+    const f = c?.f ?? c?.front;
+    if (f != null && !byFront.has(f)) byFront.set(f, c);
+  }
+  const picked = pickCovering(testItems(testSheet), PER_PART, rng);
+  return {
+    lesson: lessonId,
+    design: "sentences",
+    started: new Date(now).toISOString(),
+    direction,
+    cards: [],
+    items: picked.map((e) => ({
+      k: e.k,
+      c: (e.item.words || []).map((w) => byFront.get(w)).filter(Boolean).map((c) => String(c.row_id ?? c.id)),
+    })),
+    sentences: [],
+  };
+}
+
+// The cards of the sentences got wrong in a test of sentences, once each.
+// `answerOf(k)` as for scoreTest.
+export function missedCards(test, answerOf = () => null) {
+  if (test?.design !== "sentences") return [];
+  const out = new Set();
+  for (const e of test.items || []) {
+    const a = answerOf(e.k);
+    if (!a || a.pending) continue;
+    if (!(countsAsRight(a.verdict) && !(a.hints > 0))) for (const id of e.c || []) out.add(String(id));
+  }
+  return [...out];
+}
+
+// The cards kept in the daily cards by a passed test of sentences, though
+// their lesson is off: { cards: Set of row ids, sig } (sig changes when the
+// set does, for the set dealt).
+export function keptInDaily(tests) {
+  const ids = [];
+  for (const [id, t] of Object.entries(tests || {})) {
+    const r = t?.result;
+    if (r?.passed === true && Array.isArray(r.keep)) for (const k of r.keep) ids.push(String(k));
+  }
+  return { cards: new Set(ids), sig: ids.sort().join(",") };
+}
+
+// The words before Start, for a test of sentences.
+export function introBySentences(sheet) {
+  const total = testItems(sheet).length;
+  const n = Math.min(PER_PART, total);
+  return `This test asks ${n} sentences to translate into Spanish, picked from ${total} written for this lesson. They use only this lesson's words and grammar and earlier lessons', and between them every word of the lesson. You pass with ${needed(n)} of ${n} or more right, and the lesson is then Mastered.`;
+}
+
 // A lesson's test left before its end (owner, 2026-12-09: "stop with the
 // carry on test thing, if we leave the test is done and we have to restart
 // it"): the test cleared and its attempt ended, as Restart ends one, with no
@@ -646,9 +745,13 @@ export function withTestLeft(cur, now = Date.now()) {
 }
 
 // The parts as a test of its design names them: by kind, Text is Sentences.
-export const partsOf = (design) => (design === "kind"
-  ? PARTS.map((p) => (p.id === "text" ? { ...p, label: "Sentences", one: "sentence", many: "sentences" } : p))
-  : PARTS);
+// A test of sentences alone has that one part.
+const SENTENCES_PART = (p) => ({ ...p, label: "Sentences", one: "sentence", many: "sentences" });
+export const partsOf = (design) => (design === "sentences"
+  ? PARTS.filter((p) => p.id === "text").map(SENTENCES_PART)
+  : design === "kind"
+    ? PARTS.map((p) => (p.id === "text" ? SENTENCES_PART(p) : p))
+    : PARTS);
 
 // A by-kind test's entries in one section: Vocab, Grammar, or Sentences.
 export const inSection = (entries, sentences) => (entries || []).filter((e) => !!e.s === !!sentences);
@@ -692,7 +795,9 @@ export function scoreTest(test, answerOf = () => null) {
     return { total: (entries || []).length, right, answered, pending, recent, unseen };
   };
   const sum = (...ps) => ps.reduce((a, p) => Object.fromEntries(Object.keys(p).map((k) => [k, (a[k] || 0) + p[k]])), {});
-  const parts = test?.design === "kind"
+  const parts = test?.design === "sentences"
+    ? { text: part(test.items, false) }
+    : test?.design === "kind"
     ? {
       words: part(inSection(test.cards, false), true),
       grammar: part(inSection(test.items, false), false),
@@ -743,7 +848,7 @@ export function resultOf(score, at = Date.now(), design = "source") {
   const stopped = !score.complete && score.failed
     ? { stopped: score.failedPart, answered: Object.fromEntries(Object.entries(score.parts).filter(([, p]) => p.total > 0).map(([id, p]) => [id, p.answered])) }
     : null;
-  return { passed: !!score.passed, at: new Date(at).toISOString(), parts, ...(design === "kind" ? { design } : null), ...stopped };
+  return { passed: !!score.passed, at: new Date(at).toISOString(), parts, ...(design === "kind" || design === "sentences" ? { design } : null), ...stopped };
 }
 
 // ── Attempts (owner, 2026-11-29) ─────────────────────────────────────────
@@ -784,8 +889,11 @@ export function withAttemptEnded(att, at = Date.now()) {
 // daily cards (FlashcardApp, dailyOff); a later test failed puts them back
 // (owner, 2026-11-29), which the result asks for with dailyBack false until
 // it's done.
-export function withFinish(cur, score, design, now = Date.now()) {
+export function withFinish(cur, score, design, now = Date.now(), keep = []) {
   const result = resultOf(score, now, design);
+  // A pass of a test of sentences: the cards of the sentences missed stay in
+  // the daily cards (keptInDaily, above), though the lesson goes off.
+  if (result.passed && design === "sentences" && keep.length) result.keep = keep;
   const back = !result.passed && cur?.result?.passed === true && cur?.result?.dailyOff === true;
   return { ...(cur || {}), test: null, result: back ? { ...result, dailyBack: false } : result, att: withAttemptEnded(attemptsOf(cur), now) };
 }
