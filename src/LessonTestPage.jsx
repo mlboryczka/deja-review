@@ -601,7 +601,7 @@ const S = {
   partTitle: { fontFamily: T.font.serif, fontSize: 18, fontWeight: 600, color: T.color.primary },
   partFig: { fontSize: 13, color: T.color.onSurfaceVariant, fontVariantNumeric: "tabular-nums" },
   // The Sentences section's one instruction, under its heading.
-  instr: { fontFamily: T.font.serif, fontSize: 15, fontStyle: "italic", color: T.color.primary, lineHeight: 1.5, paddingTop: 2 },
+  instr: { fontFamily: T.font.serif, fontSize: 15, fontStyle: "normal", color: T.color.primary, lineHeight: 1.5, paddingTop: 2 },
   list: { margin: "0 0 12px", paddingLeft: 18, fontSize: 14, lineHeight: 1.6 },
   li: { margin: 0 },
   primary: { padding: "8px 16px", border: "none", borderRadius: T.radius.md, background: T.gradient.ink, color: T.color.onPrimary, fontFamily: T.font.sans, fontWeight: 600, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap" },
@@ -615,11 +615,11 @@ const S = {
   cardBox: { display: "flex", alignItems: "baseline", gap: 12, marginTop: 10, padding: "14px 0 2px", borderTop: `1px solid ${LINE}` },
   cardNum: { width: 22, flexShrink: 0, fontSize: 12, fontWeight: 600, color: "rgba(3,22,50,0.4)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" },
   cardBody: { flex: 1, minWidth: 0 },
-  cardInstr: { fontFamily: T.font.serif, fontSize: 15, fontStyle: "italic", color: T.color.primary, lineHeight: 1.5, marginBottom: 2 },
+  cardInstr: { fontFamily: T.font.serif, fontSize: 15, fontStyle: "normal", color: T.color.primary, lineHeight: 1.5, marginBottom: 2 },
   cardFront: { fontFamily: T.font.serif, whiteSpace: "pre-line", fontSize: 16, lineHeight: 1.6, color: T.color.primary },
   cardRow: { display: "flex", gap: 10, marginTop: 8, alignItems: "stretch" },
   cardInput: { flex: 1, minWidth: 0, padding: "8px 12px", fontSize: 14, fontFamily: T.font.sans, borderWidth: 1, borderStyle: "solid", borderColor: "rgba(3,22,50,0.14)", borderRadius: T.radius.lg, background: T.color.surfaceLowest, color: T.color.onSurface, outline: "none", boxSizing: "border-box" },
   verdict: { fontSize: 14, fontWeight: 600, margin: "8px 0 4px" },
-  cardBack: { fontFamily: T.font.serif, whiteSpace: "pre-line", fontStyle: "italic", fontSize: 15, color: T.color.onSurface },
+  cardBack: { fontFamily: T.font.serif, whiteSpace: "pre-line", fontStyle: "normal", fontSize: 15, color: T.color.onSurface },
   link: { padding: 0, border: "none", background: "transparent", fontFamily: T.font.sans, fontSize: 12, fontWeight: 600, color: T.color.onSurfaceVariant, cursor: "pointer", textDecoration: "underline", textUnderlineOffset: 2 },
 };

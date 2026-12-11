@@ -502,7 +502,6 @@ const M = {
     position: "fixed",
     inset: 0,
     background: "rgba(3, 22, 50, 0.4)",
-    backdropFilter: "blur(4px)",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
@@ -569,7 +568,7 @@ const M = {
     color: T.color.onSurfaceVariant,
     fontFamily: T.font.sans,
     fontWeight: 500,
-    transition: "all 0.15s",
+    transition: "background-color 0.15s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.15s cubic-bezier(0.22, 1, 0.36, 1)",
   },
   tabActive: {
     color: T.color.primary,
@@ -617,7 +616,7 @@ const M = {
     padding: "60px 24px",
     textAlign: "center",
     cursor: "pointer",
-    transition: "all 0.2s ease",
+    transition: "background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)",
     fontFamily: T.font.sans,
   },
   dropZoneActive: {

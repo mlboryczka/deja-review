@@ -205,7 +205,7 @@ export function StudyCalendar({ days, since, extra = null }) {
 // inside it, showing its lessons added together. Opens with the section open
 // and the groups folded.
 const Chevron = ({ open, size = 18 }) => (
-  <span style={{ display: "flex", opacity: 0.6, transition: "transform 0.2s", transform: open ? "rotate(180deg)" : "none" }} aria-hidden="true">
+  <span style={{ display: "flex", opacity: 0.6, transition: "transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)", transform: open ? "rotate(180deg)" : "none" }} aria-hidden="true">
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
   </span>
 );
@@ -376,7 +376,7 @@ const S = {
   card: { background: T.color.surfaceLowest, border: `0.5px solid ${T.color.outlineGhost}`, borderRadius: T.radius.xl, padding: "22px 24px", marginBottom: 12 },
   cardTitle: { fontSize: 14, fontFamily: T.font.sans, fontWeight: 600, color: NAVY, marginBottom: 8 },
   trendHead: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 },
-  trendBig: { fontFamily: T.font.serif, fontSize: 30, fontWeight: 600, color: NAVY, lineHeight: 1.1 },
+  trendBig: { fontVariantNumeric: "tabular-nums", fontFamily: T.font.serif, fontSize: 30, fontWeight: 600, color: NAVY, lineHeight: 1.1 },
   trendLine: { fontSize: 13, fontFamily: T.font.sans, color: T.color.onSurfaceVariant, marginTop: 6 },
   strong: { color: NAVY, fontWeight: 600 },
   seg: { display: "inline-flex", gap: 2, padding: 4, background: T.color.surfaceLow, borderRadius: T.radius.md, flexShrink: 0 },

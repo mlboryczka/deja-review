@@ -1706,7 +1706,7 @@ const S = {
     cursor: "pointer",
   },
   chipMeta: { fontSize: 11, color: T.color.onSurfaceVariant, marginTop: 4, lineHeight: 1.4 },
-  chipExisting: { fontSize: 11, color: T.color.onSurface, marginTop: 3, lineHeight: 1.4, fontStyle: "italic" },
+  chipExisting: { fontSize: 11, color: T.color.onSurface, marginTop: 3, lineHeight: 1.4, fontStyle: "normal" },
   // Secondary, not the ink CTA: replacing a card you own is the less common
   // and more consequential of the two.
   chipReplace: {

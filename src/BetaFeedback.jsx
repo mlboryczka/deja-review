@@ -702,7 +702,7 @@ const BF = {
     width: 22, height: 22, marginRight: -4, padding: 0, border: "none", borderRadius: T.radius.md,
     background: "transparent", color: T.color.onSurfaceVariant, cursor: "pointer",
     display: "inline-flex", alignItems: "center", justifyContent: "center", flex: "none",
-    transition: "background 0.15s",
+    transition: "background 0.15s cubic-bezier(0.22, 1, 0.36, 1)",
   },
 
   // ── Message box ─────────────────────────────────────────────────
@@ -717,7 +717,7 @@ const BF = {
     border: "1px solid transparent",
     borderRadius: T.radius.lg,
     cursor: "text",
-    transition: "background 0.15s, border-color 0.15s",
+    transition: "background 0.15s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.15s cubic-bezier(0.22, 1, 0.36, 1)",
   },
   fieldFocus: { background: T.color.surfaceLowest, borderColor: "rgba(3,22,50,0.18)" },
   fieldInvalid: { borderColor: T.color.error },
@@ -773,7 +773,7 @@ const BF = {
     width: 30, height: 30, padding: 0, border: "none", borderRadius: T.radius.md,
     background: "transparent", color: T.color.onSurfaceVariant, cursor: "pointer",
     display: "inline-flex", alignItems: "center", justifyContent: "center", flex: "none",
-    transition: "background 0.15s, color 0.15s",
+    transition: "background 0.15s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s cubic-bezier(0.22, 1, 0.36, 1)",
   },
   iconOnlyHover: { background: T.color.surfaceMid, color: T.color.primary },
   submitBtn: {

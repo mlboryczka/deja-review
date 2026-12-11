@@ -996,7 +996,7 @@ const S = {
 
   // A stage's heading, the same as a heading on the Lessons page.
   stage: { display: "flex", alignItems: "center", gap: 10, padding: 0, border: "none", background: "transparent", cursor: "pointer", fontSize: 20, fontWeight: 600, color: T.color.primary, fontFamily: T.font.serif, margin: "32px 0 14px", textAlign: "left" },
-  stageChevron: { display: "flex", opacity: 0.6, transition: "transform 0.2s" },
+  stageChevron: { display: "flex", opacity: 0.6, transition: "transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)" },
   stageChevronOpen: { transform: "rotate(180deg)" },
 
   row: { display: "flex", alignItems: "center", gap: 18, width: "100%", padding: "14px 18px", background: T.color.surfaceLowest, borderWidth: 1, borderStyle: "solid", borderColor: LINE, borderRadius: T.radius.xl, marginBottom: 8, cursor: "pointer", textAlign: "left", fontFamily: T.font.sans, boxSizing: "border-box" },
@@ -1016,7 +1016,7 @@ const S = {
   exNum: { fontSize: 11, fontWeight: 600, color: T.color.secondary },
   exTitle: { fontFamily: T.font.serif, fontSize: 16, fontWeight: 600, color: T.color.primary },
   exScore: { marginLeft: "auto", fontSize: 12, fontWeight: 600, color: OK_INK, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" },
-  exInstr: { fontFamily: T.font.serif, fontSize: 15, fontStyle: "italic", color: T.color.primary, lineHeight: 1.5 },
+  exInstr: { fontFamily: T.font.serif, fontSize: 15, fontStyle: "normal", color: T.color.primary, lineHeight: 1.5 },
   exEnglish: { fontSize: 13, color: T.color.onSurfaceVariant, marginTop: 3, lineHeight: 1.5 },
   exExample: { marginTop: 10, padding: "8px 12px", background: T.color.surfaceLow, borderRadius: T.radius.lg, fontSize: 14, color: T.color.primary, lineHeight: 1.5 },
   footnote: { marginTop: 8, fontSize: 12, color: T.color.onSurfaceVariant },
@@ -1033,7 +1033,7 @@ const S = {
   testInstrNext: { paddingTop: 22, borderTop: `1px solid ${LINE}` },
   itemBody: { flex: 1, minWidth: 0 },
   prompt: { fontFamily: T.font.serif, fontSize: 16, lineHeight: 1.9, color: T.color.primary },
-  itemNote: { fontSize: 13, fontStyle: "italic", color: T.color.onSurfaceVariant, lineHeight: 1.5, marginTop: -2 },
+  itemNote: { fontSize: 13, fontStyle: "normal", color: T.color.onSurfaceVariant, lineHeight: 1.5, marginTop: -2 },
   gap: { display: "inline-block", margin: "0 4px", padding: "1px 6px", borderWidth: 0, borderBottomWidth: 2, borderStyle: "solid", borderColor: "rgba(3,22,50,0.25)", borderRadius: 0, background: "rgba(3,22,50,0.035)", fontFamily: T.font.serif, fontSize: 16, color: T.color.primary, outline: "none", boxSizing: "content-box" },
   gapRow: { display: "flex", alignItems: "center", gap: 10 },
   gapPrompt: { flex: 1, minWidth: 0, fontFamily: T.font.serif, fontSize: 16, lineHeight: 1.9, color: T.color.primary },
@@ -1058,7 +1058,7 @@ const S = {
   mine: { marginTop: 4, paddingLeft: 12, borderLeft: `3px solid ${T.color.surfaceHigh}`, fontFamily: T.font.serif, fontSize: 15, lineHeight: 1.6, color: T.color.onSurface, whiteSpace: "pre-wrap" },
   // The blanks' words in bold, in the colour of the rest of the answer.
   typedGap: { fontWeight: 600 },
-  checking: { marginTop: 8, fontSize: 13, color: T.color.onSurfaceVariant, fontStyle: "italic" },
+  checking: { marginTop: 8, fontSize: 13, color: T.color.onSurfaceVariant, fontStyle: "normal" },
   link: LINK,
   again: { marginTop: 12, padding: "8px 14px", borderWidth: 1, borderStyle: "solid", borderColor: "rgba(3,22,50,0.15)", borderRadius: T.radius.md, background: "transparent", color: T.color.primary, fontFamily: T.font.sans, fontWeight: 600, fontSize: 12, cursor: "pointer" },
 };

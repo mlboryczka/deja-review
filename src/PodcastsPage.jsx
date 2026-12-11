@@ -1768,7 +1768,7 @@ const S = {
   ghostBtn: { padding: "8px 16px", borderWidth: 1, borderStyle: "solid", borderColor: "rgba(3,22,50,0.15)", borderRadius: T.radius.md, background: "transparent", color: T.color.primary, fontFamily: T.font.sans, fontWeight: 600, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap" },
 
   // Episode rows
-  ep: { display: "flex", gap: 16, width: "100%", padding: "16px 18px", background: T.color.surfaceLowest, borderWidth: 1, borderStyle: "solid", borderColor: LINE, borderRadius: T.radius.xl, marginBottom: 10, cursor: "pointer", textAlign: "left", fontFamily: T.font.sans, boxShadow: "none", transition: "border-color .15s, box-shadow .15s", boxSizing: "border-box" },
+  ep: { display: "flex", gap: 16, width: "100%", padding: "16px 18px", background: T.color.surfaceLowest, borderWidth: 1, borderStyle: "solid", borderColor: LINE, borderRadius: T.radius.xl, marginBottom: 10, cursor: "pointer", textAlign: "left", fontFamily: T.font.sans, boxShadow: "none", transition: "border-color .15s cubic-bezier(0.22, 1, 0.36, 1), box-shadow .15s cubic-bezier(0.22, 1, 0.36, 1)", boxSizing: "border-box" },
   epDate: { width: 76, flexShrink: 0, fontSize: 12, fontWeight: 600, color: T.color.primary, paddingTop: 2, whiteSpace: "nowrap" },
   epMain: { display: "block", flex: 1, minWidth: 0 },
   epPod: { display: "block", fontSize: 12, fontWeight: 600, color: T.color.secondary, marginBottom: 3 },
@@ -1777,7 +1777,7 @@ const S = {
 
   // My podcasts
   pods: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 18 },
-  pod: { display: "block", padding: "18px 20px", background: T.color.surfaceLowest, borderWidth: 1, borderStyle: "solid", borderColor: LINE, borderRadius: T.radius.xl, cursor: "pointer", textAlign: "left", fontFamily: T.font.sans, boxShadow: "none", transition: "border-color .15s, box-shadow .15s" },
+  pod: { display: "block", padding: "18px 20px", background: T.color.surfaceLowest, borderWidth: 1, borderStyle: "solid", borderColor: LINE, borderRadius: T.radius.xl, cursor: "pointer", textAlign: "left", fontFamily: T.font.sans, boxShadow: "none", transition: "border-color .15s cubic-bezier(0.22, 1, 0.36, 1), box-shadow .15s cubic-bezier(0.22, 1, 0.36, 1)" },
   podName: { display: "block", fontFamily: T.font.serif, fontSize: 16, fontWeight: 600, color: T.color.primary, lineHeight: 1.3 },
   podBy: { display: "block", fontSize: 12, color: T.color.onSurfaceVariant, marginTop: 4 },
   podDone: { display: "block", fontSize: 12, color: OK_INK, fontWeight: 600, marginTop: 12 },
@@ -1811,7 +1811,7 @@ const S = {
   count: { fontSize: 12, color: T.color.onSurfaceVariant, fontWeight: 400, margin: "0 0 12px", fontVariantNumeric: "tabular-nums" },
   countDone: { color: OK_INK, fontWeight: 600 },
 
-  story: { padding: "18px 20px", background: T.color.surfaceLowest, borderWidth: 1, borderStyle: "solid", borderColor: LINE, borderRadius: T.radius.xl, marginBottom: 12, transition: "border-color .2s" },
+  story: { padding: "18px 20px", background: T.color.surfaceLowest, borderWidth: 1, borderStyle: "solid", borderColor: LINE, borderRadius: T.radius.xl, marginBottom: 12, transition: "border-color .2s cubic-bezier(0.22, 1, 0.36, 1)" },
   storyNow: { borderColor: "rgba(156,66,52,0.5)" },
   storyHead: { display: "flex", alignItems: "center", gap: 10, marginBottom: 14 },
   storyTitle: { fontFamily: T.font.serif, fontSize: 15, fontWeight: 600, color: T.color.primary, lineHeight: 1.35 },
@@ -1831,7 +1831,7 @@ const S = {
   textarea: { flex: 1, minWidth: 0, resize: "vertical", padding: "10px 12px", borderWidth: 1, borderStyle: "solid", borderColor: "rgba(3,22,50,0.14)", borderRadius: T.radius.lg, background: T.color.surfaceLowest, fontFamily: T.font.sans, fontSize: 14, lineHeight: 1.5, color: T.color.onSurface, outline: "none", boxSizing: "border-box" },
   inlineError: { marginTop: 8, fontSize: 13, color: T.color.error, lineHeight: 1.5 },
   errorAction: { marginLeft: 8, padding: "4px 10px", borderWidth: 1, borderStyle: "solid", borderColor: "rgba(3,22,50,0.2)", borderRadius: T.radius.md, background: T.color.surfaceLowest, color: T.color.primary, fontFamily: T.font.sans, fontSize: 12, fontWeight: 600, cursor: "pointer" },
-  mine: { marginTop: 12, paddingLeft: 12, borderLeft: `3px solid ${T.color.surfaceHigh}`, fontSize: 14, lineHeight: 1.5, color: T.color.onSurface, fontStyle: "italic", whiteSpace: "pre-wrap" },
+  mine: { marginTop: 12, paddingLeft: 12, borderLeft: `3px solid ${T.color.surfaceHigh}`, fontSize: 14, lineHeight: 1.5, color: T.color.onSurface, fontStyle: "normal", whiteSpace: "pre-wrap" },
   fb: { marginTop: 12, fontSize: 14, lineHeight: 1.6, color: T.color.onSurface },
   verdict: { display: "inline-block", padding: "2px 10px", marginRight: 8, borderRadius: T.radius.full, fontSize: 12, fontWeight: 600 },
   unsaved: { marginTop: 6, fontSize: 12, color: T.color.onSurfaceVariant },
@@ -1857,13 +1857,13 @@ const S = {
   problemActions: { display: "flex", gap: 10, flexWrap: "wrap" },
 
   // Transcript
-  trSec: { display: "flex", alignItems: "flex-start", gap: 14, padding: "14px 12px", margin: "0 -12px", borderRadius: T.radius.lg, borderTopWidth: 0, borderTopStyle: "solid", borderTopColor: LINE, background: "transparent", transition: "background .2s" },
+  trSec: { display: "flex", alignItems: "flex-start", gap: 14, padding: "14px 12px", margin: "0 -12px", borderRadius: T.radius.lg, borderTopWidth: 0, borderTopStyle: "solid", borderTopColor: LINE, background: "transparent", transition: "background .2s cubic-bezier(0.22, 1, 0.36, 1)" },
   trSecNext: { borderTopWidth: 1 },
   trSecNow: { background: "rgba(156,66,52,0.06)" },
   trBody: { flex: 1, minWidth: 0 },
   trTitle: { fontFamily: T.font.serif, fontSize: 15, fontWeight: 600, color: T.color.primary, margin: "2px 0 6px" },
   trPara: { fontFamily: T.font.serif, fontSize: 15, lineHeight: 1.7, color: T.color.onSurface, margin: "0 0 10px" },
-  sent: { borderRadius: 3, padding: "1px 0", background: "transparent", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone", transition: "background .15s" },
+  sent: { borderRadius: 3, padding: "1px 0", background: "transparent", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone", transition: "background .15s cubic-bezier(0.22, 1, 0.36, 1)" },
   sentPlay: { cursor: "pointer" },
   sentNow: { background: "rgba(156,66,52,0.16)" },
   followWrap: { position: "sticky", bottom: 18, display: "flex", justifyContent: "center", pointerEvents: "none", marginTop: 8 },

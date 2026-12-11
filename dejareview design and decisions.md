@@ -1648,6 +1648,16 @@ are line icons. The typing box, the Check button and the verdict boxes keep
 their old padding (11px and 13px), because the space under the card is sized
 to their height and any change moves the card.
 
+The same day the rest of the unslop passes were applied across the app. All
+motion uses one easing curve, `cubic-bezier(0.22, 1, 0.36, 1)`, including the
+side panels (`PANEL_EASING` in `src/lib/motion.js`). The card turns over in
+450ms. No transition uses `all`, and nothing animates a shadow or a position:
+the Daily switch's knob slides with a transform. The sticky top bar is solid
+paper and dimmed overlays are plain, with no frosted blur. No text is in
+italic. Big figures (Stats, the streak, scores) use tabular figures so digits
+line up. The first-day screen's headline is "Your class notes, as flashcards"
+instead of the greeting "Welcome.".
+
 There was no phone layout from 2026-09-29 until 2026-10-27. On 2026-10-27
 the owner asked for an iPhone app in the App Store ("i want it to be a proper
 application"). The phone layout was made for that app. The same layout works

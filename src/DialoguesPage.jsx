@@ -595,7 +595,7 @@ let ticketSeq = 0;
 // first line, and rows are ruled above, as the test's Grammar rows are.
 function SentenceRow({ item, number, itemKeyValue: key, kind, who, answer, user, store, onNeedKey, noHint = false, inTest = false, focusOnMount = true }) {
   const state = !answer ? "open" : answer.pending ? "checking" : "done";
-  const promptStyle = kind === "scene" ? { ...S.prompt, fontStyle: "italic" } : kind === "question" ? { ...S.prompt, fontWeight: 600 } : S.prompt;
+  const promptStyle = kind === "scene" ? { ...S.prompt, fontStyle: "normal" } : kind === "question" ? { ...S.prompt, fontWeight: 600 } : S.prompt;
   return (
     <li style={inTest ? S.testItem : S.item} data-dialogue-item={key} data-dialogue-state={state}>
       <span style={inTest ? S.testItemNum : S.itemNum} data-dialogue-number>{number}</span>
@@ -826,7 +826,7 @@ const S = {
 
   // A stage's heading, the same as on Exercises and the Lessons page.
   stage: { display: "flex", alignItems: "center", gap: 10, padding: 0, border: "none", background: "transparent", cursor: "pointer", fontSize: 20, fontWeight: 600, color: T.color.primary, fontFamily: T.font.serif, margin: "32px 0 14px", textAlign: "left" },
-  stageChevron: { display: "flex", opacity: 0.6, transition: "transform 0.2s" },
+  stageChevron: { display: "flex", opacity: 0.6, transition: "transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)" },
   stageChevronOpen: { transform: "rotate(180deg)" },
 
   row: { display: "flex", alignItems: "center", gap: 18, width: "100%", padding: "14px 18px", background: T.color.surfaceLowest, borderWidth: 1, borderStyle: "solid", borderColor: LINE, borderRadius: T.radius.xl, marginBottom: 8, cursor: "pointer", textAlign: "left", fontFamily: T.font.sans, boxSizing: "border-box" },
@@ -844,7 +844,7 @@ const S = {
   read: { padding: "16px 20px", marginBottom: 20, background: T.color.surfaceLow, borderRadius: T.radius.xl, fontFamily: T.font.serif, fontSize: 15, lineHeight: 1.6, color: T.color.primary },
   readRow: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", columnGap: 24, rowGap: 2, marginBottom: 10 },
   readTitle: { fontWeight: 600, fontSize: 16 },
-  readScene: { fontStyle: "italic", color: T.color.onSurfaceVariant, whiteSpace: "pre-wrap" },
+  readScene: { fontStyle: "normal", color: T.color.onSurfaceVariant, whiteSpace: "pre-wrap" },
   readQuestion: { fontWeight: 600, whiteSpace: "pre-wrap" },
   readLine: { whiteSpace: "pre-wrap" },
   readWho: { fontFamily: T.font.sans, fontSize: 13, color: T.color.secondary },
@@ -876,7 +876,7 @@ const S = {
   errorAction: { marginLeft: 8, padding: "4px 10px", borderWidth: 1, borderStyle: "solid", borderColor: "rgba(3,22,50,0.2)", borderRadius: T.radius.md, background: T.color.surfaceLowest, color: T.color.primary, fontFamily: T.font.sans, fontSize: 12, fontWeight: 600, cursor: "pointer" },
 
   mine: { marginTop: 4, paddingLeft: 12, borderLeft: `3px solid ${T.color.surfaceHigh}`, fontFamily: T.font.serif, fontSize: 15, lineHeight: 1.6, color: T.color.onSurface, whiteSpace: "pre-wrap" },
-  checking: { marginTop: 8, fontSize: 13, color: T.color.onSurfaceVariant, fontStyle: "italic" },
+  checking: { marginTop: 8, fontSize: 13, color: T.color.onSurfaceVariant, fontStyle: "normal" },
   link: LINK,
 
   done: { padding: "18px 22px", background: T.color.surfaceLowest, borderWidth: 1, borderStyle: "solid", borderColor: LINE, borderRadius: T.radius.xl, marginBottom: 16 },

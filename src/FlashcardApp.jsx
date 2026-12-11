@@ -3873,7 +3873,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
           {/* Hero — left text + right typographic preview */}
           <section style={S.onbHero}>
             <div style={S.onbHeroLeft}>
-              <h1 style={S.onbHeroTitle}>Welcome.</h1>
+              <h1 style={S.onbHeroTitle}>Your class notes, as flashcards</h1>
               <p style={S.onbHeroText}>
                 Upload your document to get started. We'll turn your class notes into a personal deck — vocabulary, expressions, grammar, and conjugation drills.
               </p>
@@ -6402,7 +6402,7 @@ function EditCardModal({ card, onClose, onSave, onDelete, language = "French" })
 }
 
 const EM = {
-  overlay: { position: "fixed", inset: 0, background: "rgba(3, 22, 50, 0.4)", backdropFilter: "blur(4px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 16 },
+  overlay: { position: "fixed", inset: 0, background: "rgba(3, 22, 50, 0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 16 },
   modal: { background: T.color.surfaceLowest, borderRadius: T.radius.xl, maxWidth: 500, width: "100%", padding: 32, boxShadow: T.shadow.modal, fontFamily: T.font.sans },
   header: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 },
   title: { margin: 0, fontSize: 24, color: T.color.primary, fontFamily: T.font.serif, fontWeight: 600, letterSpacing: "-0.015em" },
@@ -6865,7 +6865,7 @@ const S = {
   // bar, so the stage arrows sit in the same column as the lesson arrows.
   sideGroup: { display:"flex", alignItems:"center", width:"100%", padding:"8px 36px 4px 64px", border:"none", background:"transparent", cursor:"pointer", fontFamily:T.font.sans, fontSize:13, fontWeight:600, color:"rgba(3,22,50,0.7)", textAlign:"left", boxSizing:"border-box" },
   sideSubItemActive: { color:T.color.secondary, fontWeight:600, borderRightColor:T.color.secondary, background:"rgba(255,255,255,0.5)" },
-  sideItem: { display:"flex", alignItems:"center", gap:14, padding:"12px 32px", border:"none", borderTopWidth:0, borderTopStyle:"solid", borderTopColor:"transparent", borderBottomWidth:0, borderBottomStyle:"solid", borderBottomColor:"transparent", borderLeftWidth:0, borderLeftStyle:"solid", borderLeftColor:"transparent", borderRightWidth:4, borderRightStyle:"solid", borderRightColor:"transparent", background:"transparent", cursor:"pointer", fontFamily:T.font.sans, fontSize:14, fontWeight:500, color:"rgba(3,22,50,0.6)", textAlign:"left", transition:"background-color 0.15s, color 0.15s, border-color 0.15s" },
+  sideItem: { display:"flex", alignItems:"center", gap:14, padding:"12px 32px", border:"none", borderTopWidth:0, borderTopStyle:"solid", borderTopColor:"transparent", borderBottomWidth:0, borderBottomStyle:"solid", borderBottomColor:"transparent", borderLeftWidth:0, borderLeftStyle:"solid", borderLeftColor:"transparent", borderRightWidth:4, borderRightStyle:"solid", borderRightColor:"transparent", background:"transparent", cursor:"pointer", fontFamily:T.font.sans, fontSize:14, fontWeight:500, color:"rgba(3,22,50,0.6)", textAlign:"left", transition:"background-color 0.15s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.15s cubic-bezier(0.22, 1, 0.36, 1)" },
   // Minimized: the item is just its icon, centred in the rail. The right-edge
   // marker still shows which page you are on.
   sideItemMin: { justifyContent:"center", padding:"14px 0", gap:0 },
@@ -6875,7 +6875,7 @@ const S = {
   // Every sidebar arrow is 12px with its middle 42px in from the sidebar's
   // right edge (owner, 2026-11-12: they sat in three columns, 34, 38 and 42px
   // in, and the top one was 14px).
-  sideChevron: { display:"flex", marginLeft:"auto", opacity:0.7, transition:"transform 0.2s" },
+  sideChevron: { display:"flex", marginLeft:"auto", opacity:0.7, transition:"transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)" },
   sideChevronOpen: { transform:"rotate(180deg)" },
   // ── The Flashcards / Podcasts switch (owner only, 2026-10-09) ────────
   // A pill of buttons at the top of the nav, as in the approved mockup:
@@ -6897,7 +6897,7 @@ const S = {
   modSwitchMin: { display:"flex", flexDirection:"column", gap:2, flex:"none", marginTop:6, marginRight:14, marginBottom:12, marginLeft:10, paddingTop:4, paddingRight:4, paddingBottom:4, paddingLeft:4, background:T.color.surfaceHigh, borderRadius:T.radius.lg, boxSizing:"border-box" },
   // A half. Its border is declared side by side and transparent, so nothing
   // that reads the nav's right-hand marker counts it as a marked page.
-  modBtn: { display:"flex", alignItems:"center", justifyContent:"center", minWidth:0, marginTop:0, marginRight:0, marginBottom:0, marginLeft:0, borderTopWidth:0, borderTopStyle:"solid", borderTopColor:"transparent", borderRightWidth:0, borderRightStyle:"solid", borderRightColor:"transparent", borderBottomWidth:0, borderBottomStyle:"solid", borderBottomColor:"transparent", borderLeftWidth:0, borderLeftStyle:"solid", borderLeftColor:"transparent", borderRadius:T.radius.md, cursor:"pointer", fontFamily:T.font.sans, fontSize:12, fontWeight:600, lineHeight:"16px", whiteSpace:"nowrap", transition:"background 0.15s, color 0.15s, box-shadow 0.15s" },
+  modBtn: { display:"flex", alignItems:"center", justifyContent:"center", minWidth:0, marginTop:0, marginRight:0, marginBottom:0, marginLeft:0, borderTopWidth:0, borderTopStyle:"solid", borderTopColor:"transparent", borderRightWidth:0, borderRightStyle:"solid", borderRightColor:"transparent", borderBottomWidth:0, borderBottomStyle:"solid", borderBottomColor:"transparent", borderLeftWidth:0, borderLeftStyle:"solid", borderLeftColor:"transparent", borderRadius:T.radius.md, cursor:"pointer", fontFamily:T.font.sans, fontSize:12, fontWeight:600, lineHeight:"16px", whiteSpace:"nowrap", transition:"background-color 0.15s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s cubic-bezier(0.22, 1, 0.36, 1)" },
   // Side by side, sharing the width / stacked, each its own height.
   modBtnWide: { flexGrow:1, flexShrink:1, flexBasis:0, paddingTop:8, paddingRight:0, paddingBottom:8, paddingLeft:0 },
   modBtnRail: { flexGrow:0, flexShrink:0, flexBasis:"auto", paddingTop:8, paddingRight:0, paddingBottom:8, paddingLeft:0 },
@@ -6920,7 +6920,7 @@ const S = {
   // The account button and its avatar.
   profileBtn: { position:"relative", display:"flex", alignItems:"center", justifyContent:"center", padding:0, background:"transparent", border:"none", borderRadius:"50%", cursor:"pointer" },
   profileAvatar: { width:32, height:32, borderRadius:"50%", background:T.color.primary, color:T.color.onPrimary, display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:600, fontFamily:T.font.sans, flexShrink:0 },
-  profileMenuItem: { display:"block", width:"100%", padding:"10px 16px", background:"transparent", border:"none", borderRadius:0, cursor:"pointer", fontSize:12, fontFamily:T.font.sans, fontWeight:500, color:T.color.onSurface, textAlign:"left", transition:"background 0.1s" },
+  profileMenuItem: { display:"block", width:"100%", padding:"10px 16px", background:"transparent", border:"none", borderRadius:0, cursor:"pointer", fontSize:12, fontFamily:T.font.sans, fontWeight:500, color:T.color.onSurface, textAlign:"left", transition:"background 0.1s cubic-bezier(0.22, 1, 0.36, 1)" },
 
   // ── Sub-toolbar (category filter + counter, below sticky top bar) ─
   // flexWrap is gone; the row scrolls instead (className "chip-row"). Wrapping
@@ -6999,7 +6999,7 @@ const S = {
   cardHint: { position:"absolute", bottom:14, left:"50%", transform:"translateX(-50%)", fontSize:12, color:T.color.onSurfaceVariant, fontFamily:T.font.sans, opacity:0.75 },
   cardAudio: { display:"flex", gap:14, marginTop:20, justifyContent:"center" },
   cardVoiceNote: { marginTop:10, fontSize:13, opacity:0.75, textAlign:"center" },
-  cardAudioBtn: { width:52, height:52, display:"flex", alignItems:"center", justifyContent:"center", border:"none", borderRadius:"50%", background:T.color.surfaceLow, cursor:"pointer", fontSize:20, color:T.color.primary, transition:"background-color 0.15s, color 0.15s, border-color 0.15s" },
+  cardAudioBtn: { width:52, height:52, display:"flex", alignItems:"center", justifyContent:"center", border:"none", borderRadius:"50%", background:T.color.surfaceLow, cursor:"pointer", fontSize:20, color:T.color.primary, transition:"background-color 0.15s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.15s cubic-bezier(0.22, 1, 0.36, 1)" },
   cardAudioMic: { background:T.color.surfaceLow, color:T.color.secondary },
   cardAudioMicActive: { background:T.color.secondary, color:T.color.onSecondary, animation:"pulse 1.2s infinite" },
   // The pencil, the flag and the ⓘ are matching 30px circles 14px in from the
@@ -7020,18 +7020,18 @@ const S = {
   reviewMarkNotice: { position:"absolute", top:8, left:"50%", transform:"translateX(-50%)", zIndex:5, maxWidth:"calc(100% - 32px)", padding:"8px 16px", borderRadius:T.radius.lg, background:T.color.errorContainer, color:T.color.onErrorContainer, fontSize:14, fontFamily:T.font.sans, fontWeight:600, textAlign:"center", boxShadow:"0 2px 8px rgba(0,0,0,0.12)" },
   flipHint: { fontSize:12, color:T.color.onSurfaceVariant, fontFamily:T.font.sans, margin:"10px 0 0", textAlign:"center" },
   actionRow: { display:"flex", gap:12, justifyContent:"center", marginTop:0, marginBottom:0, width:"100%", maxWidth:420, alignSelf:"center", flexShrink:0 },
-  actionAgainRect: { flex:1, display:"flex", alignItems:"center", justifyContent:"center", gap:8, padding:"12px 24px", border:"1px solid rgba(3,22,50,0.1)", borderRadius:T.radius.md, background:"transparent", color:T.color.onSurfaceVariant, fontSize:14, fontWeight:600, cursor:"pointer", fontFamily:T.font.sans, transition:"background-color 0.15s, color 0.15s, border-color 0.15s" },
-  actionGotRect: { flex:1, display:"flex", alignItems:"center", justifyContent:"center", gap:8, padding:"12px 24px", border:"none", borderRadius:T.radius.md, background:T.color.primary, color:T.color.onPrimary, fontSize:14, fontWeight:600, cursor:"pointer", fontFamily:T.font.sans, transition:"background-color 0.15s, color 0.15s, border-color 0.15s" },
+  actionAgainRect: { flex:1, display:"flex", alignItems:"center", justifyContent:"center", gap:8, padding:"12px 24px", border:"1px solid rgba(3,22,50,0.1)", borderRadius:T.radius.md, background:"transparent", color:T.color.onSurfaceVariant, fontSize:14, fontWeight:600, cursor:"pointer", fontFamily:T.font.sans, transition:"background-color 0.15s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.15s cubic-bezier(0.22, 1, 0.36, 1)" },
+  actionGotRect: { flex:1, display:"flex", alignItems:"center", justifyContent:"center", gap:8, padding:"12px 24px", border:"none", borderRadius:T.radius.md, background:T.color.primary, color:T.color.onPrimary, fontSize:14, fontWeight:600, cursor:"pointer", fontFamily:T.font.sans, transition:"background-color 0.15s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.15s cubic-bezier(0.22, 1, 0.36, 1)" },
 
   // ── Info tooltip (ⓘ keyboard shortcuts) ───────────────────────────
   infoWrap: { position:"absolute", bottom:14, right:14, zIndex:5 },
-  reportCardBtn: { position:"absolute", bottom:14, width:30, height:30, padding:0, border:"none", borderRadius:"50%", background:"transparent", display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", color:T.color.onSurfaceVariant, transition:"opacity 0.15s", zIndex:5 },
-  infoBtn: { width:30, height:30, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", fontSize:12, color:T.color.onSurfaceVariant, opacity:0.25, transition:"opacity 0.15s", userSelect:"none" },
+  reportCardBtn: { position:"absolute", bottom:14, width:30, height:30, padding:0, border:"none", borderRadius:"50%", background:"transparent", display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", color:T.color.onSurfaceVariant, transition:"opacity 0.15s cubic-bezier(0.22, 1, 0.36, 1)", zIndex:5 },
+  infoBtn: { width:30, height:30, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", fontSize:12, color:T.color.onSurfaceVariant, opacity:0.25, transition:"opacity 0.15s cubic-bezier(0.22, 1, 0.36, 1)", userSelect:"none" },
   infoTip: { position:"absolute", bottom:36, right:0, background:T.color.surfaceLow, color:T.color.onSurfaceVariant, padding:"12px 16px", borderRadius:T.radius.lg, fontSize:11, fontFamily:T.font.sans, lineHeight:1.8, whiteSpace:"nowrap", boxShadow:"0 4px 16px rgba(3,22,50,0.08)", zIndex:10 },
 
 
   // Sticky glass-blur top app bar — direction toggle, type/auto-speak chips
-  topBar: { position:"sticky", top:0, zIndex:20, padding:"0 40px", background:"rgba(253,248,246,0.92)", backdropFilter:"blur(20px)", WebkitBackdropFilter:"blur(20px)", flexShrink:0 },
+  topBar: { position:"sticky", top:0, zIndex:20, padding:"0 40px", background:T.color.background, flexShrink:0 },
   // Same as subToolbar: one line, always, scrolling if the chips outgrow the
   // column. This row growing a second line is what made the card jump 39px in
   // a single frame partway through every horizontal reflow.
@@ -7039,14 +7039,14 @@ const S = {
   topBarLeft: { display:"flex", alignItems:"center", gap:12, flex:1, minWidth:0 },
   // Chip-style toggle button — used in the study filter row in place of
   // raw checkboxes. Same pill shape as catBtn but with an active state.
-  chipToggle: { padding:"6px 12px", borderWidth:1, borderStyle:"solid", borderColor:T.color.outlineGhost, borderRadius:T.radius.full, background:"transparent", cursor:"pointer", fontSize:11, fontFamily:T.font.sans, color:T.color.onSurfaceVariant, fontWeight:500, letterSpacing:"0.02em", transition:"background-color 0.15s, color 0.15s, border-color 0.15s" },
+  chipToggle: { padding:"6px 12px", borderWidth:1, borderStyle:"solid", borderColor:T.color.outlineGhost, borderRadius:T.radius.full, background:"transparent", cursor:"pointer", fontSize:11, fontFamily:T.font.sans, color:T.color.onSurfaceVariant, fontWeight:500, letterSpacing:"0.02em", transition:"background-color 0.15s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.15s cubic-bezier(0.22, 1, 0.36, 1)" },
   chipToggleA: { background:T.color.primary, color:T.color.onPrimary, borderColor:T.color.primary, fontWeight:600 },
   // Sits inside the scrolling chip row, so it must not wrap on its own either.
   typeGroup: { display:"flex", gap:2, padding:4, background:T.color.surfaceLow, borderRadius:T.radius.md, flexShrink:0 },
   settingsWrap: { position:"relative", flexShrink:0 },
   // The French / Spanish flag (LanguageFlag): the gear's size and ring.
   flagWrap: { position:"relative", flexShrink:0 },
-  flagBtn: { width:34, height:34, display:"flex", alignItems:"center", justifyContent:"center", padding:0, border:"1px solid rgba(3,22,50,0.08)", borderRadius:T.radius.full, background:T.color.surfaceLowest, cursor:"pointer", transition:"box-shadow 0.15s" },
+  flagBtn: { width:34, height:34, display:"flex", alignItems:"center", justifyContent:"center", padding:0, border:"1px solid rgba(3,22,50,0.08)", borderRadius:T.radius.full, background:T.color.surfaceLowest, cursor:"pointer", transition:"background-color 0.15s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.15s cubic-bezier(0.22, 1, 0.36, 1)" },
   flagBtnA: { boxShadow:"0 0 0 3px rgba(3,22,50,0.1)" },
   flagMenu: { position:"absolute", top:"calc(100% + 8px)", right:0, minWidth:170, background:T.color.surfaceLowest, borderRadius:T.radius.lg, border:"1px solid rgba(3,22,50,0.08)", boxShadow:"0 12px 36px rgba(3,22,50,0.15)", padding:6, zIndex:45 },
   flagItem: { display:"flex", alignItems:"center", gap:10, width:"100%", padding:"8px 10px", border:"none", borderRadius:T.radius.md, background:"transparent", cursor:"pointer", fontFamily:T.font.sans, fontSize:13, fontWeight:600, color:T.color.primary, textAlign:"left" },
@@ -7056,7 +7056,7 @@ const S = {
   pageHeadFlag: { marginTop:12 },
   // Podcasts: the flag in the page's top-right corner.
   cornerFlag: { position:"absolute", top:14, right:24, zIndex:25 },
-  gearBtn: { width:34, height:34, display:"flex", alignItems:"center", justifyContent:"center", padding:0, borderWidth:1, borderStyle:"solid", borderColor:"rgba(3,22,50,0.08)", borderRadius:T.radius.full, background:"transparent", color:T.color.onSurfaceVariant, cursor:"pointer", transition:"background-color 0.15s, color 0.15s, border-color 0.15s" },
+  gearBtn: { width:34, height:34, display:"flex", alignItems:"center", justifyContent:"center", padding:0, borderWidth:1, borderStyle:"solid", borderColor:"rgba(3,22,50,0.08)", borderRadius:T.radius.full, background:"transparent", color:T.color.onSurfaceVariant, cursor:"pointer", transition:"background-color 0.15s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.15s cubic-bezier(0.22, 1, 0.36, 1)" },
   gearBtnA: { background:T.color.surfaceLowest, color:T.color.primary, borderColor:"rgba(3,22,50,0.22)", boxShadow:T.shadow.focus },
   settingsMenu: { position:"absolute", top:"calc(100% + 10px)", right:0, width:344, background:T.color.surfaceLowest, borderRadius:T.radius.xl, border:"1px solid rgba(3,22,50,0.08)", boxShadow:T.shadow.modal, padding:"6px 0", zIndex:40, fontFamily:T.font.sans },
   settingsSec: { padding:"14px 18px" },
@@ -7073,7 +7073,7 @@ const S = {
   // Unavailable keeps the shape and drops the fill, so the row never shifts
   // and the control still reads as a control rather than a ghost of one.
   backBtnOff: { background:"transparent", color:T.color.onSurfaceVariant, borderColor:"rgba(3,22,50,0.07)", boxShadow:"none", cursor:"default" },
-  backBtn: { display:"flex", alignItems:"center", gap:6, padding:"6px 12px", background:T.color.surfaceLowest, borderWidth:1, borderStyle:"solid", borderColor:"rgba(3,22,50,0.22)", borderRadius:T.radius.full, cursor:"pointer", fontSize:12, color:T.color.onSurface, fontFamily:T.font.sans, fontWeight:500, letterSpacing:"0.01em", boxShadow:"0 1px 3px rgba(3,22,50,0.07)", transition:"background-color 0.15s, color 0.15s, border-color 0.15s" },
+  backBtn: { display:"flex", alignItems:"center", gap:6, padding:"6px 12px", background:T.color.surfaceLowest, borderWidth:1, borderStyle:"solid", borderColor:"rgba(3,22,50,0.22)", borderRadius:T.radius.full, cursor:"pointer", fontSize:12, color:T.color.onSurface, fontFamily:T.font.sans, fontWeight:500, letterSpacing:"0.01em", boxShadow:"0 1px 3px rgba(3,22,50,0.07)", transition:"background-color 0.15s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.15s cubic-bezier(0.22, 1, 0.36, 1)" },
   // flex:0 1 auto — the card shrinks on short windows but never grows to fill
   // the page. Letting it grow is what pushed the buttons down to the bottom
   // edge and left a gulf in the middle; cardArea now centres the card and its
@@ -7152,7 +7152,7 @@ const S = {
   // stopped rotating and just swapped faces mid-flip. The query container is
   // each face instead; they are inset:0 so their size is the card's, and they
   // hold no 3D children of their own.
-  card: { position:"relative", height:"100%", minHeight:170, maxHeight:"min(375px, 62.5cqw)", maxWidth:"100%", transformStyle:"preserve-3d", transition:"transform 0.55s cubic-bezier(0.4, 0, 0.2, 1)", aspectRatio:"1.6 / 1" },
+  card: { position:"relative", height:"100%", minHeight:170, maxHeight:"min(375px, 62.5cqw)", maxWidth:"100%", transformStyle:"preserve-3d", transition:"transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)", aspectRatio:"1.6 / 1" },
   cardFront: { containerType:"size", backfaceVisibility:"hidden", position:"absolute", inset:0, background:T.color.surfaceLowest, border:"none", borderRadius:T.radius.xl, padding:"28px 30px", display:"flex", flexDirection:"column", justifyContent:"safe center", alignItems:"center", boxShadow:"0 8px 32px rgba(3,22,50,0.08)", overflow:"hidden" },
   cardBack: { containerType:"size", backfaceVisibility:"hidden", position:"absolute", inset:0, transform:"rotateY(180deg)", background:T.color.surfaceLowest, border:"none", borderRadius:T.radius.xl, padding:"28px 30px", display:"flex", flexDirection:"column", justifyContent:"center", alignItems:"center", boxShadow:"0 8px 32px rgba(3,22,50,0.08)", overflow:"hidden", borderTop:`3px solid ${T.color.secondary}` },
   // Names the lesson a card belongs to, so the prompt itself does not have to.
@@ -7172,7 +7172,7 @@ const S = {
   // Sentence case needs a little more size and a lot less tracking than the
   // 9px micro-caps it replaces.
   cardBadge: { position:"absolute", top:23, right:70, padding:"4px 10px", borderRadius:999, border:`1px solid ${T.color.outline}`, fontSize:11, fontWeight:600, letterSpacing:"0.01em", color:T.color.onSurfaceVariant, fontFamily:T.font.sans, background:"transparent", pointerEvents:"none", maxWidth:"48%", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" },
-  cardInstruction: { fontSize:"clamp(12px, 4.6cqh, 15px)", textAlign:"center", fontWeight:500, fontStyle:"italic", color:T.color.onSurfaceVariant, fontFamily:T.font.sans, lineHeight:1.35, maxWidth:"34em", margin:"0 auto 14px", padding:"0 12px" },
+  cardInstruction: { fontSize:"clamp(12px, 4.6cqh, 15px)", textAlign:"center", fontWeight:500, fontStyle: "normal", color:T.color.onSurfaceVariant, fontFamily:T.font.sans, lineHeight:1.35, maxWidth:"34em", margin:"0 auto 14px", padding:"0 12px" },
   cardText: { fontSize:"clamp(19px, 10.7cqh, 40px)", whiteSpace:"pre-line", textAlign:"center", fontWeight:600, color:T.color.primary, lineHeight:1.15, padding:"0 12px", fontFamily:T.font.serif, letterSpacing:"-0.025em" },
   cardTextB: { fontSize:"clamp(16px, 8.3cqh, 31px)", whiteSpace:"pre-line", textAlign:"center", fontWeight:600, color:T.color.primary, lineHeight:1.25, padding:"0 12px", fontFamily:T.font.serif, letterSpacing:"-0.015em" },
   // The lesson you are in, set as a title rather than a pill: it names where
@@ -7180,7 +7180,7 @@ const S = {
   lessonName: { fontFamily:T.font.serif, fontSize:15, fontWeight:600, color:T.color.primary, whiteSpace:"nowrap", flexShrink:0 },
   lessonGroupHeading: { fontSize:20, fontWeight:600, color:T.color.primary, fontFamily:T.font.serif, margin:"32px 0 14px" },
   lessonGroupToggle: { display:"flex", alignItems:"center", gap:10, padding:0, border:"none", background:"transparent", cursor:"pointer", fontSize:20, fontWeight:600, color:T.color.primary, fontFamily:T.font.serif, margin:"32px 0 14px", textAlign:"left" },
-  lessonGroupChevron: { display:"flex", opacity:0.6, transition:"transform 0.2s" },
+  lessonGroupChevron: { display:"flex", opacity:0.6, transition:"transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)" },
   lessonList: { background:T.color.surfaceLowest, borderRadius:T.radius.xl, boxShadow:T.shadow.card, maxWidth:720, overflow:"hidden", marginBottom:12 },
   lessonRow: { display:"grid", gridTemplateColumns:"1fr auto auto auto", alignItems:"center", columnGap:18, padding:"12px 18px 12px 22px" },
   lessonRowNext: { borderTop:"1px solid rgba(3,22,50,0.07)" },
@@ -7192,10 +7192,10 @@ const S = {
   lessonActs: { display:"flex", alignItems:"center", justifyContent:"flex-end", gap:14 },
   lessonSub: { fontSize:12, color:T.color.onSurfaceVariant, fontFamily:T.font.sans },
   lessonSwitch: { display:"inline-flex", alignItems:"center", gap:7, padding:0, border:"none", background:"transparent", cursor:"pointer", fontSize:12, fontWeight:500, fontFamily:T.font.sans, color:T.color.onSurfaceVariant, whiteSpace:"nowrap" },
-  switchTrack: { position:"relative", width:30, height:18, borderRadius:T.radius.full, background:T.color.surfaceHighest, transition:"background 0.15s", flexShrink:0 },
+  switchTrack: { position:"relative", width:30, height:18, borderRadius:T.radius.full, background:T.color.surfaceHighest, transition:"background 0.15s cubic-bezier(0.22, 1, 0.36, 1)", flexShrink:0 },
   switchTrackOn: { background:T.color.primary },
-  switchKnob: { display:"block", position:"absolute", top:2, left:2, width:14, height:14, borderRadius:"50%", background:T.color.surfaceLowest, boxShadow:"0 1px 2px rgba(3,22,50,0.2)", transition:"left 0.15s" },
-  switchKnobOn: { left:14 },
+  switchKnob: { display:"block", position:"absolute", top:2, left:2, width:14, height:14, borderRadius:"50%", background:T.color.surfaceLowest, boxShadow:"0 1px 2px rgba(3,22,50,0.2)", transition:"transform 0.15s cubic-bezier(0.22, 1, 0.36, 1)" },
+  switchKnobOn: { transform:"translateX(12px)" },
   lessonSwitchFailed: { color:T.color.error },
   empty: { textAlign:"center", padding:60, color:T.color.onSurfaceVariant, fontFamily:T.font.sans },
   sessionDone: { textAlign:"center", padding:24, background:T.color.surfaceLow, borderRadius:T.radius.xl, marginTop:12 },
@@ -7214,11 +7214,11 @@ const S = {
   statsRow3: { display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:12, marginBottom:12 },
   metricCard: { background:T.color.surfaceLow, borderRadius:T.radius.xl, padding:"22px 24px" },
   metricLabel: { fontSize:12, fontFamily:T.font.sans, fontWeight:600, color:T.color.onSurfaceVariant, marginBottom:6 },
-  metricVal: { fontSize:32, fontFamily:T.font.serif, fontWeight:600, color:T.color.primary, lineHeight:1.1 },
+  metricVal: { fontVariantNumeric:"tabular-nums", fontSize:32, fontFamily:T.font.serif, fontWeight:600, color:T.color.primary, lineHeight:1.1 },
   metricUnit: { fontSize:18, fontFamily:T.font.serif, fontWeight:600, color:T.color.primary },
   metricSub: { fontSize:12, fontFamily:T.font.sans, color:T.color.onSurfaceVariant, marginTop:4 },
   streakCard: { background:T.color.primaryContainer, borderRadius:T.radius.xl, padding:"22px 24px", display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", textAlign:"center" },
-  streakNum: { fontSize:32, fontFamily:T.font.serif, fontWeight:600, color:T.color.background, lineHeight:1.1, margin:"4px 0 4px" },
+  streakNum: { fontVariantNumeric:"tabular-nums", fontSize:32, fontFamily:T.font.serif, fontWeight:600, color:T.color.background, lineHeight:1.1, margin:"4px 0 4px" },
   streakSub: { fontSize:12, fontFamily:T.font.sans, fontWeight:500, color:"rgba(253,248,246,0.75)", },
   // Pipeline
   pipelineCard: { background:T.color.surfaceLowest, border:`0.5px solid ${T.color.outlineGhost}`, borderRadius:T.radius.xl, padding:"22px 24px", marginBottom:12 },
@@ -7255,11 +7255,11 @@ const S = {
   onbSample3: { top:260, left:30, transform:"rotate(-1deg)", borderTop:"3px solid #1a2b48" },
   onbSampleEyebrow: { fontSize:9, fontFamily:T.font.sans, fontWeight:600, color:T.color.onSurfaceVariant, marginBottom:10 },
   onbSampleWord: { fontSize:24, fontFamily:T.font.serif, fontWeight:600, color:T.color.primary, letterSpacing:"-0.015em", lineHeight:1.2 },
-  onbSampleEn: { fontSize:12, fontFamily:T.font.sans, color:T.color.onSurfaceVariant, marginTop:8, fontStyle:"italic" },
+  onbSampleEn: { fontSize:12, fontFamily:T.font.sans, color:T.color.onSurfaceVariant, marginTop:8, fontStyle: "normal" },
 
   // ── Import methods bento (3 cards) ────────────────────────────────
   onbBento: { display:"grid", gridTemplateColumns:"repeat(2, 1fr)", gap:20, marginBottom:32 },
-  onbCard: { display:"flex", flexDirection:"column", gap:16, padding:"32px 28px", background:T.color.surfaceLowest, border:"none", borderRadius:T.radius.xl, boxShadow:T.shadow.card, textAlign:"left", cursor:"pointer", fontFamily:T.font.sans, transition:"all 0.2s", color:T.color.onSurface, position:"relative" },
+  onbCard: { display:"flex", flexDirection:"column", gap:16, padding:"32px 28px", background:T.color.surfaceLowest, border:"none", borderRadius:T.radius.xl, boxShadow:T.shadow.card, textAlign:"left", cursor:"pointer", fontFamily:T.font.sans, transition:"background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)", color:T.color.onSurface, position:"relative" },
   onbCardFeatured: { background:T.color.surfaceHigh },
   onbCardIcon: { width:48, height:48, borderRadius:T.radius.lg, background:T.color.surfaceHigh, display:"flex", alignItems:"center", justifyContent:"center", color:T.color.secondary },
   onbCardIconFeatured: { background:T.color.primary, color:T.color.onPrimary },
@@ -7294,15 +7294,15 @@ const S = {
   pronError: { display:"flex", flexDirection:"column", gap:14, color:T.color.secondary, fontSize:13 },
   pronHeader: { display:"flex", alignItems:"center", gap:24, marginBottom:18 },
   pronScoreBlock: { display:"flex", flexDirection:"column", alignItems:"center", minWidth:72 },
-  pronScoreBig: { fontSize:48, fontWeight:600, lineHeight:1, fontFamily:T.font.serif, letterSpacing:"-0.03em" },
+  pronScoreBig: { fontVariantNumeric:"tabular-nums", fontSize:48, fontWeight:600, lineHeight:1, fontFamily:T.font.serif, letterSpacing:"-0.03em" },
   pronScoreLabel: { fontSize:9, color:T.color.onSurfaceVariant, marginTop:4, fontWeight:600 },
   pronSubScores: { display:"flex", gap:18, flex:1, flexWrap:"wrap" },
   scoreCell: { display:"flex", flexDirection:"column", alignItems:"center", minWidth:56 },
-  scoreCellNum: { fontSize:24, fontWeight:600, fontFamily:T.font.serif, lineHeight:1, letterSpacing:"-0.02em" },
+  scoreCellNum: { fontVariantNumeric:"tabular-nums", fontSize:24, fontWeight:600, fontFamily:T.font.serif, lineHeight:1, letterSpacing:"-0.02em" },
   scoreCellLabel: { fontSize:9, color:T.color.onSurfaceVariant, marginTop:4, fontWeight:600 },
   pronWordRow: { display:"flex", gap:8, flexWrap:"wrap", marginBottom:14 },
   pronWordChip: { color:T.color.onPrimary, border:"none", borderRadius:T.radius.md, padding:"8px 14px", fontSize:14, cursor:"pointer", fontFamily:T.font.serif },
-  pronTranscribed: { fontSize:12, color:T.color.onSurfaceVariant, marginBottom:14, fontStyle:"italic" },
+  pronTranscribed: { fontSize:12, color:T.color.onSurfaceVariant, marginBottom:14, fontStyle: "normal" },
   pronBtnRow: { display:"flex", gap:10 },
   pronRetryBtn: { padding:"8px 20px", background:T.color.surfaceHigh, border:"none", color:T.color.primary, borderRadius:T.radius.md, cursor:"pointer", fontSize:13, fontFamily:T.font.sans, fontWeight:600 },
   pronDismissBtn: { padding:"8px 20px", background:"transparent", border:"none", color:T.color.onSurfaceVariant, borderRadius:T.radius.md, cursor:"pointer", fontSize:13, fontFamily:T.font.sans, fontWeight:500 },
@@ -7333,7 +7333,7 @@ const S = {
   // Type-mode advance row (replaces Again/Got It). The matcher's verdict
   // auto-commits; this row just holds the Continue button plus an optional
   // "mark for review" override link when the matcher accepted the answer.
-  continueBtn: { alignSelf:"center", display:"flex", alignItems:"center", justifyContent:"center", gap:8, padding:"12px 26px", border:"none", borderRadius:T.radius.md, background:T.gradient.ink, color:T.color.onPrimary, fontSize:15, fontWeight:600, cursor:"pointer", fontFamily:T.font.sans, transition:"all 0.15s" },
+  continueBtn: { alignSelf:"center", display:"flex", alignItems:"center", justifyContent:"center", gap:8, padding:"12px 26px", border:"none", borderRadius:T.radius.md, background:T.gradient.ink, color:T.color.onPrimary, fontSize:15, fontWeight:600, cursor:"pointer", fontFamily:T.font.sans, transition:"background-color 0.15s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s cubic-bezier(0.22, 1, 0.36, 1), transform 0.15s cubic-bezier(0.22, 1, 0.36, 1)" },
   // Feedback admin view
   // Beta feedback (general user feedback)
   // Feedback log (shared by the modal and the Feedback Review page)
@@ -7383,12 +7383,12 @@ const S = {
   // took it from ~925px to 820 on a laptop, which read as no change.
   fbLightboxImg: { width:"auto", height:"auto", maxWidth:"min(560px, 100%)", maxHeight:"min(420px, 100%)", objectFit:"contain", borderRadius:T.radius.lg, boxShadow:"0 32px 96px rgba(0,0,0,0.35)" },
   // Feedback review modal
-  feedbackModalOverlay: { position:"fixed", inset:0, background:"rgba(3,22,50,0.4)", backdropFilter:"blur(4px)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000, padding:16 },
+  feedbackModalOverlay: { position:"fixed", inset:0, background:"rgba(3,22,50,0.4)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000, padding:16 },
   feedbackModalBox: { background:T.color.surfaceLowest, borderRadius:T.radius.xl, maxWidth:600, width:"100%", padding:"24px 28px 8px", boxShadow:"0 32px 96px rgba(3,22,50,0.18)", fontFamily:T.font.sans, maxHeight:"80vh", overflow:"hidden", display:"flex", flexDirection:"column" },
   // Users table
   usersTable: { width:"100%", borderCollapse:"collapse", fontFamily:T.font.sans, fontSize:13 },
   usersTh: { textAlign:"left", padding:"10px 12px", fontSize:12, fontWeight:600, color:T.color.onSurfaceVariant, borderBottom:`1px solid ${T.color.outlineGhost}` },
   usersTd: { padding:"10px 12px", borderBottom:`1px solid ${T.color.outlineGhost}`, color:T.color.onSurface },
-  usersTdNum: { padding:"10px 12px", borderBottom:`1px solid ${T.color.outlineGhost}`, color:T.color.primary, fontWeight:600, textAlign:"center" },
+  usersTdNum: { fontVariantNumeric:"tabular-nums", padding:"10px 12px", borderBottom:`1px solid ${T.color.outlineGhost}`, color:T.color.primary, fontWeight:600, textAlign:"center" },
 };
 
