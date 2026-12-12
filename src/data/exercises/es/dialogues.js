@@ -20,6 +20,16 @@ import { DIALOGUE_PREFIX } from "../../../lib/dialogueRounds.js";
 // (2026-11-07, of "veo" for "I see.": "this should be correct").
 const ALSO = { "ya veo": ["Veo."] };
 
+// Where the English opens with "okay", any Spanish word for it is right, with
+// or without "ah" (owner, 2026-12-12, "bueno" for "Ah, okay." having been
+// marked wrong: "the two should be interchangeable"). Only there: "bueno" also
+// opens a sentence as "well", which "ok" doesn't say.
+const OKAY_EN = /^(?:(?:ah|oh),?\s+)?ok(?:ay)?\b/i;
+const OKAY_ES = /^(?:ah,?\s+)?(?:bueno|ok|muy bien)(?=[.,!])/i;
+const OKAYS = ["Ok", "Okay", "Okey", "Bueno", "Está bien"].flatMap((w) => [w, `Ah, ${w.toLowerCase()}`]);
+const okayAnswers = (en, es) => (OKAY_EN.test(en) && OKAY_ES.test(es)
+  ? OKAYS.map((w) => es.replace(OKAY_ES, w)).filter((a) => plain(a) !== plain(es)) : []);
+
 // Sentences asked together with the one after them, by lesson and place (from
 // 1): too little to be a line of its own (owner, 2026-12-12, of Lesson 4's
 // "Ah, okay.": "this part of the dialogue shouldn't be its own line"). Answers
@@ -29,7 +39,7 @@ const ALSO = { "ya veo": ["Veo."] };
 // key takes for the pair, the second sentence alone among them: it is what an
 // answer kept there before the two were joined says.
 const JOINED = {
-  leccion4: { 4: { also: ["¿Dónde viven tus papás?", "Bueno. ¿Dónde viven tus papás?", "Ah, bueno. ¿Dónde viven tus papás?", "Ok. ¿Dónde viven tus papás?", "Está bien. ¿Dónde viven tus papás?"] } },
+  leccion4: { 4: { also: ["¿Dónde viven tus papás?"] } },
 };
 
 const INSTRUCTION = "Traduce esta frase del diálogo de la lección al español.";
@@ -50,8 +60,8 @@ export const DIALOGUES = Object.keys(TITLES).filter((id) => DIALOGUE_TEXTS[id]).
       const before = JOINED[id]?.[place - 1];
       const first = before ? line.sentences[i - 1] : null;
       const both = first ? { en: `${first.en} ${s.en}`, es: `${first.es} ${s.es}` } : s;
-      const also = before?.also || ALSO[plain(s.es)];
-      items.push({ prompt: both.en, answer: both.es, ...(also ? { also } : null), ...who });
+      const also = [...(before?.also || ALSO[plain(s.es)] || []), ...okayAnswers(both.en, both.es)];
+      items.push({ prompt: both.en, answer: both.es, ...(also.length ? { also } : null), ...who });
       return [{ ...both, index: items.length - 1 }];
     }),
   }));

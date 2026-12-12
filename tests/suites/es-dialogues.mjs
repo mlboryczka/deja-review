@@ -114,6 +114,21 @@ const norm = (s) => String(s).replace(/\s+/g, " ").trim();
   const keys = statsQuestions(sectionPools({ cards: [], sheets: [], dialogue: four })).sentenceKeys;
   ck("no lesson test or Stats row asks it on its own", !keys.includes("dialogo-leccion4/1/4") && keys.includes("dialogo-leccion4/1/5"));
 }
+// Owner, 2026-12-12: "ah, bueno" and "ah, ok" "should be interchangeable".
+{
+  const okays = DIALOGUES.flatMap((d) => d.items.map((item) => ({ d, item }))).filter(({ item }) => /^((ah|oh),? )?ok(ay)?\b/i.test(item.prompt) && !item.joined);
+  const off = [];
+  for (const { d, item } of okays) {
+    const rest = item.answer.replace(/^(Ah, )?(bueno|ok|muy bien)/i, "");
+    if (rest === item.answer) off.push(`${d.lesson}: ${item.answer}`);
+    for (const w of ["Ah, bueno", "Bueno", "Ah, ok", "ok", "okay", "está bien"]) if (markByKey(item, w + rest)?.verdict !== "right") off.push(`${d.lesson}: ${w}${rest}`);
+  }
+  ck("every line opening with \"okay\" takes \"bueno\" and \"ok\" alike, with or without \"ah\"", okays.length === 9 && off.length === 0, `${okays.length} lines; ${off.join("; ")}`);
+  const sheet = EXERCISES_BY_ID.leccion4.exercises.flatMap((e) => e.items).find((i) => i.prompt === "Ah, okay!");
+  ck("and so does Lesson 4's sheet", ["bueno", "ah bueno", "ok", "ah, ok"].every((a) => markByKey(sheet, a)?.verdict === "right"));
+  const well = DIALOGUES.flatMap((d) => d.items).find((i) => /^Well, /.test(i.prompt) && /^Bueno, /.test(i.answer));
+  ck("but \"ok\" isn't \"well\"", !!well && markByKey(well, well.answer.replace(/^Bueno/, "Ok"))?.verdict !== "right");
+}
 // Pinned: answers are kept under a sentence's place, so a change here moves
 // them. Only change these on purpose, knowing what it does to answers kept.
 const COUNTS = {

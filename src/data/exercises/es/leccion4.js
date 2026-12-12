@@ -114,7 +114,7 @@ export default {
         { prompt: "a brother", answer: "un hermano" },
         { prompt: "on the right", answer: "a la derecha" },
         { prompt: "to work", answer: "trabajar" },
-        { prompt: "Ah, okay!", answer: "¡Ah, ok!", also: ["¡Ah, okey!", "¡Ah, bueno!", "¡Ah, está bien!"] },
+        { prompt: "Ah, okay!", answer: "¡Ah, ok!", also: ["¡Ah, okay!", "¡Ah, okey!", "¡Ah, bueno!", "¡Ah, está bien!", "¡Ok!", "¡Okay!", "¡Okey!", "¡Bueno!", "¡Está bien!"] },
         { prompt: "to ride a bike", answer: "andar en bicicleta", also: ["andar en bici"] },
         { prompt: "a girl", answer: "una niña", also: ["una chica", "una muchacha"] },
         { prompt: "Look! (tú)", answer: "¡Mira!" },

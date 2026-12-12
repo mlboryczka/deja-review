@@ -4375,6 +4375,10 @@ them on the other.
   dialogue shouldn't be its own line"). `JOINED` in `dialogues.js` names it.
   "Ah, okay." keeps its place but is asked nowhere, so no other sentence's
   answers move, and the key also takes the question without it.
+- **"Okay".** Where the English opens with "okay", the key takes "ok", "okay",
+  "okey", "bueno" and "está bien" alike, with or without "ah" (owner,
+  2026-12-12: "the two should be interchangeable"). `okayAnswers` in
+  `dialogues.js` adds them.
 - **Answers are kept under a sentence's place in the text.** So a sentence
   added or taken out would move the answers of every sentence after it.
   `tests/suites/es-dialogues.mjs` fixes each text's sentence count, so this
