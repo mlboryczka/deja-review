@@ -2476,12 +2476,13 @@ Forty-three of the 70 suites need no browser:
   lesson's cards, exercise items and dialogue sentences, up to 20 of each
   part. Passing needs 16 of 20 (80%) in every part. A passed lesson's cards
   that were answered right are scheduled about 3.5 times later.
-- `es-lesson-test-sentences` tests the test of sentences alone (Spanish
-  Lessons 1 to 4, 2026-12-11): the banks' coverage, 20 sentences that use
+- `es-lesson-test-sentences` tests the test of sentences alone (every
+  Spanish lesson, 2026-12-12): the banks' coverage, 20 sentences that use
   every word card, a different 20 each time, 16 to pass, the cards of missed
   sentences kept in the daily cards on a pass, the one Stats row, and the
   results passed before kept. `es-lesson-test-sentences-page` checks it in
-  the browser. `es-lesson-test-page` checks the test by kind on Lesson 5.
+  the browser. `es-lesson-test-page` checks the test by kind on French
+  Leçon 1.
 - `fr-lesson-test` tests a French lesson's test and French Stats by part. A
   French test has only the sections its lesson has, with up to 20 questions
   each. Passing needs 80% in each section.
@@ -2591,7 +2592,8 @@ passes `tour: true`. When a page has no "Previous card" button, the suite's
 - `es-type-bar` checks that the card-type bar on Spanish flashcards is All,
   Vocab and Phrases, with no Grammar button. In French the bar keeps
   Grammar.
-- `es-lesson-test-page` tests a Spanish lesson's test in the browser. The
+- `es-lesson-test-page` tests the lesson test by kind in the browser, on
+  French Leçon 1 (Spanish lessons have the test of sentences alone). The
   student answers everything on the test page itself, flashcards included.
   Opening the test leaves the page at its top. There is no button to Cards,
   and no Hint.
@@ -3211,9 +3213,10 @@ The work is split across four files:
 - A French lesson shows only the sections its test has (owner, 2026-12-01:
   "Test the sections it has"). Leçon 8 has no Grammar row, and Les
   démonstratifs has no Vocab row.
-- Spanish Lessons 1 to 4 have test sentences (owner, 2026-12-11), so their
-  test is 20 sentences to translate into Spanish and nothing else, and their
-  one row on Stats is **Sentences**: the bank's sentences answered right, out
+- Every Spanish lesson has test sentences (owner, 2026-12-11 for Lessons 1 to
+  4, 2026-12-12 for Lessons 5 to 23: "fix the rest of the lessons for
+  spanish"), so its test is 20 sentences to translate into Spanish and nothing
+  else, and its one row on Stats is **Sentences**: the bank's sentences answered right, out
   of all of them. The owner: "don't keep vocab and grammar, it's a waste of
   time. the point is to actually pass the module and remove the cards". Each
   bank (`src/data/exercises/es/pruebas/`) is 40 sentences that use only that

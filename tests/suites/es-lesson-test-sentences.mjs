@@ -21,10 +21,11 @@ import { checker } from "../check.mjs";
 import { newTest, scoreTest, partsOf, missedCards, withFinish, keptInDaily, masteredOf, sectionPools, statsQuestions, testItems, endingLine, PER_PART } from "../../src/lib/lessonTest.js";
 import { TEST_SHEETS, TEST_SHEET_OF } from "../../src/data/exercises/es/pruebas.js";
 import { EXERCISES_BY_ID, EXERCISE_LESSONS } from "../../src/data/exercises/es/index.js";
-import { findItem } from "../../src/lib/exerciseMarking.js";
+import { findItem, markByKey, answersOf } from "../../src/lib/exerciseMarking.js";
 import { lessonOfKey } from "../../src/lib/lessonMastery.js";
 import { onCards } from "../../src/lib/lessonChoice.js";
 import { SPANISH_SIDE } from "../../src/lib/spanishMastery.js";
+import { SPANISH } from "../../src/data/lessons/es/index.js";
 import { bankProblems } from "../../scripts/check-test-banks.mjs";
 
 const ck = checker();
@@ -33,12 +34,14 @@ const seeded = (seed) => { let s = seed; return () => (s = (s * 16807) % 2147483
 console.log("\nThe banks");
 {
   const problems = await bankProblems();
-  ck(`Lessons 1 to 4 have banks, each of 40 or more, every word card in two or more`, TEST_SHEETS.map((s) => s.lesson).join() === "leccion1,leccion2,leccion3,leccion4" && problems.length === 0, problems.slice(0, 6).join("; "));
+  ck(`every Spanish lesson has a bank, each of 40 or more, every word card in two or more`, TEST_SHEETS.map((s) => s.lesson).join() === SPANISH.LESSONS.map((l) => l.id).join() && problems.length === 0, problems.slice(0, 6).join("; "));
   ck("each bank is found as an exercise item, for marking, but isn't on the Exercises page's list",
     TEST_SHEETS.every((s) => EXERCISES_BY_ID[s.id] === s && findItem(EXERCISES_BY_ID, `${s.id}/1/1`)?.item === s.exercises[0].items[0])
     && !EXERCISE_LESSONS.some((l) => l.id.startsWith("prueba-")));
+  const unright = TEST_SHEETS.flatMap((s) => s.exercises[0].items.flatMap((it) => answersOf(it).filter((a) => markByKey(it, a)?.verdict !== "right").map((a) => `${s.id}: ${a}`)));
+  ck("the answer key marks every answer it holds as right", unright.length === 0, unright.slice(0, 4).join("; "));
   ck("its answers count for its lesson", lessonOfKey("prueba-leccion3/1/7") === "leccion3" && lessonOfKey("leccion8-anexo/2/1") === "leccion8");
-  ck("Spanish lessons say which bank is theirs, and a lesson without one has none", SPANISH_SIDE.testSheetOf("leccion2") === TEST_SHEET_OF.leccion2 && SPANISH_SIDE.testSheetOf("leccion9") === null);
+  ck("Spanish lessons say which bank is theirs, and an id with no lesson has none", SPANISH_SIDE.testSheetOf("leccion2") === TEST_SHEET_OF.leccion2 && SPANISH_SIDE.testSheetOf("leccion12-2") === TEST_SHEET_OF["leccion12-2"] && SPANISH_SIDE.testSheetOf("leccion99") === null);
 }
 
 // A deck of the lesson's cards, with row ids.

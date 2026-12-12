@@ -124,6 +124,9 @@ export function masteryByLesson({ exercisesById, dialoguesById, answers, isTest,
   }
   for (const [id, lesson] of Object.entries(exercisesById || {})) {
     if (questions?.[lessonOf(id)]) continue;
+    // A lesson's test sentences aren't its Grammar: they count only through
+    // `questions`.
+    if (id.startsWith("prueba-")) continue;
     const keys = [];
     for (const e of lesson.exercises || []) e.items.forEach((_, i) => keys.push(`${id}/${e.n}/${i + 1}`));
     if (!keys.length) continue;

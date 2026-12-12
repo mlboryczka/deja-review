@@ -1047,8 +1047,9 @@ page or a hook by reading its source for the rule that the fix put there.
   - A student with answers, marked by the old `tour_seen`, also gets the tour
     once.
   - The suite checks "Take the tour again".
-- `es-lesson-test-page` tests a Spanish lesson's test in the browser
-  (2026-11-26). Everything is answered on the test page itself, flashcards
+- `es-lesson-test-page` tests the lesson test by kind in the browser
+  (2026-11-26; on French Leçon 1 since 2026-12-12, as every Spanish lesson
+  now has the test of sentences alone). Everything is answered on the test page itself, flashcards
   too (owner: "the test should be self-contained"). Opening the test leaves
   the page at its top (owner: "it took me to part 4 first"). A reload brings
   the student back to the same place on the page (owner, 2026-11-28: "every
