@@ -357,6 +357,7 @@ export function newTest({ lessonId, cards, sectionOf = () => "", sheets = [], di
   const said = new Set();
   const sentences = (ex?.items || [])
     .map((item, i) => ({ k: `${dialogue.id}/${ex.n}/${i + 1}`, item }))
+    .filter((s) => !s.item.joined)
     .filter((s) => { const line = plain(s.item.answer); if (said.has(line)) return false; said.add(line); return true; });
   const pickedSentences = spreadIndexes(sentences.length, PER_PART, rng, (i) => itemTexts(sentences[i].item)).map((i) => sentences[i]);
   const chosen = pickedSentences.map((s) => itemTexts(s.item));
@@ -538,7 +539,7 @@ export function sectionPools({ cards, sectionOf = () => "", sheets = [], dialogu
   });
   const lines = once((dialogues || (dialogue ? [dialogue] : [])).flatMap((d) => {
     const dx = d?.exercises?.[0];
-    return (dx?.items || []).map((item, i) => ({ kind: "line", k: `${d.id}/${dx.n}/${i + 1}`, t: itemTexts(item) }));
+    return (dx?.items || []).flatMap((item, i) => (item.joined ? [] : [{ kind: "line", k: `${d.id}/${dx.n}/${i + 1}`, t: itemTexts(item) }]));
   }));
   const sheetSentences = exercises.filter((e) => isSentences(e.ex))
     .map((e) => once(e.items.filter((x) => !blank(x)).map((x) => ({ kind: "item", k: x.k, t: itemTexts(x.item) }))));

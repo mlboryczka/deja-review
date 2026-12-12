@@ -95,7 +95,7 @@ if (cmd === "items") {
   const d = DIALOGUES_BY_ID[`${DIALOGUE_PREFIX}leccion${n}`];
   if (d && !arg2) {
     console.log(`\n## ${d.id}: ${d.title}`);
-    d.items.forEach((it, i) => console.log(`${d.id}/1/${i + 1}\t${it.prompt}\t→ ${it.answer}`));
+    d.items.forEach((it, i) => it.joined || console.log(`${d.id}/1/${i + 1}\t${it.prompt}\t→ ${it.answer}`));
   }
 } else if (cmd === "check") {
   const file = JSON.parse(fs.readFileSync(arg, "utf8"));

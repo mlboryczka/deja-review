@@ -139,7 +139,7 @@ export function masteryByLesson({ exercisesById, dialoguesById, answers, isTest,
     const ex = d.exercises?.[0];
     const lessonId = lessonOf(d.lesson);
     if (!ex?.items?.length || questions?.[lessonId]) continue;
-    const keys = ex.items.map((_, i) => `${d.id}/${ex.n}/${i + 1}`);
+    const keys = ex.items.flatMap((item, i) => (item.joined ? [] : [`${d.id}/${ex.n}/${i + 1}`]));
     const s = score(keys, counted);
     const row = (out[lessonId] ||= {});
     row.text = row.text ? add(row.text, s) : s;

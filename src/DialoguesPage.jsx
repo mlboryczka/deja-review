@@ -39,7 +39,7 @@ import { markAnswer, loadAnswers, loadAccepted } from "./lib/exerciseApi.js";
 import { readAnswersCopy, writeAnswersCopy, keptAnswer } from "./lib/answersCopy.js";
 import { useAnswerDispute, acceptedLine } from "./useAnswerDispute";
 import { VerdictMark, VERDICT_INK, MARKED_STYLE as M } from "./VerdictMark";
-import { roundsOf, nextSentence, dialogueStatus, statusLine } from "./lib/dialogueRounds.js";
+import { askedPlaces, roundsOf, nextSentence, dialogueStatus, statusLine } from "./lib/dialogueRounds.js";
 import { BYOK_REQUIRED, BAD_KEY } from "./lib/anthropicKey";
 import { localISODate } from "./lib/studyDay";
 import MasteredBadge from "./MasteredBadge";
@@ -209,13 +209,14 @@ const missReason = (item, a) => (a.verdict === "right" ? "" : a.note || keyReaso
 
 function tutorDialogue(dialogue, tries, focus) {
   let last = 0, lastAt = 0;
-  const items = dialogue.items.map((item, i) => {
+  const items = askedPlaces(dialogue).map((i, n) => {
+    const item = dialogue.items[i];
     const marked = (tries.get(i) || []).filter((r) => !r.pending);
     const a = marked[marked.length - 1] || null;
     const when = a ? Date.parse(a.answeredAt) || 1 : 0;
-    if (when && when >= lastAt) { lastAt = when; last = i + 1; }
+    if (when && when >= lastAt) { lastAt = when; last = n + 1; }
     return {
-      number: i + 1,
+      number: n + 1,
       prompt: item.who ? `${item.who}: ${item.prompt}` : item.prompt,
       answer: item.answer,
       answered: !!a,
@@ -360,7 +361,7 @@ function DialogueList({ store, mastered, onPick }) {
   const today = localISODate();
   const status = useMemo(() => Object.fromEntries(P.DIALOGUES.map((d) => [
     d.lesson,
-    dialogueStatus(d.items.length, store.rows[d.id] || NO_ROWS, today),
+    dialogueStatus(askedPlaces(d), store.rows[d.id] || NO_ROWS, today),
   ])), [store.rows, today]);
   const [closedStages, setClosedStages] = useState(() => new Set());
   const toggleStage = (title) => setClosedStages((prev) => {
@@ -370,7 +371,7 @@ function DialogueList({ store, mastered, onPick }) {
   });
   const row = (d) => {
     const st = status[d.lesson];
-    const count = d.items.length;
+    const count = askedPlaces(d).length;
     return (
       <button key={d.id} type="button" style={S.row} onClick={() => onPick(d.lesson)} data-dialogue-lesson={d.lesson}>
         <span style={S.rowMain}>
@@ -413,20 +414,21 @@ function DialogueList({ store, mastered, onPick }) {
 // ── One lesson's text ────────────────────────────────────────────────────
 function OneDialogue({ user, dialogue, store, scrollRef, mastered = false, onBack, onNeedKey, onTutorContext, openChat, notes }) {
   const rows = store.rows[dialogue.id] || NO_ROWS;
-  const count = dialogue.items.length;
+  const places = useMemo(() => askedPlaces(dialogue), [dialogue]);
+  const count = places.length;
   const today = localISODate();
-  const { finished, tries } = useMemo(() => roundsOf(count, rows, today), [count, rows, today]);
+  const { finished, tries } = useMemo(() => roundsOf(places, rows, today), [places, rows, today]);
   const last = finished[finished.length - 1] || null;
   // A round finished today stays on screen, with how it went, until "Go again"
   // (which notes how many rounds there were when it was pressed) or tomorrow.
   const [againAfter, setAgainAfter] = useState(-1);
   const showLast = !tries.size && !!last && againAfter !== finished.length && localISODate(new Date(last.at)) === today;
   const shown = showLast ? last.tries : tries;
-  const next = showLast || store.loading ? null : nextSentence(count, tries);
+  const next = showLast || store.loading ? null : nextSentence(places, tries);
   const [reading, setReading] = useState(false);
 
   // What "this one" means to the tutor: the sentence being answered.
-  const focus = next ? next.index + 1 : 0;
+  const focus = next ? places.indexOf(next.index) + 1 : 0;
   const tutorCtx = useMemo(() => tutorDialogue(dialogue, shown, focus), [dialogue, shown, focus]);
   const tellRef = useRef(onTutorContext);
   tellRef.current = onTutorContext;
@@ -455,9 +457,9 @@ function OneDialogue({ user, dialogue, store, scrollRef, mastered = false, onBac
 
   // The sentences that were Wrong the first time, once the first time through
   // is over. They come back under the text, in its order. An Almost doesn’t.
-  const firstTimeOver = dialogue.items.every((_, i) => shown.has(i));
+  const firstTimeOver = places.every((i) => shown.has(i));
   const missed = firstTimeOver
-    ? dialogue.items.map((_, i) => i).filter((i) => {
+    ? places.filter((i) => {
         const first = shown.get(i)[0];
         return !first.pending && !countsAsRight(first.verdict);
       })
@@ -466,7 +468,7 @@ function OneDialogue({ user, dialogue, store, scrollRef, mastered = false, onBac
 
   const sentence = (index) => ({
     item: dialogue.items[index],
-    number: index + 1,
+    number: places.indexOf(index) + 1,
     itemKeyValue: itemKey(dialogue.id, 1, index),
   });
 

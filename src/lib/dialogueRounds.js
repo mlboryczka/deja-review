@@ -26,6 +26,14 @@ import { countsAsRight } from "./exerciseMarking.js";
 // be mistaken for an exercise's: "dialogo-leccion12-1/1/5".
 export const DIALOGUE_PREFIX = "dialogo-";
 
+// The places (from 0) of the sentences a dialogue asks: all but one joined to
+// the sentence after it (data/exercises/es/dialogues.js, JOINED).
+export const askedPlaces = (dialogue) => (dialogue?.items || []).flatMap((item, i) => (item.joined ? [] : [i]));
+
+// The functions below take a text's sentences as that list of places, or as a
+// number when every one is asked.
+const placesOf = (count) => (Array.isArray(count) ? count : Array.from({ length: count }, (_, i) => i));
+
 const isRight = (row) => countsAsRight(row.verdict);
 const lastOf = (list) => list[list.length - 1];
 
@@ -33,8 +41,8 @@ const lastOf = (list) => list[list.length - 1];
 // almost, or answered twice, with no answer still being marked.
 // `cut` says, for each answer, whether it left its sentence done when it was
 // given (see roundsOf).
-function roundOver(count, tries, cut) {
-  for (let i = 0; i < count; i++) {
+function roundOver(places, tries, cut) {
+  for (const i of places) {
     const t = tries.get(i);
     if (!t) return false;
     const last = lastOf(t);
@@ -44,10 +52,12 @@ function roundOver(count, tries, cut) {
 }
 
 // `rows` oldest first, each { index, verdict, pending, answeredAt, ... }, from
-// one text of `count` sentences. `finished` is its rounds, oldest first, each
+// one text of `count` sentences (a number, or the places asked). `finished` is its rounds, oldest first, each
 // { at, total, missed, tries }; `tries` is the round under way today (a Map of
 // sentence index to its answers, in order), empty when there is none.
 export function roundsOf(count, rows, today = localISODate()) {
+  const places = placesOf(count);
+  const asked = new Set(places);
   const finished = [];
   let tries = new Map();
   let day = null;
@@ -67,7 +77,7 @@ export function roundsOf(count, rows, today = localISODate()) {
     cut.set(row, isLast ? isRight(row) : countsAsRight(row.keptVerdict ?? row.verdict));
   }
   for (const row of rows) {
-    if (!(row.index >= 0 && row.index < count)) continue;
+    if (!asked.has(row.index)) continue;
     const rowDay = localISODate(new Date(row.answeredAt));
     if (rowDay !== day) {
       tries = new Map();
@@ -75,10 +85,10 @@ export function roundsOf(count, rows, today = localISODate()) {
     }
     if (!tries.has(row.index)) tries.set(row.index, []);
     tries.get(row.index).push(row);
-    if (roundOver(count, tries, cut)) {
+    if (roundOver(places, tries, cut)) {
       let missed = 0;
       for (const t of tries.values()) if (!isRight(t[0])) missed++;
-      finished.push({ at: row.answeredAt, total: count, missed, tries });
+      finished.push({ at: row.answeredAt, total: places.length, missed, tries });
       tries = new Map();
     }
   }
@@ -88,8 +98,9 @@ export function roundsOf(count, rows, today = localISODate()) {
 // The sentence to answer now: { index, again } (again: it was missed, and this
 // is its second try), or null when only answers being marked are left.
 export function nextSentence(count, tries) {
-  for (let i = 0; i < count; i++) if (!tries.has(i)) return { index: i, again: false };
-  for (let i = 0; i < count; i++) {
+  const places = placesOf(count);
+  for (const i of places) if (!tries.has(i)) return { index: i, again: false };
+  for (const i of places) {
     const t = tries.get(i);
     const last = lastOf(t);
     if (t.length === 1 && !last.pending && !isRight(last)) return { index: i, again: true };

@@ -36,7 +36,7 @@ import { EXERCISES_BY_ID } from "../../src/data/exercises/es/index.js";
 import { LESSON_TEXTS } from "../../src/data/exercises/es/texts.js";
 import { stageIds } from "../../src/data/lessons/es/stages.js";
 import { plain, markByKey, isAnswered, itemKey, findItem, hintText, hintLevels, keyReason } from "../../src/lib/exerciseMarking.js";
-import { roundsOf as roundsToday, nextSentence, dialogueStatus, statusLine, DIALOGUE_PREFIX } from "../../src/lib/dialogueRounds.js";
+import { askedPlaces, roundsOf as roundsToday, nextSentence, dialogueStatus, statusLine, DIALOGUE_PREFIX } from "../../src/lib/dialogueRounds.js";
 import { loadAnswers } from "../../src/lib/exerciseApi.js";
 import { exerciseLabel, exerciseAbout, exerciseContext } from "../../src/lib/deckContext.js";
 import { handleExerciseRequest } from "../../api/_lib/exercises.js";
@@ -80,6 +80,7 @@ const norm = (s) => String(s).replace(/\s+/g, " ").trim();
     for (const line of d.lines) {
       for (const s of line.sentences) {
         if (!s.en.trim() || !s.es.trim()) empty.push(`${d.lesson}/${s.index}`);
+        while (d.items[at]?.joined) at++;
         if (s.index !== at++) outOfOrder.push(`${d.lesson}/${s.index}`);
         const short = s.en.trim().split(/\s+/).length === 1 || s.es.trim().split(/\s+/).length === 1;
         if (short && line.sentences.length > 1) oneWord.push(`${d.lesson}: ${s.es}`);
@@ -92,6 +93,26 @@ const norm = (s) => String(s).replace(/\s+/g, " ").trim();
   ck("every sentence has its English and its Spanish, in the text's order", empty.length === 0 && outOfOrder.length === 0, [...empty, ...outOfOrder].slice(0, 5).join("; "));
   ck("no box asks for one word when there is a sentence to go with it", oneWord.length === 0, oneWord.slice(0, 5).join("; "));
   ck("a sentence said by someone knows who", noWho.length === 0, noWho.slice(0, 5).join("; "));
+}
+// Owner, 2026-12-12, of Lesson 4's "Ah, okay.": "this part of the dialogue
+// shouldn't be its own line". It is asked with the sentence after it, and no
+// other sentence's answers move.
+{
+  const four = DIALOGUE_OF.leccion4;
+  const places = askedPlaces(four);
+  const pair = four.items[4];
+  ck("Lesson 4 asks \"Ah, okay.\" with the question after it, not on its own",
+     four.items[3].joined && !places.includes(3) && places.length === 18 && pair.prompt === "Ah, okay. Where do your parents live?" && pair.answer === "Ah, ok. ¿Dónde viven tus papás?");
+  ck("the sentence after it keeps its place", four.items[5].answer === "Mis papás viven en Montauk, cerca de Nueva York.");
+  ck("with or without the \"ah, ok\", the key takes the question",
+     ["Ah, ok. ¿Dónde viven tus papás?", "bueno, dónde viven tus papás", "¿Dónde viven tus papás?"].every((a) => markByKey(pair, a)?.verdict === "right"));
+  const at = (i) => ({ index: i, verdict: "right", pending: false, answeredAt: new Date(Date.now() - (30 - i) * 1000).toISOString() });
+  const old = roundsToday(places, four.items.map((_, i) => at(i)));
+  ck("a time through with the old line in it still counts, and the next one skips the line",
+     old.finished.length === 1 && old.finished[0].total === 18 && nextSentence(places, new Map([[0, [at(0)]], [1, [at(1)]], [2, [at(2)]]])).index === 4);
+  const { statsQuestions, sectionPools } = await import("../../src/lib/lessonTest.js");
+  const keys = statsQuestions(sectionPools({ cards: [], sheets: [], dialogue: four })).sentenceKeys;
+  ck("no lesson test or Stats row asks it on its own", !keys.includes("dialogo-leccion4/1/4") && keys.includes("dialogo-leccion4/1/5"));
 }
 // Pinned: answers are kept under a sentence's place, so a change here moves
 // them. Only change these on purpose, knowing what it does to answers kept.
