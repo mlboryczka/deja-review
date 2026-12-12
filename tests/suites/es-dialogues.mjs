@@ -114,6 +114,21 @@ const norm = (s) => String(s).replace(/\s+/g, " ").trim();
   const keys = statsQuestions(sectionPools({ cards: [], sheets: [], dialogue: four })).sentenceKeys;
   ck("no lesson test or Stats row asks it on its own", !keys.includes("dialogo-leccion4/1/4") && keys.includes("dialogo-leccion4/1/5"));
 }
+// The same in Lessons 5, 19 and 23 (owner, 2026-12-12: "Yes, join all three").
+{
+  const want = {
+    leccion5: [22, "Ah, okay. Then here's a map of the city.", "Ah, bueno. Entonces aquí tiene un mapa de la ciudad.", "Entonces aquí tiene un mapa de la ciudad."],
+    leccion19: [9, "Ah, okay. I used to love meat, but I've been a vegetarian for two years.", "Ah, ok. A mí me encantaba la carne, pero soy vegetariana desde hace dos años.", "A mí me encantaba la carne, pero soy vegetariana desde hace dos años."],
+    leccion23: [22, "Oh, OK. If you want, I can recommend a really good website to buy cheap plane tickets.", "Ah, ok. Si quieren, les recomiendo una página muy buena para comprar boletos de avión baratos.", "Si quieren, les recomiendo una página muy buena para comprar boletos de avión baratos."],
+  };
+  for (const [id, [n, prompt, answer, alone]] of Object.entries(want)) {
+    const t = DIALOGUE_OF[id];
+    const pair = t.items[n];
+    ck(`${id}: "okay" is asked with the sentence after it, under that sentence's place`,
+       t.items[n - 1].joined && !askedPlaces(t).includes(n - 1) && pair.prompt === prompt && pair.answer === answer && markByKey(pair, alone)?.verdict === "right");
+  }
+  ck("only those four lines are joined", DIALOGUES.flatMap((d) => d.items).filter((i) => i.joined).length === 4);
+}
 // Owner, 2026-12-12: "ah, bueno" and "ah, ok" "should be interchangeable".
 {
   const okays = DIALOGUES.flatMap((d) => d.items.map((item) => ({ d, item }))).filter(({ item }) => /^((ah|oh),? )?ok(ay)?\b/i.test(item.prompt) && !item.joined);

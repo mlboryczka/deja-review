@@ -4374,7 +4374,8 @@ them on the other.
   your parents live?" as one line (owner, 2026-12-12: "this part of the
   dialogue shouldn't be its own line"). `JOINED` in `dialogues.js` names it.
   "Ah, okay." keeps its place but is asked nowhere, so no other sentence's
-  answers move, and the key also takes the question without it.
+  answers move, and the key also takes the question without it. Lessons 5, 19
+  and 23 join their "Ah, okay." or "Oh, OK." the same way.
 - **"Okay".** Where the English opens with "okay", the key takes "ok", "okay",
   "okey", "bueno" and "está bien" alike, with or without "ah" (owner,
   2026-12-12: "the two should be interchangeable"). `okayAnswers` in

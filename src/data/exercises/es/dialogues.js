@@ -35,12 +35,10 @@ const okayAnswers = (en, es) => (OKAY_EN.test(en) && OKAY_ES.test(es)
 // "Ah, okay.": "this part of the dialogue shouldn't be its own line"). Answers
 // are kept under a sentence's place, so the joined one keeps its place in
 // `items`, marked `joined`, and is asked nowhere; the pair is asked under the
-// second one's place, and no other answer moves. `also` are other answers the
-// key takes for the pair, the second sentence alone among them: it is what an
-// answer kept there before the two were joined says.
-const JOINED = {
-  leccion4: { 4: { also: ["¿Dónde viven tus papás?"] } },
-};
+// second one's place, and no other answer moves. The key also takes the second
+// sentence alone: it is what an answer kept there before the two were joined
+// says.
+const JOINED = { leccion4: [4], leccion5: [22], leccion19: [9], leccion23: [22] };
 
 const INSTRUCTION = "Traduce esta frase del diálogo de la lección al español.";
 const ENGLISH = "Translate this sentence of the lesson's dialogue into Spanish. Any correct, natural Spanish that says the same thing is right, even if it isn't the dialogue's own wording.";
@@ -53,14 +51,13 @@ export const DIALOGUES = Object.keys(TITLES).filter((id) => DIALOGUE_TEXTS[id]).
     sentences: line.sentences.flatMap((s, i) => {
       const place = items.length + 1;
       const who = line.who ? { who: line.who } : null;
-      if (JOINED[id]?.[place]) {
+      if (JOINED[id]?.includes(place)) {
         items.push({ prompt: s.en, answer: s.es, ...who, joined: true });
         return [];
       }
-      const before = JOINED[id]?.[place - 1];
-      const first = before ? line.sentences[i - 1] : null;
+      const first = JOINED[id]?.includes(place - 1) ? line.sentences[i - 1] : null;
       const both = first ? { en: `${first.en} ${s.en}`, es: `${first.es} ${s.es}` } : s;
-      const also = [...(before?.also || ALSO[plain(s.es)] || []), ...okayAnswers(both.en, both.es)];
+      const also = [...(first ? [s.es] : ALSO[plain(s.es)] || []), ...okayAnswers(both.en, both.es)];
       items.push({ prompt: both.en, answer: both.es, ...(also.length ? { also } : null), ...who });
       return [{ ...both, index: items.length - 1 }];
     }),
