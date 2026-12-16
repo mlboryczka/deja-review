@@ -46,6 +46,7 @@ import { State, Rating, makeScheduler, toFsrsTime } from "./spacedRepetition.js"
 import { buildHistories, replayHistory, fittingSequences, studyDayNumber } from "./fsrsHistory.js";
 import { STARTING_WEIGHTS, targetOf, usableWeights, settingsKind, fitDue, FIRST_FIT, REFIT_ANSWERS, REFIT_DAYS } from "./fsrsSettings.js";
 import { sideOf, isTwoWay, directionsOf, otherDirection } from "./directions.js";
+import { askedOnce } from "./sharedEnglish.js";
 import { classDaysOf, addedByStudent, classNewPlaces } from "./sessionQueue.js";
 import { lessonIdOf } from "./lessonSource.js";
 import { classifyCard } from "./cardTypes.js";
@@ -603,6 +604,14 @@ function candidateItems(idx, deal, at, course = "fr") {
     const dirs = directionsOf(c);
     const use = dirs.length === 1 || deal.direction === "mix" ? dirs : [deal.direction];
     for (const dir of use) items.push({ id, dir, card: c });
+  }
+  // Spanish cards with one English question are asked it once, by the card
+  // answered last (lib/sharedEnglish.js, 2026-12-16). Which card that was at
+  // the time isn't worked out, so none of them is faulted for being left out.
+  if (course === "es") {
+    const marked = askedOnce([...new Set(items.map((x) => x.card))]);
+    const shared = new Set(marked.flatMap((c) => (c.askedAs == null ? [] : [c.row_id, c.askedAs])));
+    if (shared.size) return { items: items.filter((x) => x.dir !== "en" || !shared.has(x.card.row_id)), lessonMode: lessonFilter !== "all" };
   }
   return { items, lessonMode: lessonFilter !== "all" };
 }

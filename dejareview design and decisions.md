@@ -3937,6 +3937,25 @@ button, Podcasts. Spanish has no Podcasts (owner, 2026-10-22).
   (feedback #65, owner, 2026-11-18). The matcher (`matchAnswer` in
   `FlashcardApp.jsx`) does the same for French. French cards show the whole
   list.
+- **One card for an English word with several Spanish words** (owner,
+  2026-12-16, feedback #74 and #75: "the spanish cards should also be
+  combined when there are two or more spanish words for an english word. just
+  as we have done for vice versa"). Asked from English, a card takes every
+  Spanish word the deck has for the English on screen. The answer side lists
+  them: "to show" shows "(1) mostrar" and "(2) enseñar".
+  - Two cards with the same question, such as "afuera" and "fuera" for
+    "outside", are asked it once. The card answered last from English keeps
+    the schedule. The other card is still asked Spanish side up, and nothing
+    saved on it changes. In a lesson that has only one of them, that one asks.
+  - A note that narrows the meaning still rules the other words out: "to know
+    (a fact)" is only "saber", and a "(tú)" card never takes the usted
+    sentence. A note that only pointed at one Spanish word, such as "(not
+    volver)", isn't shown once both words are right. On a sentence it says
+    what is being practised, so it stays.
+  - A word from a lesson that is switched off and never answered counts as
+    right, but isn't listed.
+  - The rules are in `src/lib/sharedEnglish.js`, worked out from the deck each
+    time, so a new card from class joins in by itself. French is unchanged.
 - **No masculine/feminine cards** (owner, 2026-10-25: "don't test simple
   masculine/fem matching it's too easy", then "remove the noun-gender cards
   too"). Every card whose only job was to choose or make the masculine or

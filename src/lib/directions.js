@@ -30,8 +30,9 @@ export const SIDE_FIELDS = Object.freeze([
 
 export const isTwoWay = (card) => card?.cat === "vocab" || card?.cat === "expr";
 
-// The directions a card can be asked in.
-export const directionsOf = (card) => (isTwoWay(card) ? DIRECTIONS : ["fr"]);
+// The directions a card can be asked in. A Spanish card whose English question
+// another card asks (`askedAs`, lib/sharedEnglish.js) is asked one way only.
+export const directionsOf = (card) => (isTwoWay(card) && card.askedAs == null ? DIRECTIONS : ["fr"]);
 
 export const otherDirection = (dir) => (dir === "en" ? "fr" : "en");
 

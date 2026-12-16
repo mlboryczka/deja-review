@@ -6,6 +6,7 @@ import { lessonIdOf } from "./lib/lessonSource.js";
 import { catalogueFor } from "./data/lessons/byCourse";
 import { SPANISH_EXACT, ENGLISH_EXACT } from "./data/lessons/es/exactWords.js";
 import { withSameWords } from "./lib/spanishSameWords.js";
+import { sharedEnglish, asOneCard, askedOnce } from "./lib/sharedEnglish.js";
 import { accentCounts, OLD_ACCENTS } from "./lib/spanishAccents.js";
 import { courseOf } from "./lib/course";
 import { reconcileLessons, ADOPTED_SOURCE } from "./lib/lessonSync";
@@ -21,7 +22,7 @@ import { hasLessonNotes } from "./lib/lessonPdfs";
 import Tour from "./Tour";
 import { tourSteps, TOUR_LESSON } from "./lib/tourSteps";
 import { useProgress } from "./useProgress";
-import { cleanFrenchPrompt, cleanEnglishPrompt, dropFinalPeriod, firstAnswer, numberedMeanings, spokenAnswer, shownPrompt } from "./lib/cardText";
+import { cleanFrenchPrompt, dropFinalPeriod, firstAnswer, numberedMeanings, spokenAnswer, shownPrompt } from "./lib/cardText";
 import { drillAlternates, isConjugationDrill } from "./lib/cardInstruction";
 import { PANEL_ANIM_MS, PANEL_EASING } from "./lib/motion";
 import { classifyCard, CARD_TYPES, TYPE_LABEL, TYPE_COLOR } from "./lib/cardTypes";
@@ -88,7 +89,7 @@ import {
 } from "./lib/parseCorrections";
 import { CAT_UI_TO_DB } from "./lib/cardCategories";
 import { localISODate, reviewedToday, endOfLocalDay, browserTimeZone } from "./lib/studyDay";
-import { progressByArea, progressChanges, aboutRemembered, areaDates } from "./lib/progress";
+import { progressByArea, progressChanges, aboutRemembered, areaDates, isSeen } from "./lib/progress";
 import { statsOverTime, HISTORY_COLUMNS, endOfDayAgo, allSeenBy } from "./lib/progressHistory";
 import { readHistoryCopy, writeHistoryCopy, keepAnswer, isOld } from "./lib/historyCopy";
 import { RememberedChart, StudyCalendar, ProgressByLesson, Bands, splitText } from "./StatsSections";
@@ -1742,6 +1743,31 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // which the status check reads back (lib/statusChecks.js candidateItems).
   const switchSig = lessonFilter === "all" && scope === "all" && lessonsOff ? `${lessonsOff}${keptSig ? `|kept=${keptSig}` : ""}` : "";
 
+  // Spanish cards asked from English (lib/sharedEnglish.js): every Spanish
+  // word the deck has for the English on screen is right, and shown. A word
+  // of a lesson that is off and never answered is right too, and not shown:
+  // the student hasn't got to it.
+  const shared = useMemo(() => sharedEnglish(spanish ? userCards : []), [spanish, userCards]);
+  const withOthers = useCallback((c) => {
+    if (!spanish || c.shownDir !== "en") return c;
+    return asOneCard(c, shared.othersFor(c).filter((o) => !lessonIdOf(o) || lessonsOn.has(lessonIdOf(o)) || isSeen(o)));
+  }, [spanish, shared, lessonsOn]);
+  // A card's two sides as shown, the question first.
+  const facesOf = (c) => {
+    const { f, b } = withOthers(c);
+    return {
+      front: shownPrompt({ direction: c.shownDir, french: f, english: b, spanish }),
+      back: dropFinalPeriod(oneAnswer(c.shownDir === "fr" ? b : f)),
+    };
+  };
+  // Read through a ref: the deck changes with every answer saved, and
+  // auto-speak, which depends on this, would say the same card again.
+  const withOthersRef = useRef(withOthers);
+  withOthersRef.current = withOthers;
+  const spokenSide = useCallback((c) => cleanFrenchPrompt(withOthersRef.current(c).f, c.b), []);
+  // The deck as Stats counts it: a question two cards share is one question.
+  const statsCards = useMemo(() => (spanish ? askedOnce(userCards) : userCards), [spanish, userCards]);
+
   // The cards a set may hold: one lesson's, or the whole deck's, and one
   // type's when the student has narrowed it. A set under way is read back
   // from these, so a card it has already shown stays in it when its lesson is
@@ -1755,10 +1781,12 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // The cards a set is dealt from: the pool, less on Cards the lessons
   // switched off, or every lesson under My cahier.
   const candidatesFrom = useCallback((cards) => {
+    // Spanish cards with the same English question are asked it once.
+    const once = spanish ? askedOnce : (list) => list;
     const pool = poolFrom(cards);
-    if (lessonFilter !== "all") return pool;
-    return pool.filter((c) => onCards(c, { scope, lessonsOn, lessonIds, keptOn }));
-  }, [poolFrom, lessonFilter, scope, lessonsOn, lessonIds, keptOn]);
+    if (lessonFilter !== "all") return once(pool);
+    return once(pool.filter((c) => onCards(c, { scope, lessonsOn, lessonIds, keptOn })));
+  }, [poolFrom, lessonFilter, scope, lessonsOn, lessonIds, keptOn, spanish]);
   dealtFromRef.current = candidatesFrom;
 
   // The record of each set dealt (lib/dealLog.js), for the status check. Never
@@ -1869,7 +1897,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
       if (back && back.entries.length > 0) {
         blockAnswersRef.current = new Map(saved.answers || []);
         for (const [, a] of blockAnswersRef.current) if (a?.reviewId) knownReviewIdsRef.current.add(a.reviewId);
-        blockStartRef.current = saved.blockStart || progressByArea(userCards);
+        blockStartRef.current = saved.blockStart || progressByArea(statsCards);
         // Unchanged since it was left, it comes back as it was; otherwise the
         // cards not yet reached are checked against the deck as it now is, and
         // a set not yet finished takes the set size chosen since. One that
@@ -2008,7 +2036,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     }
     const { queue: cards } = dealt;
     recordDeal({ kind: "new", scope: dealScope, direction: dirRef.current, slots: setSizeRef.current, dealt });
-    blockStartRef.current = progressByArea(userCards);
+    blockStartRef.current = progressByArea(statsCards);
 
     // A full rebuild is a NEW block — first load, a filter or direction
     // change, Continue — so it starts at card 1 with nothing counted yet.
@@ -2151,8 +2179,8 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     return () => { live = false; };
   }, [mode, historyKey, user?.id, course.id]);
   const statsHistory = useMemo(
-    () => (mode === "stats" && historyRows ? statsOverTime({ cards: userCards, rows: historyRows, now: Date.now() }) : null),
-    [mode, userCards, historyRows],
+    () => (mode === "stats" && historyRows ? statsOverTime({ cards: statsCards, rows: historyRows, now: Date.now() }) : null),
+    [mode, statsCards, historyRows],
   );
   // Stats: each lesson's Grammar (Exercises) and Sentences (Dialogues and the
   // sheets), and the days of those answers (owner, 2026-11-25; French since
@@ -2222,7 +2250,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   const checkpoint = useMemo(() => {
     if (!sessionDone) return null;
     const now = Date.now();
-    const after = progressByArea(userCards, now);
+    const after = progressByArea(statsCards, now);
     const changes = blockStartRef.current ? progressChanges(blockStartRef.current, after) : [];
     const candidates = candidatesFrom(userCards);
     const next = buildSession(candidates, {
@@ -2515,7 +2543,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
       (c.shownDir === "fr" && !flipped) || (c.shownDir === "en" && flipped);
     if (isFrenchVisible) {
       // Slight delay so the speech starts after the flip animation
-      const t = setTimeout(() => speakFrench(sayAnswer(cleanFrenchPrompt(c.f, c.b))), 200);
+      const t = setTimeout(() => speakFrench(sayAnswer(spokenSide(c))), 200);
       return () => clearTimeout(t);
     }
   }, [autoSpeak, cardSlot, flipped, mode, sessionDone, sayAnswer]);
@@ -2529,7 +2557,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     speakFrench(text).then((spoke) => { if (spoke === null) setNoVoice(true); });
   }, []);
   const speakCard = useCallback(() => {
-    if (card) speakAloud(sayAnswer(cleanFrenchPrompt(card.f, card.b)));
+    if (card) speakAloud(sayAnswer(spokenSide(card)));
   }, [card, sayAnswer, speakAloud]);
 
   // Speak any specific text (used for "tap a word to hear it")
@@ -2765,8 +2793,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   const testCards = {
     promptOf: (c, dir) => ({
       // The question as the review of an answer quotes it (shownPrompt).
-      front: shownPrompt({ direction: dir, french: c.f, english: c.b, spanish }),
-      back: dropFinalPeriod(oneAnswer(dir === "fr" ? c.b : c.f)),
+      ...facesOf({ ...c, shownDir: dir }),
       instruction: dir === "fr" ? cardInstructionFor(c) : null,
       // As answerLang says on Cards (defined further down, past the page's
       // own return): a drill's answer is in the course's language.
@@ -3109,7 +3136,12 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     ];
     // Spanish typed: estadounidense and americano answer for each other
     // (owner, 2026-11-29; src/lib/spanishSameWords.js).
-    if (spanish && card.shownDir === "en") extraAlts.push(...withSameWords([correctText, ...extraAlts]));
+    // And every other Spanish word the deck has for the English on screen
+    // (src/lib/sharedEnglish.js).
+    if (spanish && card.shownDir === "en") {
+      extraAlts.push(...shared.othersFor(card).map((o) => o.f));
+      extraAlts.push(...withSameWords([correctText, ...extraAlts]));
+    }
     // English typed for a word or phrase whose French has no comma: the
     // answer's commas separate meanings (see matchAnswer). A grammar card
     // too, when its French is a few words and its answer a ";" list: "en même
@@ -3447,7 +3479,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
             direction: card.shownDir,
             french: card.f,
             english: card.b,
-            expected: card.shownDir === "fr" ? card.b : card.f,
+            expected: card.shownDir === "fr" ? card.b : withOthers(card).f,
             typed: typedAnswer.trim(),
             result: typeResult,
             // As submitFeedback says it: a drill is answered in French or Spanish.
@@ -4611,7 +4643,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     lessonFilter,
     typeMode: typeMode && !!card,
     front: card && !sessionDone
-      ? dropFinalPeriod(oneAnswer(card.shownDir === "fr" ? cleanFrenchPrompt(card.f, card.b) : cleanEnglishPrompt(card.b)))
+      ? facesOf(card).front
       : "",
     hasCard: !!card && !sessionDone,
     // Never answered the way round it is shown.
@@ -5051,7 +5083,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     }
 
     // Seen / ~N remembered / not yet seen, for the whole deck and each area.
-    const areas = progressByArea(userCards, now);
+    const areas = progressByArea(statsCards, now);
     const history = statsHistory;
 
     // Today, from the record of answers: the cards studied, in three (new
@@ -5118,7 +5150,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     // (owner, 2026-11-29; French since 2026-12-01; lib/courseMastery.js
     // lessonRowsFor), a rating from its lowest part (lib/lessonMastery.js),
     // and a line with its last test.
-    const esRows = esMastery ? esMastery.rowsFor({ tests: lessonTests, lessons: LESSONS, cards: userCards, now }) : null;
+    const esRows = esMastery ? esMastery.rowsFor({ tests: lessonTests, lessons: LESSONS, cards: statsCards, now }) : null;
     const testLine = (r) => {
       if (!r?.parts) return null;
       const day = new Date(r.at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -5289,8 +5321,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // the answers the card accepts; marking still takes them all.
   // The question, as the review of an answer quotes it (lib/cardText.js
   // shownPrompt): an answer is judged by this alone.
-  const front = card ? shownPrompt({ direction: card.shownDir, french: card.f, english: card.b, spanish }) : "";
-  const back = card ? dropFinalPeriod(oneAnswer(card.shownDir==="fr" ? card.b : card.f)) : "";
+  const { front, back } = card ? facesOf(card) : { front: "", back: "" };
   // Typing mode: user enabled it AND the card exists. All cards are
   // typable — if the back is a long explanation, the user can hit
   // "Show answer" to skip. The old isTypable guard (back ≤ 25 chars)

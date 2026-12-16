@@ -53,7 +53,7 @@ resize they wait for the page to stop moving.
 
 ## Suites
 
-There are 74 suites, and `npm test` runs all of them. The first list below
+There are 76 suites, and `npm test` runs all of them. The first list below
 holds the suites that run without a browser. The second holds the suites that
 drive the app in a browser.
 
@@ -125,6 +125,12 @@ suite needs and sends nothing outside the machine.
     the better fit only when that fit predicts the latest answers better than
     the settings in use. The app then works out the estimates again without
     moving any due date, and it leaves alone a card answered in the meantime.
+- `shared-english` tests the rules for Spanish words that share an English
+  word, `src/lib/sharedEnglish.js` (owner, 2026-12-16). Asked "to show", a
+  card takes both "mostrar" and "enseñar" and shows both. A note that narrows
+  the meaning, such as "(a fact)" or "(tú)", still rules the other word out.
+  Two cards that ask "outside" are asked it once, and nothing saved on either
+  changes.
 - `serving` tests which cards make up a set of 50 cards.
   - A word is asked each way round, and each way has its own schedule.
   - The direction setting is followed, and grammar cards come up in every
@@ -1090,6 +1096,10 @@ page or a hook by reading its source for the rule that the fix put there.
 
   The Spanish deck is a stand-in. It holds Lesson 1's first 25 cards, each
   studied Spanish side up 30 days ago, so every one of them is asked.
+- `es-shared-english` tests the same rules on the page. "enseñar" typed on
+  the "mostrar" card is right, both words show, numbered, and the answer is
+  saved to the card that asked and to no other. "outside", on two cards, is
+  asked once in the set.
 - `es-type-bar` tests that the card-type bar on Spanish flashcards has no
   Grammar button (owner, 2026-11-29: "get rid of the grammar section").
   Spanish flashcards are words and phrases only (2026-10-25), so Grammar could

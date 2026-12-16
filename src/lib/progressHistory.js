@@ -21,7 +21,7 @@
 // Days are the student's own, 4am to 4am (lib/studyDay.js).
 
 import { retrievability, areaOf, isSeen } from "./progress.js";
-import { isTwoWay } from "./directions.js";
+import { directionsOf } from "./directions.js";
 import { State } from "./spacedRepetition.js";
 import { localISODate, startOfLocalDay } from "./studyDay.js";
 
@@ -97,7 +97,7 @@ export function statsOverTime({ cards, rows, now = Date.now() }) {
     life.firstAt = first ? (first.state_before === NEW ? first.at : -Infinity) : Infinity;
     life.counts = isSeen(life.card);
     life.area = areaOf(life.card, now);
-    life.twoWay = isTwoWay(life.card);
+    life.twoWay = directionsOf(life.card).length > 1;
   }
   const counting = [...lives.values()].filter((l) => l.counts);
 
