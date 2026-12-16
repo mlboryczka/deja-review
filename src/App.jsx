@@ -11,6 +11,7 @@ import { T } from "./theme";
 import { clearPodcastDrafts } from "./usePodcasts";
 import { clearKey } from "./lib/anthropicKey";
 import { clearAnswersCopies } from "./lib/answersCopy";
+import { clearHistoryCopies } from "./lib/historyCopy";
 
 // How long to wait for getSession() before giving up on it.
 //
@@ -50,6 +51,8 @@ function wipeLocalCopies(userId) {
   clearCourse(userId);
   // The copies of their exercise and dialogue answers, both courses'.
   clearAnswersCopies(userId);
+  // The copies of their record of card answers, both courses'.
+  clearHistoryCopies(userId);
   // The student's own Anthropic key spends real money on their account.
   clearKey(userId);
 }

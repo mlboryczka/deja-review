@@ -161,8 +161,14 @@ console.log("\n  over time");
   await page.click('[data-stats-trend] [data-range="all"]');
   const bigAll = await page.evaluate(() => document.querySelector("[data-stats-trend]").innerText.split("\n")[0]);
   ck("on the long range the headline is the total", /^~\d+ remembered$/.test(bigAll), bigAll);
+  // Owner, 2026-12-15: "no circles for each day".
+  const circles = () => page.evaluate(() => document.querySelectorAll("[data-stats-chart] circle").length);
+  ck("and its line has no circles", (await circles()) === 0 && await page.evaluate(() => !!document.querySelector("[data-stats-chart] path")), String(await circles()));
+  await page.hover("[data-stats-chart] rect");
+  ck("pointing at a day on it still says what that day was", /remembered \(/.test(await page.evaluate(() => document.querySelector("[role=tooltip]")?.innerText || "")));
+  await page.mouse.move(5, 5);
   await page.click('[data-stats-trend] [data-range="7"]');
-  ck("the chart is drawn", await page.evaluate(() => !!document.querySelector("[data-stats-chart] path")));
+  ck("the chart is drawn, with a circle for each of its days", await page.evaluate(() => !!document.querySelector("[data-stats-chart] path")) && (await circles()) === 8, String(await circles()));
   const days = await within("[data-stats-days]");
   const studied = new Set(records.map((x) => localDay(x.answered_at))).size;
   ck(`days studied: ${studied} of 11, since the first answer ten days ago`,
