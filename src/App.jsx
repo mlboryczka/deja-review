@@ -12,6 +12,7 @@ import { clearPodcastDrafts } from "./usePodcasts";
 import { clearKey } from "./lib/anthropicKey";
 import { clearAnswersCopies } from "./lib/answersCopy";
 import { clearHistoryCopies } from "./lib/historyCopy";
+import { clearLessonPdfs } from "./lib/lessonPdfs";
 
 // How long to wait for getSession() before giving up on it.
 //
@@ -53,6 +54,8 @@ function wipeLocalCopies(userId) {
   clearAnswersCopies(userId);
   // The copies of their record of card answers, both courses'.
   clearHistoryCopies(userId);
+  // Laura's lesson PDFs, which are for people signed in.
+  clearLessonPdfs();
   // The student's own Anthropic key spends real money on their account.
   clearKey(userId);
 }

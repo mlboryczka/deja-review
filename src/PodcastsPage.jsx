@@ -168,7 +168,21 @@ function rowTitle(episode) {
 // back by an add here (owner, 2026-10-06/09). Answers "have", "removed" or
 // null. Worked out from the deck rather than remembered, so it is right after
 // a reload and after a card is removed elsewhere.
-function deckLookup(deckCards, archivedCards, course = "fr") {
+//
+// Worked out when the first "Add to my cards" button asks, and once per deck:
+// it goes through every card, and doing that each time the page opened froze
+// it for 0.2 s with the owner's 6,717 French cards, before anything showed
+// (measured 2026-12-16).
+let lastLookup = null;
+function deckLookup(deckCards, archivedCards, course) {
+  const last = lastLookup;
+  if (last && last.deckCards === deckCards && last.archivedCards === archivedCards && last.course === course) return last.has;
+  let has = null;
+  const lookup = (phrase) => (has ??= indexDeck(deckCards, archivedCards, course))(phrase);
+  lastLookup = { deckCards, archivedCards, course, has: lookup };
+  return lookup;
+}
+function indexDeck(deckCards, archivedCards, course = "fr") {
   const reasons = new Map();
   const rows = [];
   for (const c of deckCards || []) {

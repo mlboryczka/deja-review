@@ -53,7 +53,7 @@ resize they wait for the page to stop moving.
 
 ## Suites
 
-There are 76 suites, and `npm test` runs all of them. The first list below
+There are 77 suites, and `npm test` runs all of them. The first list below
 holds the suites that run without a browser. The second holds the suites that
 drive the app in a browser.
 
@@ -924,6 +924,9 @@ page or a hook by reading its source for the rule that the fix put there.
   - The tutor is told about the episode.
   - The first open of an episode waits while the questions are written.
   - The suite checks My podcasts and the Spotify box.
+  - After a refresh, the episodes are listed before the server has answered,
+    and the deck isn't gone through to list them (2026-12-16). Signing out
+    clears what the browser kept.
   - Before `migration_017`, the page shows a plain message.
 - `layout` tests that the card fits the window at 7 heights. The tutor moves
   the content column and **never** moves the sidebar. The feedback panel moves
@@ -1143,6 +1146,14 @@ page or a hook by reading its source for the rule that the fix put there.
   (`src/lib/lazyPage.js`). It reloads at most once a minute in each browser
   tab, so a page that is really missing shows its error instead of
   reloading for ever.
+- `ready-pages` tests what is downloaded before it is asked for (2026-12-16).
+  - Once the cards are on screen, the code of this course's other pages is
+    downloaded, and never Podcasts for a student. A download that fails
+    doesn't reload the app, and the page still opens.
+  - Opening a lesson downloads its PDF. Lesson notes then shows it with no
+    second download, also after a refresh with the server held back. One kept
+    for over a day is shown and downloaded again behind it. Signing out
+    clears it. The PDF is made up in the suite.
 - `sidebar-tabs` tests the sidebar in every tab. On 2026-11-26 the owner
   asked: "cards, exercises, dialogues change from tab to respective tab, but
   lessons, stats, and tutor should be the same for each ... for both spanish

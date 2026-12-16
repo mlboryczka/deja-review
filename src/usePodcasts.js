@@ -3,6 +3,7 @@ import { supabase } from "./supabase";
 import { missingTable } from "./lib/dealLog";
 import { podcastBySlug, podcastLang } from "./lib/podcastCatalogue";
 import { podcastCall } from "./lib/podcastApi";
+import { readKept, writeKept, clearKept } from "./lib/keptStore.js";
 
 // The Podcasts module's reads (owner-approved build, 2026-10-09).
 //
@@ -20,17 +21,51 @@ import { podcastCall } from "./lib/podcastApi";
 //
 // The pages unmount whenever the student switches back to Flashcards, so the
 // last lists read are kept here, outside React, per user: coming back paints
-// them at once while the fresh read runs, instead of an empty page. Like the
-// tutor's thread (src/lib/tutorThreads.js), they live in memory only and
-// sign-out drops them (clearPodcastDrafts below, called from App.jsx).
+// them at once while the fresh read runs, instead of an empty page. The
+// browser keeps a copy of them too (readCopy below, 2026-12-16), so the same
+// holds after a refresh. Sign-out drops both (clearPodcastDrafts below,
+// called from App.jsx). What is typed and not sent is kept in memory only.
 
 // ── Kept in memory between visits ─────────────────────────────────────────
 const followsCache = new Map();   // userId -> follows
-const episodesCache = new Map();  // userId -> { key, episodes }
+const episodesCache = new Map();  // `${userId}|${course}` -> { key, episodes }
 const answersCache = new Map();   // userId -> rows
 const refreshedAt = new Map();    // userId -> { at, key }
 const followsRead = new Map();    // userId -> "read" | "failed", once a read has come back
 const drafts = new Map();         // `${userId}|${episodeId}|${passageKey}` -> text
+
+// ── Kept in the browser between visits ────────────────────────────────────
+// After a refresh the list of episodes was empty until the server had sent
+// it, 0.4 s at best and over a second when it was slow (measured 2026-12-16;
+// owner: "Yes, build all three"). So what the server last sent is kept in
+// this browser too (lib/keptStore.js) and read back when the app opens, by
+// usePodcastFollows, which runs then. The server is asked as before, and what
+// it sends takes the copy's place.
+const copyOf = (userId, what) => [userId, `podcast-${what}`];
+const listKey = (userId, course) => `${userId}|${course === "es" ? "es" : "fr"}`;
+const copyRead = new Map();       // userId -> the reading of the copy, once
+
+function readCopy(userId) {
+  if (!copyRead.has(userId)) {
+    const reading = (async () => {
+      const [follows, fr, es, answers] = await Promise.all(
+        ["follows", "episodes-fr", "episodes-es", "answers"].map((what) => readKept(copyOf(userId, what)))
+      );
+      // Signed out meanwhile.
+      if (copyRead.get(userId) !== reading) return;
+      // Whatever the server has sent by now is newer.
+      if (follows?.length && !followsCache.has(userId)) {
+        followsCache.set(userId, follows.filter((f) => podcastBySlug(f?.podcast)));
+        followsRead.set(userId, "read");
+      }
+      if (fr && !episodesCache.has(listKey(userId, "fr"))) episodesCache.set(listKey(userId, "fr"), fr);
+      if (es && !episodesCache.has(listKey(userId, "es"))) episodesCache.set(listKey(userId, "es"), es);
+      if (answers && !answersCache.has(userId)) answersCache.set(userId, answers);
+    })();
+    copyRead.set(userId, reading);
+  }
+  return copyRead.get(userId);
+}
 
 // Unsent answers survive the page unmounting (a switch to Flashcards and
 // back, or opening another episode), the way a half-typed tutor question
@@ -65,9 +100,11 @@ export function clearPodcastDrafts(userId) {
   for (const k of [...cardAdds.keys()]) if (k.startsWith(`${userId}|`)) cardAdds.delete(k);
   followsCache.delete(userId);
   followsRead.delete(userId);
-  episodesCache.delete(userId);
+  for (const course of ["fr", "es"]) episodesCache.delete(listKey(userId, course));
   answersCache.delete(userId);
   refreshedAt.delete(userId);
+  copyRead.delete(userId);
+  clearKept(userId);
 }
 
 // How the last read of the follows went for this user: "unknown" until one
@@ -128,14 +165,22 @@ export function usePodcastFollows(user, { enabled = true, course = "fr" } = {}) 
       .map((r) => ({ podcast: r.podcast, followed_at: r.followed_at }));
     followsCache.set(userId, all);
     followsRead.set(userId, "read");
+    writeKept(copyOf(userId, "follows"), all);
     const follows = followsIn(all, course);
     setState({ follows, missing: false, loading: false });
     return follows;
   }, [on, userId, course]);
 
   useEffect(() => {
+    let left = false;
     load();
-  }, [load]);
+    // The browser's copy, if it is here before the server's answer.
+    if (on) readCopy(userId).then(() => {
+      if (left || !followsCache.has(userId)) return;
+      setState((s) => (s.loading ? { follows: followsIn(followsCache.get(userId), course), missing: false, loading: false } : s));
+    });
+    return () => { left = true; };
+  }, [load, on, userId, course]);
 
   return { ...state, reload: load };
 }
@@ -171,7 +216,7 @@ export function usePodcastEpisodes(user, slugs, { enabled = true, course = "fr" 
   const key = [...(slugs || [])].sort().join(",");
   const on = !!(enabled && userId);
   const cachedFor = (k) => {
-    const c = userId ? episodesCache.get(userId) : null;
+    const c = userId ? episodesCache.get(listKey(userId, course)) : null;
     return c && c.key === k ? c.episodes : null;
   };
   const [state, setState] = useState(() => ({
@@ -207,22 +252,26 @@ export function usePodcastEpisodes(user, slugs, { enabled = true, course = "fr" 
       setState((s) => ({ ...s, loading: false, missing, error: missing ? "" : "Couldn’t read the episodes. Try again in a minute." }));
       return;
     }
-    episodesCache.set(userId, { key, episodes: out.episodes });
+    const list = { key, episodes: out.episodes };
+    episodesCache.set(listKey(userId, course), list);
+    writeKept(copyOf(userId, `episodes-${course === "es" ? "es" : "fr"}`), list);
     setState({ episodes: out.episodes, loading: false, missing: false, error: "" });
-  }, [userId, key]);
+  }, [userId, key, course]);
 
   // Read what the database has, then (at most every REFRESH_EVERY_MS) ask the
   // server to read the feeds for new episodes, and read again. `force` skips
   // the pacing; reload() uses it after following a podcast.
+  // With no podcast known yet there is nothing to ask for, and no list to
+  // put in the place of one kept.
   const load = useCallback(async ({ force = false } = {}) => {
-    if (!on) return;
+    if (!on || !key) return;
     const mine = ++seq.current;
     const first = await read(mine);
     apply(first);
     if (!first || first.error) return;
     const last = refreshedAt.get(userId);
     const fresh = last && last.key === key && Date.now() - last.at < REFRESH_EVERY_MS;
-    if (!key || (fresh && !force)) return;
+    if (fresh && !force) return;
     refreshedAt.set(userId, { at: Date.now(), key });
     try {
       await podcastCall({ action: "refresh", course }, { supabase, user: { id: userId } });
@@ -240,9 +289,16 @@ export function usePodcastEpisodes(user, slugs, { enabled = true, course = "fr" 
   }, [on, userId, key, read, apply, course]);
 
   useEffect(() => {
+    let left = false;
     const cached = cachedFor(key);
     setState((s) => ({ ...s, episodes: cached || (key ? s.episodes.filter((e) => key.split(",").includes(e.podcast)) : []), loading: on && !cached }));
     load();
+    // The browser's copy, if it is here before the server's answer.
+    if (on && !cached) readCopy(userId).then(() => {
+      const kept = cachedFor(key);
+      if (!left && kept) setState((s) => (s.loading ? { ...s, episodes: kept, loading: false } : s));
+    });
+    return () => { left = true; };
     // cachedFor reads module state only; key and load cover what changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [load]);
@@ -258,10 +314,12 @@ export function usePodcastEpisodes(user, slugs, { enabled = true, course = "fr" 
     setState((s) => {
       if (!s.episodes.some((e) => e.id === id)) return s;
       const episodes = s.episodes.map((e) => (e.id === id ? { ...e, ...fields } : e));
-      episodesCache.set(userId, { key, episodes });
+      const list = { key, episodes };
+      episodesCache.set(listKey(userId, course), list);
+      writeKept(copyOf(userId, `episodes-${course === "es" ? "es" : "fr"}`), list);
       return { ...s, episodes };
     });
-  }, [userId, key]);
+  }, [userId, key, course]);
 
   return { ...state, reload, patch };
 }
@@ -280,6 +338,9 @@ export function usePodcastEpisodes(user, slugs, { enabled = true, course = "fr" 
 // order the same from one page to the next.
 const ANSWER_COLUMNS = "id, episode_id, passage_key, kind, fr, typed, verdict, feedback, answered_at";
 const ANSWER_PAGE = 1000;
+
+// The copy's answers are as the server gives them: the next read decides.
+const keepAnswers = (userId, rows) => writeKept(copyOf(userId, "answers"), rows.map(({ _local, ...row }) => row));
 
 async function readAnswers(userId) {
   const rows = [];
@@ -323,17 +384,28 @@ export function usePodcastAnswers(user, { enabled = true } = {}) {
     const ids = new Set((data || []).map((r) => r.id));
     const rows = [...(data || []), ...local.filter((r) => !ids.has(r.id))];
     answersCache.set(userId, rows);
+    keepAnswers(userId, rows);
     setState({ rows, loading: false, missing: false });
   }, [on, userId]);
 
   useEffect(() => {
+    let left = false;
     load();
-  }, [load]);
+    // The browser's copy, if it is here before the server's answer.
+    if (on) readCopy(userId).then(() => {
+      if (left || !answersCache.has(userId)) return;
+      setState((s) => (s.loading ? { rows: answersCache.get(userId), loading: false, missing: false } : s));
+    });
+    return () => { left = true; };
+  }, [load, on, userId]);
 
   const add = useCallback((row) => {
     if (!row || !userId) return;
-    const next = [...(answersCache.get(userId) || []).filter((r) => r.id !== row.id), { ...row, _local: true }];
+    const known = answersCache.get(userId);
+    const next = [...(known || []).filter((r) => r.id !== row.id), { ...row, _local: true }];
     answersCache.set(userId, next);
+    // Only added to a copy of them all: on its own it would stand for them.
+    if (known) keepAnswers(userId, next);
     setState((s) => ({ ...s, rows: next }));
   }, [userId]);
 

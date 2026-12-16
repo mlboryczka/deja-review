@@ -52,9 +52,10 @@ repository.
   serves it during development, and React 18. It has no router and no CSS
   framework. Styles are inline objects: each component has its own `S`, and
   the theme `T` is in `src/theme.js`. The Podcasts, Exercises, Dialogues and
-  lesson test pages are downloaded only when the student opens them
-  (`lazyPage` in `src/lib/lazyPage.js`). So the file every student downloads
-  on opening the app doesn't hold them.
+  lesson test pages are in files of their own (`lazyPage` in
+  `src/lib/lazyPage.js`), so they don't hold up the cards. The app downloads
+  this course's pages once the cards are on screen (`downloadPages`,
+  2026-12-16), and Podcasts for the owner only.
 - **Scheduling:** The FSRS library `ts-fsrs` 5.4.2 schedules every answer. The
   server works out each student's own FSRS settings from their answers with
   the official FSRS optimizer, `@open-spaced-repetition/binding` 0.5.0.
@@ -541,6 +542,32 @@ server. The copy is in IndexedDB, the browser's larger store, because
 `localStorage` holds about 5 million characters and this record only grows.
 Signing out clears it.
 
+**Three more waits removed** (2026-12-16). The owner asked whether other
+pages could open faster the same way, saw each wait measured in his Chrome,
+and said "Yes, build all three".
+
+- **Podcasts.** After a refresh, the list of episodes took 0.6 s or more. The
+  podcasts followed, the episode lists and the answers are now kept in the
+  browser (`readCopy` in `src/usePodcasts.js`), shown at once, and replaced by
+  what the server sends. Opening Podcasts also froze the page for 0.2 s,
+  because it went through all 6,717 of the owner's French cards to know which
+  words are in the deck. It now does that when the first "Add to my cards"
+  button needs it, once per deck (`deckLookup` in `src/PodcastsPage.jsx`).
+- **Lesson notes.** A lesson's PDF took 1.2 s the first time after each
+  refresh. It is now downloaded when the lesson opens, on Flashcards,
+  Exercises or Dialogues, and kept in the browser (`src/lib/lessonPdfs.js`).
+  One kept for over a day is shown as it is and downloaded again behind it,
+  so a PDF Laura replaces is there the next time after that.
+- **The other pages after a release.** Every release gives each page a new
+  file, so its first opening showed nothing for 0.4 to 1 s. The files are now
+  downloaded once the cards are on screen. That is about 140 KB in French and
+  185 KB in Spanish after a release, beside the 480 KB of the app itself. A
+  background download that fails does nothing, and the page asks again when
+  it is opened.
+
+The first two use one small store in IndexedDB (`src/lib/keptStore.js`).
+Signing out clears both.
+
 **Opening the app, or coming back to its tab, shows no "Loading…" frame.**
 While the app reads the sign-in from the browser, it paints its own
 background with no text. It writes "Loading…" only after 450 ms
@@ -553,8 +580,8 @@ and back, and come back with its deck unloaded, behind "Loading…".
 **Signing out removes everything this browser kept for the person**
 (`wipeLocalCopies` in `src/App.jsx`). That covers the copies of the French
 and Spanish decks and tallies, the kept sets, the tutor thread, the Podcasts
-place and unsent Podcasts answers, the language choice and the person's
-Anthropic key. The saved copies are stored under the person's id, so without
+place, lists and unsent answers, Laura's lesson PDFs, the language choice and
+the person's Anthropic key. The saved copies are stored under the person's id, so without
 this step the next person to use the browser would find the deck, the scores
 and the Anthropic key still stored. A sign-out made in another tab clears
 them in every open tab too. A sign-out that fails shows "Couldn't sign out.
@@ -2579,6 +2606,8 @@ passes `tour: true`. When a page has no "Previous card" button, the suite's
 - `lazy-page` checks what happens when a page loaded on demand can't be
   fetched, as after a release. The app reloads instead of going blank
   (`src/lib/lazyPage.js`).
+- `ready-pages` checks that the other pages' code is downloaded before they
+  are opened, and a lesson's PDF before its notes are.
 - `tour` tests the first-visit tour as a brand-new student, whose empty deck
   the lesson sync fills.
   - The tour comes up by itself and is saved as shown.
@@ -2602,6 +2631,7 @@ passes `tour: true`. When a page has no "Previous card" button, the suite's
     `LISTEN_LEAD_S` seconds early.
   - It checks answering, and that Add to my cards sends one request, with no
     card written from the browser.
+  - After a refresh, the episodes are listed before the server has answered.
   - The tutor is told about the episode. Before `migration_017`, the page
     shows its message.
 - `es-type-bar` checks that the card-type bar on Spanish flashcards is All,
@@ -2796,6 +2826,8 @@ in `LESSONS` order.
     `fr/<id>.pdf` and `es/<id>.pdf`, with parts as `<id>-1.pdf` and so on.
     They are never in this repository, because the repository is public.
     migration_038 lets anyone signed in read them.
+  - A lesson's PDF is downloaded when the lesson opens and kept in the browser
+    until sign-out (2026-12-16).
   - `src/lib/lessonPdfs.js` lists which lessons have a PDF. Every lesson has
     one except "Adjectif ou adverbe ?", which was written for the app and
     keeps its notes.
