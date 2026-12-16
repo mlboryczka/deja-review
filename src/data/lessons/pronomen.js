@@ -4,40 +4,25 @@
 // One of her topic lessons, in no stage (owner, 2026-11-13). She has no
 // answer key for it: every answer here was written for the app and checked.
 //
-// Each entry is [front, back, category, section].
+// Each entry is [front, back, category, section, previousFront?, previousBack?].
 //
-// Card shapes:
-//   "Je parle souvent de mon voyage au Mexique → avec en" / "J'en parle souvent"
-//   "Tu as besoin de te reposer ? → Oui, …" / "Oui, j'en ai besoin / J'en ai besoin"
-//   "Il y a des plages là-bas ? → beaucoup" / "Oui, il y en a beaucoup / …"
-//   "Je m'en souviens" / "I remember it / I remember (with en)"           both ways round
+// REBUILT 2026-12-16, like Les pronoms (owner: "Yes, replace the 29"). The 29
+// grammar cards went: rewrite a sentence "avec en", or answer a question in a
+// full sentence. 21 short sentences made from their answers replaced them, and
+// her 17 phrases and expressions stayed. Every card is asked both ways round,
+// and an independent AI reader checked all 38.
 //
-// Every grammar card is an arrow card, marked exactly: typo tolerance would
-// pass "Je n'en ai pas un", "J'ai en besoin", "Je m'en vais débarrasser".
+//   - A card shows one English translation; the other right answers are in
+//     ALSO_RIGHT. Brackets say what "it" or "them" is, or which verb to use,
+//     and never "en".
+//   - `exactPronouns`: the pronouns must be the answer's, in its order.
+//   - Eight old cards have no sentence of their own, because each repeats
+//     another card here or in Les pronoms.
 //
 // OVERLAP: Leçon 20 has y and "je m'en vais" as an answer to "je pars";
 // Leçon 17 has amounts with de; Les pronoms has en among the other pronouns.
-// No front here is used by another lesson.
-//
-// WHAT WAS SAMPLED, AND WHAT WAS LEFT:
-//   - Ex. 3 (replace a group with de by en): eight, among them a verb with se
-//     in the passé composé (m'en suis), two verbs (vais m'en débarrasser)
-//     and a second pronoun (m'en ont parlé); one adjective with de from her
-//     lesson (fier de).
-//   - Ex. 4 and 5 (answer yes, answer no): four yes, three no.
-//   - Ex. 6 (replace an amount by en): five, one of each kind in her table
-//     (a number, beaucoup, une, du, assez).
-//   - Ex. 7 (answer with the amount given): five; ex. 8 (answer no): three,
-//     among them "un lion", whose answer has no un.
-//   - Her "phrases à apprendre par cœur" (ten) and seven of her table of
-//     expressions, as phrase cards. "Il s'en fiche" is in the notes only:
-//     her phrase "Il s'en fout !" says the same.
-//   - Ex. 1 and 2 ask for spoken translation and for the group en stands
-//     for, which can't be marked; ex. 9 and 10 (translate) repeat ex. 6 to 8
-//     in English. Left out, with the audio exercises.
-//   - Her lesson's pronunciation part (en has no n sound, and always takes
-//     liaison) is not a card and not in the notes: it helps no typed answer.
-//   - En raz-le-bol: left out; J'en ai marre says the same and is a card.
+// No front here is used by another lesson. Her exercises are on the Exercises
+// page. Her lesson's pronunciation part is not a card and not in the notes.
 //
 // DEPARTURES FROM HER SHEETS:
 //   - Her phrase "Combien tu en a pris ?": as.
@@ -66,68 +51,95 @@
 //     the verb", for the answer-no cards.
 
 export const CARDS = [
-  // ── En for de + a thing, an idea or an action (her ex. 3 and her lesson)
-  ["Je parle souvent de mon voyage au Mexique → avec en", "J'en parle souvent", "G", "de"],
-  ["Tu as besoin des écouteurs ? → avec en", "Tu en as besoin ?", "G", "de"],
-  ["Tu as déjà fait du surf ? → avec en", "Tu en as déjà fait ?", "G", "de"],
-  ["Elle joue de la guitare depuis 10 ans → avec en", "Elle en joue depuis 10 ans / Elle en joue depuis dix ans", "G", "de"],
-  ["Qu'est-ce que ton chef a pensé de ton idée ? → avec en", "Qu'est-ce que ton chef en a pensé ? / Qu'est-ce qu'il en a pensé ?", "G", "de"],
-  ["Je me suis débarrassé de mes vieux vêtements → avec en", "Je m'en suis débarrassé", "G", "de"],
-  ["Je vais me débarrasser de mes chaussures → avec en", "Je vais m'en débarrasser", "G", "de"],
-  ["Mes amis m'ont parlé de ce restaurant → avec en", "Mes amis m'en ont parlé / Ils m'en ont parlé", "G", "de"],
-  ["Il est très fier de sa carrière → avec en", "Il en est très fier", "G", "de"],
+  // ── En for de + a thing, after a verb or an adjective (from her ex. 3 to 5)
+  ["Tu en as besoin ?", "Do you need them? (the headphones, tu)", "E", "dephrases"],
+  ["Je n'en ai pas besoin", "I don't need it (the knife)", "E", "dephrases"],
+  ["Tu en as déjà fait ?", "Have you ever done it? (surfing, tu)", "E", "dephrases"],
+  ["Elle en joue depuis dix ans", "She's been playing it for ten years (the guitar)", "E", "dephrases"],
+  ["Qu'est-ce qu'il en a pensé ?", "What did he think of it? (your idea, penser)", "E", "dephrases"],
+  ["Je m'en suis débarrassé", "I got rid of them (my old clothes, said by a man)", "E", "dephrases"],
+  ["Je vais m'en débarrasser", "I'm going to get rid of them (my shoes)", "E", "dephrases"],
+  ["Ils ne m'en ont pas parlé", "They didn't tell me about it (parler)", "E", "dephrases"],
+  ["Il en est très fier", "He's very proud of it (his career)", "E", "dephrases"],
+  ["Je vais m'en occuper demain", "I'm going to take care of it tomorrow (s'occuper)", "E", "dephrases"],
+  ["J'en ai envie", "I feel like some (strawberries, avoir envie)", "E", "dephrases"],
+  ["Il ne s'en souvient pas", "He doesn't remember it (the code, se souvenir)", "E", "dephrases"],
 
-  // ── Answer yes (her ex. 4)
-  ["Tu as besoin de te reposer ? → Oui, …", "Oui, j'en ai besoin / J'en ai besoin", "G", "yes"],
-  ["Tu lui as parlé de ton problème ? → Oui, …", "Oui, je lui en ai parlé / Je lui en ai parlé", "G", "yes"],
-  ["Tu vas t'occuper des cadeaux demain ? → Oui, …", "Oui, je vais m'en occuper demain / Je vais m'en occuper demain / Oui, je vais m'en occuper / Je vais m'en occuper", "G", "yes"],
-  ["Tu as envie de fraises maintenant ? → Oui, …", "Oui, j'en ai envie maintenant / J'en ai envie maintenant / Oui, j'en ai envie / J'en ai envie", "G", "yes"],
+  // ── En for an amount (from her ex. 6 to 8)
+  ["Natacha en a trois", "Natacha has three (dogs)", "E", "amountphrases"],
+  ["J'en ai acheté beaucoup", "I bought a lot (fruit)", "E", "amountphrases"],
+  ["On en a une", "We have one (a car, on)", "E", "amountphrases"],
+  ["Il y en a assez", "There's enough (water)", "E", "amountphrases"],
+  ["Je vais en acheter quatre", "I'm going to buy four (chairs)", "E", "amountphrases"],
+  ["Elle en a un peu", "She has a little (money)", "E", "amountphrases"],
+  ["Je n'en ai pas", "I don't have any (fruit)", "E", "amountphrases"],
+  ["Je n'en ai jamais vu", "I've never seen one (a lion)", "E", "amountphrases"],
+  ["Il n'y en a pas", "There isn't any (salt)", "E", "amountphrases"],
 
-  // ── Answer no (her ex. 5)
-  ["Vous avez besoin du couteau ? → Non, …", "Non, je n'en ai pas besoin / Non, nous n'en avons pas besoin / Non, on n'en a pas besoin / Je n'en ai pas besoin / Nous n'en avons pas besoin / On n'en a pas besoin", "G", "no"],
-  ["Il se souvient du code ? → Non, …", "Non, il ne s'en souvient pas / Il ne s'en souvient pas", "G", "no"],
-  ["Ils t'ont parlé de l'événement ? → Non, …", "Non, ils ne m'en ont pas parlé / Ils ne m'en ont pas parlé / Non, ils ne m'en ont jamais parlé / Ils ne m'en ont jamais parlé", "G", "no"],
+  // ── Her phrases to learn by heart
+  ["J'en ai acheté hier", "I bought some yesterday", "E", "phrases", null, "I bought some yesterday / I bought some of it yesterday / I bought some of them yesterday (with en)"],
+  ["Combien tu en as pris ?", "How many did you take? (tu)", "E", "phrases", null, "How many did you take? / How much did you take? / How many have you taken? / How much have you taken? (tu, with en)"],
+  ["Il en parle très souvent", "He talks about it very often", "E", "phrases", null, "He talks about it very often / He talks about it a lot / He speaks about it very often / He often talks about it (with en)"],
+  ["J'en fais tous les étés", "I do it every summer (sailing, faire)", "E", "phrases", null, "I do it every summer / I do some every summer (a sport, with en)"],
+  ["Je m'en souviens", "I remember it (se souvenir)", "E", "phrases", null, "I remember it / I remember (with en)"],
+  ["Je t'en ai parlé hier", "I told you about it yesterday (tu, parler)", "E", "phrases", null, "I told you about it yesterday / I talked to you about it yesterday / I spoke to you about it yesterday / I mentioned it to you yesterday (tu, with en)"],
+  ["Ils en ont beaucoup", "They have a lot", "E", "phrases", null, "They have a lot / They have lots / They have a lot of them / They have a lot of it / They've got a lot (with en)"],
+  ["Il y en a cinq là-bas", "There are five over there", "E", "phrases", null, "There are five over there / There are five there / There are 5 over there (with en)"],
+  ["J'en ai marre !", "I'm sick of it! (avoir marre)", "E", "phrases", null, "I'm sick of it! / I'm fed up! / I've had enough! / I'm fed up with it! / I'm tired of it!"],
+  ["Il s'en fout !", "He doesn't care! (very informal, se foutre)", "E", "phrases", null, "He doesn't care! / He couldn't care less! / He doesn't give a damn! (very informal, with foutre)"],
 
-  // ── En for an amount (her ex. 6)
-  ["Natacha a 3 chiens → avec en", "Natacha en a 3 / Natacha en a trois / Elle en a 3 / Elle en a trois", "G", "amounts"],
-  ["J'ai acheté beaucoup de fruits au marché → avec en", "J'en ai acheté beaucoup au marché / J'en ai acheté beaucoup", "G", "amounts"],
-  ["On a une voiture → avec en", "On en a une", "G", "amounts"],
-  ["J'ai du café dans le placard → avec en", "J'en ai dans le placard / J'en ai", "G", "amounts"],
-  ["Il y a assez d'eau là → avec en", "Il y en a assez là / Il y en a assez", "G", "amounts"],
-
-  // ── Answer with the amount given (her ex. 7)
-  ["Combien d'exercices tu as faits ? → 5", "J'en ai fait 5 / J'en ai fait cinq", "G", "amountanswers"],
-  ["Il y a des plages là-bas ? → beaucoup", "Oui, il y en a beaucoup / Il y en a beaucoup / Oui, il y en a beaucoup là-bas / Il y en a beaucoup là-bas", "G", "amountanswers"],
-  ["Tu vas acheter des chaises ? → 4", "Oui, je vais en acheter 4 / Oui, je vais en acheter quatre / Je vais en acheter 4 / Je vais en acheter quatre", "G", "amountanswers"],
-  ["Elle a de l'argent ? → un peu", "Oui, elle en a un peu / Elle en a un peu", "G", "amountanswers"],
-  ["Tu as trouvé des assiettes ? → assez", "Oui, j'en ai trouvé assez / J'en ai trouvé assez", "G", "amountanswers"],
-
-  // ── Answer no, with an amount (her ex. 8)
-  ["Tu as des fruits ? → Non, …", "Non, je n'en ai pas / Je n'en ai pas", "G", "amountno"],
-  ["Tu as déjà vu un lion ? → Non, …", "Non, je n'en ai jamais vu / Non, je n'en ai pas encore vu / Non, je n'en ai pas vu / Non, je n'en ai encore jamais vu / Je n'en ai jamais vu / Je n'en ai pas encore vu / Je n'en ai pas vu / Je n'en ai encore jamais vu", "G", "amountno"],
-  ["Il y a du sel sur la table ? → Non, …", "Non, il n'y en a pas / Il n'y en a pas / Non, il n'y en a pas sur la table / Il n'y en a pas sur la table", "G", "amountno"],
-
-  // ── Her phrases to learn by heart, both ways round
-  ["J'en ai acheté hier", "I bought some yesterday / I bought some of it yesterday / I bought some of them yesterday (with en)", "E", "phrases"],
-  ["Combien tu en as pris ?", "How many did you take? / How much did you take? / How many have you taken? / How much have you taken? (tu, with en)", "E", "phrases"],
-  ["Il en parle très souvent", "He talks about it very often / He talks about it a lot / He speaks about it very often / He often talks about it (with en)", "E", "phrases"],
-  ["J'en fais tous les étés", "I do it every summer / I do some every summer (a sport, with en)", "E", "phrases"],
-  ["Je m'en souviens", "I remember it / I remember (with en)", "E", "phrases"],
-  ["Je t'en ai parlé hier", "I told you about it yesterday / I talked to you about it yesterday / I spoke to you about it yesterday / I mentioned it to you yesterday (tu, with en)", "E", "phrases"],
-  ["Ils en ont beaucoup", "They have a lot / They have lots / They have a lot of them / They have a lot of it / They've got a lot (with en)", "E", "phrases"],
-  ["Il y en a cinq là-bas", "There are five over there / There are five there / There are 5 over there (with en)", "E", "phrases"],
-  ["J'en ai marre !", "I'm sick of it! / I'm fed up! / I've had enough! / I'm fed up with it! / I'm tired of it!", "E", "phrases"],
-  ["Il s'en fout !", "He doesn't care! / He couldn't care less! / He doesn't give a damn! (very informal, with foutre)", "E", "phrases"],
-
-  // ── Her expressions with en, both ways round
-  ["J'en ai marre de travailler ici", "I'm sick of working here / I'm fed up with working here / I'm tired of working here", "E", "expressions"],
-  ["Tu en es où ?", "How far along are you? / How far have you got? / How far are you? / Where are you at? / Where are you up to? (tu)", "E", "expressions"],
-  ["Je n'en peux plus", "I can't take it anymore / I can't take it any more / I can't stand it anymore / I can't go on / I'm exhausted / I'm worn out", "E", "expressions"],
-  ["Je m'en suis rendu compte hier", "I realized that yesterday / I realised that yesterday / I realized it yesterday / I realised it yesterday / I noticed it yesterday", "E", "expressions"],
-  ["Je m'en vais", "I'm leaving / I'm off / I'm going (with s'en aller)", "E", "expressions"],
-  ["Il en veut beaucoup à sa mère", "He's very upset with his mom / He's very upset with his mum / He really resents his mother / He's really angry with his mother / He holds a big grudge against his mother / He's very angry with his mother / He's very angry with his mom", "E", "expressions"],
-  ["Ne t'en fais pas", "Don't worry / Don't worry about it (tu)", "E", "expressions"],
+  // ── Her expressions with en
+  ["J'en ai marre de travailler ici", "I'm sick of working here (avoir marre)", "E", "expressions", null, "I'm sick of working here / I'm fed up with working here / I'm tired of working here"],
+  ["Tu en es où ?", "How far along are you? (with your work, tu)", "E", "expressions", null, "How far along are you? / How far have you got? / How far are you? / Where are you at? / Where are you up to? (tu)"],
+  ["Je n'en peux plus", "I can't take it anymore (pouvoir)", "E", "expressions", null, "I can't take it anymore / I can't take it any more / I can't stand it anymore / I can't go on / I'm exhausted / I'm worn out"],
+  ["Je m'en suis rendu compte hier", "I realized it yesterday (se rendre compte)", "E", "expressions", null, "I realized that yesterday / I realised that yesterday / I realized it yesterday / I realised it yesterday / I noticed it yesterday"],
+  ["Je m'en vais", "I'm leaving (aller, reflexive)", "E", "expressions", null, "I'm leaving / I'm off / I'm going (with s'en aller)"],
+  ["Il en veut beaucoup à sa mère", "He's very angry with his mother (vouloir)", "E", "expressions", null, "He's very upset with his mom / He's very upset with his mum / He really resents his mother / He's really angry with his mother / He holds a big grudge against his mother / He's very angry with his mother / He's very angry with his mom"],
+  ["Ne t'en fais pas", "Don't worry (tu, faire)", "E", "expressions", null, "Don't worry / Don't worry about it (tu)"],
 ];
+
+// Other right answers, which the card doesn't show (lessonAlsoRight in
+// catalogue.js), by the language typed.
+export const ALSO_RIGHT = {
+  "Tu en as besoin ?": {en: ["Do you need it?", "Do you need any?", "Do you need some?"], fr: ["En as-tu besoin ?", "Est-ce que tu en as besoin ?"]},
+  "Je n'en ai pas besoin": {en: ["I don't need them", "I don't need any"]},
+  "Tu en as déjà fait ?": {en: ["Have you ever done any?", "Have you done it before?", "Have you already done it?", "Have you already done some?"], fr: ["En as-tu déjà fait ?", "Est-ce que tu en as déjà fait ?", "Tu as déjà fait ça ?"]},
+  "Elle en joue depuis dix ans": {en: ["She's played it for ten years", "She has been playing for ten years", "She's been playing for ten years"], fr: ["Elle en joue depuis 10 ans", "Ça fait dix ans qu'elle en joue"]},
+  "Qu'est-ce qu'il en a pensé ?": {en: ["What did he think about it?", "What did he think of them?"], fr: ["Qu'en a-t-il pensé ?", "Il en a pensé quoi ?"]},
+  "Je m'en suis débarrassé": {en: ["I got rid of it", "I've gotten rid of them", "I've got rid of them", "I've gotten rid of it", "I've got rid of it"]},
+  "Je vais m'en débarrasser": {en: ["I'm going to get rid of it", "I'll get rid of them", "I'll get rid of it"], fr: ["Je m'en débarrasserai"]},
+  "Ils ne m'en ont pas parlé": {en: ["They haven't told me about it", "They didn't talk to me about it", "They didn't mention it to me", "They didn't tell me about them"], fr: ["Elles ne m'en ont pas parlé"]},
+  "Il en est très fier": {en: ["He's really proud of it", "He's very proud of them"]},
+  "Je vais m'en occuper demain": {en: ["I'll take care of it tomorrow", "I'm going to deal with it tomorrow", "I'll deal with it tomorrow", "I'll handle it tomorrow", "I'm going to take care of them tomorrow"], fr: ["Je m'en occuperai demain", "Je m'en occupe demain"]},
+  "J'en ai envie": {en: ["I want some", "I want it", "I feel like it", "I'm in the mood for some", "I feel like having some"], fr: ["J'ai envie d'en manger"]},
+  "Il ne s'en souvient pas": {en: ["He can't remember it", "He doesn't remember", "He doesn't remember them"]},
+  "Natacha en a trois": {en: ["Natacha has three of them", "Natacha has got three", "Natacha has 3"], fr: ["Natacha en a 3"]},
+  "J'en ai acheté beaucoup": {en: ["I bought a lot of it", "I bought a lot of them", "I bought lots", "I've bought a lot"], fr: ["J'en ai beaucoup acheté", "J'en ai acheté plein"]},
+  "On en a une": {en: ["We've got one", "We have one of them"]},
+  "Il y en a assez": {en: ["There is enough", "There are enough", "There's enough of it", "There are enough of them"], fr: ["Il y en a suffisamment"]},
+  "Je vais en acheter quatre": {en: ["I'm going to buy four of them", "I'll buy four", "I'm going to buy 4"], fr: ["Je vais en acheter 4", "J'en achèterai quatre"]},
+  "Elle en a un peu": {en: ["She has a little bit", "She has a bit", "She has a little of it", "She has some"]},
+  "Je n'en ai pas": {en: ["I have none", "I don't have one", "I don't have some", "I haven't got any"]},
+  "Je n'en ai jamais vu": {en: ["I've never seen any", "I have never seen one of them"]},
+  "Il n'y en a pas": {en: ["There aren't any", "There is none", "There are none", "There isn't one"]},
+  "J'en ai acheté hier": {en: ["I bought some of it yesterday", "I bought some of them yesterday"], fr: ["J'en ai acheté quelques-uns hier", "J'en ai acheté quelques-unes hier"]},
+  "Combien tu en as pris ?": {en: ["How much did you take?", "How many have you taken?", "How much have you taken?", "How many of them did you take?"], fr: ["Combien en as-tu pris ?", "Tu en as pris combien ?", "Combien est-ce que tu en as pris ?"]},
+  "Il en parle très souvent": {en: ["He talks about it a lot", "He speaks about it very often", "He often talks about it", "He very often talks about it", "He talks about them very often"]},
+  "J'en fais tous les étés": {en: ["I do some every summer", "I do that every summer", "I do it each summer"], fr: ["Je fais ça tous les étés"]},
+  "Je m'en souviens": {en: ["I remember", "I remember them", "I remember that"]},
+  "Je t'en ai parlé hier": {en: ["I talked to you about it yesterday", "I spoke to you about it yesterday", "I mentioned it to you yesterday", "I told you about them yesterday"]},
+  "Ils en ont beaucoup": {en: ["They have lots", "They have a lot of them", "They have a lot of it", "They've got a lot", "They have many"], fr: ["Elles en ont beaucoup"]},
+  "Il y en a cinq là-bas": {en: ["There are five there", "There are 5 over there", "There are five of them over there"], fr: ["Il y en a 5 là-bas"]},
+  "J'en ai marre !": {en: ["I'm fed up!", "I've had enough!", "I'm fed up with it!", "I'm tired of it!", "I'm sick of this!"]},
+  "Il s'en fout !": {en: ["He couldn't care less!", "He doesn't give a damn!", "He doesn't care about it!"]},
+  "J'en ai marre de travailler ici": {en: ["I'm fed up with working here", "I'm tired of working here", "I've had enough of working here"]},
+  "Tu en es où ?": {en: ["How far have you got?", "How far are you?", "Where are you at?", "Where are you up to?", "How far have you gotten?"], fr: ["Où en es-tu ?", "Où tu en es ?"]},
+  "Je n'en peux plus": {en: ["I can't take it any more", "I can't stand it anymore", "I can't go on", "I'm exhausted", "I'm worn out", "I can't take any more", "I've had enough"], fr: ["Je ne peux plus supporter ça", "Je ne peux plus le supporter"]},
+  "Je m'en suis rendu compte hier": {en: ["I realized that yesterday", "I realised that yesterday", "I realised it yesterday", "I noticed it yesterday", "I realized yesterday"]},
+  "Je m'en vais": {en: ["I'm off", "I'm going", "I'm going away"]},
+  "Il en veut beaucoup à sa mère": {en: ["He's very upset with his mom", "He's very upset with his mum", "He really resents his mother", "He's really angry with his mother", "He holds a big grudge against his mother", "He's very angry with his mom", "He's very mad at his mother", "He's really angry at his mother"]},
+  "Ne t'en fais pas": {en: ["Don't worry about it"], fr: ["Ne te fais pas de souci"]},
+};
 
 export const NOTES = [
   {
@@ -236,19 +248,12 @@ export const LESSON = {
   source: "LFL METHOD by Laura Caufour",
   cards: CARDS,
   notes: NOTES,
-  // The order a student meets NEW cards in (reviews are FSRS's), as the
-  // notes tabs run, her phrases after the rules they use.
-  teachingOrder: ["de", "yes", "no", "amounts", "amountanswers", "amountno", "phrases", "expressions"],
-  // The line shown above a grammar card saying what to type (see
-  // src/lib/cardInstruction.js).
-  instructions: {
-    de: "Say the same thing with en in place of the words it stands for",
-    amounts: "Say the same thing with en in place of the words it stands for",
-    yes: "Answer yes in a full sentence, with en",
-    no: "Answer no in a full sentence, with en",
-    amountanswers: "Answer in a full sentence, with en and the amount given",
-    amountno: "Answer no in a full sentence, with en",
-  },
+  alsoRight: ALSO_RIGHT,
+  // The pronouns are marked exactly, both ways round (src/FlashcardApp.jsx,
+  // pronounsRight).
+  exactPronouns: true,
+  // The order a student meets NEW cards in (reviews are FSRS's).
+  teachingOrder: ["dephrases", "amountphrases", "phrases", "expressions"],
 };
 
 export default LESSON;

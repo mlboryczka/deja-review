@@ -2667,7 +2667,7 @@ in `index.js` is the catalogue. There are thirty-four lessons.
   (49 cards), La voie passive (29 cards), Les pronoms relatifs (40 cards),
   Le subjonctif présent (52 cards), Le subjonctif passé (35 cards),
   La condition (38 cards), Communication (48 cards), Les démonstratifs
-  (43 cards), La négation (46 cards), Le pronom EN (46 cards) and
+  (43 cards), La négation (46 cards), Le pronom EN (38 cards) and
   Les pronoms (34 cards).
 - One, Adjectif ou adverbe ? (81 cards), was written for the app.
 - Twenty are her beginner Leçons 1 to 20, which the app titles in English
@@ -3055,6 +3055,9 @@ the same way.
   enough (`pronounsRight` in `src/FlashcardApp.jsx`). The old tolerance passed
   268 of 293 wrong-pronoun answers tried. Le pronom EN stays a lesson of its
   own (owner, 2026-12-16).
+- **Le pronom EN was rebuilt the same way on 2026-12-16** (owner). 21 short
+  sentences replaced its 29 grammar cards, its 17 phrases and expressions
+  stayed with one English translation each, and its pronouns are exact.
 - No front is shared with another lesson.
 - Typo tolerance on a phrase card lets "Je suis né cette année" pass for
   "… cette année-là", and "personne jamais" pass for "jamais personne". So

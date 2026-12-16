@@ -17304,6 +17304,90 @@
       {
         "key": "1sp8vgt",
         "front": "Ne t'en fais pas"
+      },
+      {
+        "key": "2u6jw4",
+        "front": "Tu en as besoin ?"
+      },
+      {
+        "key": "1srm9l6",
+        "front": "Je n'en ai pas besoin"
+      },
+      {
+        "key": "ovr3zj",
+        "front": "Tu en as déjà fait ?"
+      },
+      {
+        "key": "124oqe6",
+        "front": "Elle en joue depuis dix ans"
+      },
+      {
+        "key": "1x3uw5j",
+        "front": "Qu'est-ce qu'il en a pensé ?"
+      },
+      {
+        "key": "1juoc4j",
+        "front": "Je m'en suis débarrassé"
+      },
+      {
+        "key": "1vpkg1s",
+        "front": "Je vais m'en débarrasser"
+      },
+      {
+        "key": "1j58lys",
+        "front": "Ils ne m'en ont pas parlé"
+      },
+      {
+        "key": "1p6bin4",
+        "front": "Il en est très fier"
+      },
+      {
+        "key": "er9a3x",
+        "front": "Je vais m'en occuper demain"
+      },
+      {
+        "key": "arna5m",
+        "front": "J'en ai envie"
+      },
+      {
+        "key": "o15vjv",
+        "front": "Il ne s'en souvient pas"
+      },
+      {
+        "key": "1atq2",
+        "front": "Natacha en a trois"
+      },
+      {
+        "key": "3cvt05",
+        "front": "J'en ai acheté beaucoup"
+      },
+      {
+        "key": "1xf3lum",
+        "front": "On en a une"
+      },
+      {
+        "key": "12zv9t9",
+        "front": "Il y en a assez"
+      },
+      {
+        "key": "16tby20",
+        "front": "Je vais en acheter quatre"
+      },
+      {
+        "key": "z7vxbc",
+        "front": "Elle en a un peu"
+      },
+      {
+        "key": "127ywve",
+        "front": "Je n'en ai pas"
+      },
+      {
+        "key": "aj26g6",
+        "front": "Je n'en ai jamais vu"
+      },
+      {
+        "key": "zqlwjk",
+        "front": "Il n'y en a pas"
       }
     ],
     "pronoms": [
@@ -22174,6 +22258,124 @@
       {
         "key": "rytni4",
         "front": "La grand-mère s'est bien occupée de ses petits-enfants ? → Oui, …"
+      }
+    ],
+    "pronomen": [
+      {
+        "key": "p4a1yq",
+        "front": "Je parle souvent de mon voyage au Mexique → avec en"
+      },
+      {
+        "key": "1ue0dno",
+        "front": "Tu as besoin des écouteurs ? → avec en"
+      },
+      {
+        "key": "1b0ng6x",
+        "front": "Tu as déjà fait du surf ? → avec en"
+      },
+      {
+        "key": "1tlgu8i",
+        "front": "Elle joue de la guitare depuis 10 ans → avec en"
+      },
+      {
+        "key": "1h5j4rh",
+        "front": "Qu'est-ce que ton chef a pensé de ton idée ? → avec en"
+      },
+      {
+        "key": "1cgd2mp",
+        "front": "Je me suis débarrassé de mes vieux vêtements → avec en"
+      },
+      {
+        "key": "1matvab",
+        "front": "Je vais me débarrasser de mes chaussures → avec en"
+      },
+      {
+        "key": "mqpjnz",
+        "front": "Mes amis m'ont parlé de ce restaurant → avec en"
+      },
+      {
+        "key": "19tgdq6",
+        "front": "Il est très fier de sa carrière → avec en"
+      },
+      {
+        "key": "1ykkwqc",
+        "front": "Tu as besoin de te reposer ? → Oui, …"
+      },
+      {
+        "key": "6veumf",
+        "front": "Tu lui as parlé de ton problème ? → Oui, …"
+      },
+      {
+        "key": "u7y5cp",
+        "front": "Tu vas t'occuper des cadeaux demain ? → Oui, …"
+      },
+      {
+        "key": "136p0q6",
+        "front": "Tu as envie de fraises maintenant ? → Oui, …"
+      },
+      {
+        "key": "g8box1",
+        "front": "Vous avez besoin du couteau ? → Non, …"
+      },
+      {
+        "key": "1h6zn3l",
+        "front": "Il se souvient du code ? → Non, …"
+      },
+      {
+        "key": "1q4ej4a",
+        "front": "Ils t'ont parlé de l'événement ? → Non, …"
+      },
+      {
+        "key": "1k2vngn",
+        "front": "Natacha a 3 chiens → avec en"
+      },
+      {
+        "key": "1vgd8dy",
+        "front": "J'ai acheté beaucoup de fruits au marché → avec en"
+      },
+      {
+        "key": "v23vel",
+        "front": "On a une voiture → avec en"
+      },
+      {
+        "key": "wi7qpq",
+        "front": "J'ai du café dans le placard → avec en"
+      },
+      {
+        "key": "1awnv3k",
+        "front": "Il y a assez d'eau là → avec en"
+      },
+      {
+        "key": "l4rvmq",
+        "front": "Combien d'exercices tu as faits ? → 5"
+      },
+      {
+        "key": "1xislts",
+        "front": "Il y a des plages là-bas ? → beaucoup"
+      },
+      {
+        "key": "zilk7p",
+        "front": "Tu vas acheter des chaises ? → 4"
+      },
+      {
+        "key": "1t5v3tv",
+        "front": "Elle a de l'argent ? → un peu"
+      },
+      {
+        "key": "tllzcj",
+        "front": "Tu as trouvé des assiettes ? → assez"
+      },
+      {
+        "key": "10wmy4p",
+        "front": "Tu as des fruits ? → Non, …"
+      },
+      {
+        "key": "6cctaf",
+        "front": "Tu as déjà vu un lion ? → Non, …"
+      },
+      {
+        "key": "qjvy8e",
+        "front": "Il y a du sel sur la table ? → Non, …"
       }
     ]
   }
