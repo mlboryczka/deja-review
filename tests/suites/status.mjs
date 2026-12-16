@@ -219,7 +219,7 @@ console.log("\n  following the app's rules");
   // cards come before due cards by design, up to 20% of the set.
   {
     const rec3 = clone(base);
-    const set3 = rec3.deals.find((d, i) => i > 8 && d.items.some((x) => x.b === "review") && d.items.some((x) => x.b === "new"));
+    const set3 = rec3.deals.find((d, i) => i > 8 && d.items.some((x) => x.b === "review") && d.items.filter((x) => x.b === "new").length >= 2);
     // The due card left out is the least overdue of the set's reviews, as
     // the app leaves out when places are kept.
     const reviews3 = set3.items.filter((x) => x.b === "review" && x.due).sort((x, y) => Date.parse(y.due) - Date.parse(x.due));
