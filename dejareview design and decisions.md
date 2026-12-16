@@ -3130,9 +3130,10 @@ side by side add up.
   figure above the chart is the week's gain, such as "+36 remembered", or
   "No change". With every day chosen, it is the total, such as "~69
   remembered". On "Last 7 days", the line under that figure reads "In the
-  last 7 days: ~70 more remembered, 121 new cards met." Hollow dots are days
-  not studied. Hovering over a day shows its figure and its cards split in
-  three.
+  last 7 days: ~70 more remembered, 121 new cards met." Each of the 7 days has
+  a dot, hollow on a day not studied. The line of every day has none (owner,
+  2026-12-15: "no circles for each day"). Hovering over a day on either shows
+  its figure and its cards split in three.
 - **All your cards** is one bar in three bands: remembered, seen but not
   remembered now, and not yet seen. Under the bar, "At your current pace, all
   seen by May 2029" appears after a week of answers. The pace is the number

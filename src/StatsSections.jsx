@@ -108,7 +108,9 @@ export function RememberedChart({ points, week, all, allLabel }) {
         <path d={path} fill="none" stroke={NAVY} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
         {shown.map((p, k) => (
           <g key={p.start}>
-            <circle cx={pts[k][0]} cy={pts[k][1]} r={shown.length > 15 ? 3 : 4} fill={p.cards > 0 ? NAVY : T.color.background} stroke={NAVY} strokeWidth="1.6" />
+            {/* A circle a day on the 7 days only: over months they hid the
+                line (owner, 2026-12-15). Pointing at a day still gives it. */}
+            {range === "7" && <circle cx={pts[k][0]} cy={pts[k][1]} r={4} fill={p.cards > 0 ? NAVY : T.color.background} stroke={NAVY} strokeWidth="1.6" />}
             {(shown.length - 1 - k) % every === 0 && (
               <text x={pts[k][0]} y={H - 6} textAnchor="middle" fontSize="10.5" fill={T.color.onSurfaceVariant} opacity=".75" fontFamily={T.font.sans}>
                 {k === shown.length - 1 ? "Today" : dayShort(p.start)}
