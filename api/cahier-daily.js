@@ -121,7 +121,7 @@ function testFor(kind, admin, apiKey) {
       // Each language's notebook cut into classes and read the way the sync
       // reads it (api/cahier-sync.js READERS).
       run: (deadline) => runNotesTest({
-        store, readDoc: fetchGoogleDoc, deadline,
+        store, readDoc: fetchGoogleDoc, deadline, rules: true,
         blocksOf: (text, course) => (course === "es" ? sliceCaderno(text) : sliceIntoBlocks(text)),
         read: async (block, course) => (course === "es"
           ? cadernoCardsFromExtracted(await extractCadernoCards(anthropic, block))

@@ -127,7 +127,9 @@ the model for a lesson's structure.
    the answer.
 10. **Make a card one-way if the reverse would mark right answers wrong.** The
     adverb lesson's false friends show the French and ask for the English,
-    because several French words fit one English meaning.
+    because several French words fit one English meaning. Word cards that share
+    their English word for word don't need this: since 2026-12-16 the app takes
+    either word (rule 12).
 11. **Separate the accepted wordings of one meaning with " / "**, as in
     `"vite / rapidement"`. List every answer a teacher would accept. An
     "answer yes" card lists the answer with and without "Oui". For a question
@@ -154,9 +156,16 @@ the model for a lesson's structure.
     about. When a card's English changes, its sixth element keeps the old
     English, or a list of old versions if it changed more than once. The sync
     then updates the students' copies that still show the old English.
-12. **Pin down English that several French answers fit**, with a hint in
-    brackets on the English side, as in `"How are you? (tu, with aller)"`. The
-    brackets show on the prompt, and the marking ignores them.
+12. **Pin down a sentence whose English several French answers fit**, with a
+    hint in brackets on the English side, as in `"How are you? (tu, with
+    aller)"`. The brackets show on the prompt, and the marking ignores them.
+    **A word card doesn't need a hint that names a word** (owner, 2026-12-16).
+    The app takes every word in the deck that shares the English, and shows
+    them all, so "(not rentrer)" or "(two words)" only gets in the way. Give
+    words that mean the same the same English. When a word's English can also
+    mean something else, add a note that says which meaning it is, as in `"a
+    number (a quantity)"`. The rules for this are in `api/_lib/cardRules.js`,
+    and lessons follow them too.
 13. **On word and phrase cards, commas and semicolons split answers too.**
     Take English typed for a French word or phrase that has no comma and four
     words or fewer. Every piece of that English between commas or semicolons

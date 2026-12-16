@@ -1762,15 +1762,15 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // which the status check reads back (lib/statusChecks.js candidateItems).
   const switchSig = lessonFilter === "all" && scope === "all" && lessonsOff ? `${lessonsOff}${keptSig ? `|kept=${keptSig}` : ""}` : "";
 
-  // Spanish cards asked from English (lib/sharedEnglish.js): every Spanish
+  // Cards asked from English (lib/sharedEnglish.js): every French or Spanish
   // word the deck has for the English on screen is right, and shown. A word
   // of a lesson that is off and never answered is right too, and not shown:
   // the student hasn't got to it.
-  const shared = useMemo(() => sharedEnglish(spanish ? userCards : []), [spanish, userCards]);
+  const shared = useMemo(() => sharedEnglish(userCards, { spanish }), [spanish, userCards]);
   const withOthers = useCallback((c) => {
-    if (!spanish || c.shownDir !== "en") return c;
+    if (c.shownDir !== "en") return c;
     return asOneCard(c, shared.othersFor(c).filter((o) => !lessonIdOf(o) || lessonsOn.has(lessonIdOf(o)) || isSeen(o)));
-  }, [spanish, shared, lessonsOn]);
+  }, [shared, lessonsOn]);
   // A card's two sides as shown, the question first.
   const facesOf = (c) => {
     const { f, b } = withOthers(c);
@@ -1785,7 +1785,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   withOthersRef.current = withOthers;
   const spokenSide = useCallback((c) => cleanFrenchPrompt(withOthersRef.current(c).f, c.b), []);
   // The deck as Stats counts it: a question two cards share is one question.
-  const statsCards = useMemo(() => (spanish ? askedOnce(userCards) : userCards), [spanish, userCards]);
+  const statsCards = useMemo(() => askedOnce(userCards, { spanish }), [spanish, userCards]);
 
   // The cards a set may hold: one lesson's, or the whole deck's, and one
   // type's when the student has narrowed it. A set under way is read back
@@ -1801,7 +1801,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // switched off, or every lesson under My cahier.
   const candidatesFrom = useCallback((cards) => {
     // Spanish cards with the same English question are asked it once.
-    const once = spanish ? askedOnce : (list) => list;
+    const once = (list) => askedOnce(list, { spanish });
     const pool = poolFrom(cards);
     if (lessonFilter !== "all") return once(pool);
     return once(pool.filter((c) => onCards(c, { scope, lessonsOn, lessonIds, keptOn })));
@@ -3155,12 +3155,10 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     ];
     // Spanish typed: estadounidense and americano answer for each other
     // (owner, 2026-11-29; src/lib/spanishSameWords.js).
-    // And every other Spanish word the deck has for the English on screen
-    // (src/lib/sharedEnglish.js).
-    if (spanish && card.shownDir === "en") {
-      extraAlts.push(...shared.othersFor(card).map((o) => o.f));
-      extraAlts.push(...withSameWords([correctText, ...extraAlts]));
-    }
+    // And in both languages, every other word the deck has for the English on
+    // screen (src/lib/sharedEnglish.js).
+    if (card.shownDir === "en") extraAlts.push(...shared.othersFor(card).map((o) => o.f));
+    if (spanish && card.shownDir === "en") extraAlts.push(...withSameWords([correctText, ...extraAlts]));
     // English typed for a word or phrase whose French has no comma: the
     // answer's commas separate meanings (see matchAnswer). A grammar card
     // too, when its French is a few words and its answer a ";" list: "en même

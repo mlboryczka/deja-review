@@ -153,7 +153,7 @@ were marked wrong.
 - Only the server calls Claude. Each job uses one of these Claude models, and
   [Claude's jobs, models and costs](docs/claude-jobs-models-and-costs.md)
   gives the details:
-  - Haiku 4.5 reads French class notes.
+  - Haiku 5.5 reads French class notes.
   - Sonnet 5.5 reads Spanish class notes.
   - Opus 5 judges a flashcard answer when the student disputes its mark.
   - Opus 5.5 marks answers in Exercises and Dialogues.

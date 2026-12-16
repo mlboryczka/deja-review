@@ -49,6 +49,7 @@ import { createHash } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { MAX_PASSAGES } from "../../src/lib/podcastCatalogue.js";
 import { clock } from "../../src/lib/podcastProgress.js";
+import { cardRulesText } from "./cardRules.js";
 
 export const QUESTIONS_MODEL = "claude-opus-5-5";
 export const MARK_MODEL = "claude-opus-5-5";
@@ -129,6 +130,7 @@ FOR EACH PASSAGE
 - "phrases": ${PHRASES.min} to ${PHRASES.max} words or expressions from the passage worth learning as flashcards. Each has:
   "fr": the card's French in dictionary form: the infinitive of a verb ("se replier", not "se sont repliés"); a noun with its article, in the singular ("un cortège", not "cortèges"), except a noun used only or almost always in the plural, or whose plural means something its singular doesn't, which stays plural with "les" ("les vacances", "les dégâts", "les représailles", "les forces de l'ordre"); the masculine and the feminine together for a word that has both ("endommagé, endommagée", "un lycéen, une lycéenne"). No English on the French side, and no full stop at the end.
   "en": its English meaning in this passage. One meaning only: never join two meanings with ";". " / " between two near-synonyms of one meaning is fine. No full stop at the end.
+${cardRulesText("fr", { meanings: false }).replace(/^/gm, "  ")}
   "inText": the words exactly as they appear in the passage, to highlight there ("se sont repliés", "cortèges").
 
 STORY STARTS
@@ -215,6 +217,7 @@ FOR EACH PASSAGE
 - "phrases": ${PHRASES.min} to ${PHRASES.max} words or expressions from the passage worth learning as flashcards. Each has:
   "fr": the card's Spanish in dictionary form, with every accent and ñ: the infinitive of a verb ("acostumbrarse", not "se acostumbran"); a noun with el or la, in the singular ("la hoja", not "hojas"), except a noun used only or almost always in the plural, which stays plural with los or las ("las vacaciones"); the masculine singular of an adjective ("amargo", not "amargas"). Choose words used across Latin America: never a word that only one country or region uses (for a drinking straw, "popote" is Mexico's word, so it gets no card). In lower case unless it is a name. No English on the Spanish side, and no full stop at the end.
   "en": its English meaning in this passage. One meaning only: never join two meanings with ";". " / " between two near-synonyms of one meaning is fine. No full stop at the end.
+${cardRulesText("es", { meanings: false }).replace(/^/gm, "  ")}
   "inText": the words exactly as they appear in the passage, to highlight there ("se acostumbran", "hojas").
 
 STORY STARTS

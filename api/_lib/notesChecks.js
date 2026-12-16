@@ -24,6 +24,10 @@
 // anything: the server runs the test on its own (runNotesTest, from
 // /api/cahier-daily when evalRuns.isDue says so) and keeps the run.
 //
+// Since 2026-12-16 the same run also tests the rules for writing a card
+// (cardRules.js), on lines of made-up classes read by the same readers, so a
+// rule that stops working is noticed without anyone running the eval by hand.
+//
 // Reached through /api/cahier-sync with a `notesChecks` body, because the
 // Hobby plan deploys at most 12 routes and there are 12. Admin only:
 //
@@ -40,6 +44,7 @@ import { missingTable } from "../../src/lib/dealLog.js";
 import { lessonIdOf } from "../../src/lib/lessonSource.js";
 import { addedByStudent } from "../../src/lib/sessionQueue.js";
 import { pooled, outcome, tally } from "./evalRuns.js";
+import { ruleJobs } from "./ruleChecks.js";
 
 const { EXTRACTION_PROMPT, EXTRACTION_MODEL } = cardMaking;
 const { CADERNO_PROMPT, CADERNO_MODEL } = cadernoReading;
@@ -60,7 +65,9 @@ const AT_ONCE = 20;
 // text so that a change to any helper counts. An edit to the handlers (the
 // iPhone-app lines of 2026-11) is not a change to how a class is read, so it
 // doesn't give the test a new version.
-const SOURCES = ["../../src/lib/cardInstruction.js", "../../src/lib/cardTypes.js", "../../src/lib/sameCard.js", "../../src/lib/cardText.js"];
+const SOURCES = ["../../src/lib/cardInstruction.js", "../../src/lib/cardTypes.js", "../../src/lib/sameCard.js", "../../src/lib/cardText.js",
+  // The rules' cases, and what judges them.
+  "./cardRules.js", "./ruleChecks.js", "../../src/lib/sharedEnglish.js"];
 // The reading path of parse-cahier.js: from its small tables to the request
 // handler, then from cutting a cahier into classes to the end of the file.
 export function readingPathOf(text) {
@@ -281,42 +288,46 @@ export const notesPass = (c) => notesJudge(c) === "pass";
 // them), judged, and the run saved. Readings not started by `deadline` count
 // for nothing; a case with none is counted apart as untried. `read(block,
 // course)` is one reading of a class, as cards, the way that language's
-// notebook is read.
-export async function runNotesTest({ store, readDoc, blocksOf, read, deadline = Infinity }) {
+// notebook is read. `rules: true` adds the cases of the rules for writing a
+// card, which need no notebook and no corrections.
+export async function runNotesTest({ store, readDoc, blocksOf, read, deadline = Infinity, rules = false }) {
   let loaded;
   try { loaded = await loadCases({ store, readDoc, blocksOf }); } catch (e) { return { skipped: e.message }; }
   const { cases, blocksByUser, problems } = loaded;
   const testable = cases.filter((c) => c.date);
-  if (!testable.length) return { skipped: problems[0] || "No corrections to test yet." };
+  if (!testable.length && !rules) return { skipped: problems[0] || "No corrections to test yet." };
   const keyOf = (c) => `${c.course}|${c.user_id}|${c.date}`;
   const keys = [...new Set(testable.map(keyOf))];
   const blockOf = (key) => {
     const [course, user, date] = key.split("|");
     return (blocksByUser.get(`${course}|${user}`) || []).find((b) => b.date === date);
   };
+  const ruled = rules ? ruleJobs({ read, runs: NOTES_RUNS }) : null;
+  const classReads = keys.length * NOTES_RUNS;
   const reads = await pooled(
-    keys.flatMap((key) => Array.from({ length: NOTES_RUNS }, () => () => read(blockOf(key), key.split("|")[0]))),
+    [...keys.flatMap((key) => Array.from({ length: NOTES_RUNS }, () => () => read(blockOf(key), key.split("|")[0]))), ...(ruled?.jobs || [])],
     AT_ONCE,
     deadline,
   );
   const readingsOf = new Map(keys.map((key, i) => [key, reads.slice(i * NOTES_RUNS, (i + 1) * NOTES_RUNS)
     .map((r) => (Array.isArray(r) ? r : null))]));
-  const results = testable.map((c) => {
+  const ruleCases = ruled ? ruled.results(reads.slice(classReads)) : [];
+  const results = [...testable.map((c) => {
     const judged = readingsOf.get(keyOf(c)).map((cards) => (cards ? judge(c, cards) : null));
     return { id: c.id, course: c.course, date: c.date, repeated: judged.map((j) => (j ? j.repeated : null)), made: judged.map((j) => (j ? j.made : null)) };
-  });
+  }), ...ruleCases];
   const byCourse = Object.fromEntries(LANGUAGES.map((k) => [k, {
     ...summarize(results.filter((c) => c.course === k)),
     no_class: cases.filter((c) => c.course === k && !c.date).length,
   }]));
-  const summary = { ...summarize(results), no_class: cases.length - testable.length, byCourse };
+  const summary = { ...summarize(results), no_class: cases.length - testable.length, byCourse, ...(ruled ? { rules: summarize(ruleCases) } : {}) };
   if (!summary.cases) {
     const reason = reads.find((r) => r && r.error)?.error?.message || "no reading";
     return { skipped: `Claude couldn't read the classes: ${reason}` };
   }
   // The model each language read here was read with: French's alone, as
   // before, when only French was read.
-  const model = LANGUAGES.filter((k) => testable.some((c) => c.course === k)).map((k) => NOTES_MODELS[k]).join(", ");
+  const model = LANGUAGES.filter((k) => results.some((c) => c.course === k)).map((k) => NOTES_MODELS[k]).join(", ");
   const saved = await store.saveRun({
     kind: "notes", version: NOTES_PROMPT_VERSION, model,
     cases: summary.cases, passed: summary.every, summary, results,

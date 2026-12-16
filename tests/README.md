@@ -53,7 +53,7 @@ resize they wait for the page to stop moving.
 
 ## Suites
 
-There are 77 suites, and `npm test` runs all of them. The first list below
+There are 78 suites, and `npm test` runs all of them. The first list below
 holds the suites that run without a browser. The second holds the suites that
 drive the app in a browser.
 
@@ -125,12 +125,25 @@ suite needs and sends nothing outside the machine.
     the better fit only when that fit predicts the latest answers better than
     the settings in use. The app then works out the estimates again without
     moving any due date, and it leaves alone a card answered in the meantime.
-- `shared-english` tests the rules for Spanish words that share an English
-  word, `src/lib/sharedEnglish.js` (owner, 2026-12-16). Asked "to show", a
-  card takes both "mostrar" and "enseñar" and shows both. A note that narrows
-  the meaning, such as "(a fact)" or "(tú)", still rules the other word out.
-  Two cards that ask "outside" are asked it once, and nothing saved on either
-  changes.
+- `shared-english` tests the rules for French or Spanish words that share an
+  English word, `src/lib/sharedEnglish.js` (owner, 2026-12-16). Asked "to
+  show", a card takes both "mostrar" and "enseñar" and shows both. A note that
+  narrows the meaning, such as "(a fact)" or "(tú)", still rules the other word
+  out. Two cards that ask "outside" are asked it once, and nothing saved on
+  either changes. A French card shows every wording, so another word must say
+  all of them, or mean nothing else.
+- `card-rules` tests the rules for writing a new card's English,
+  `api/_lib/cardRules.js` (owner, 2026-12-16), without calling Claude.
+  - Every rule has cases in both languages, at least one of them a card the
+    rule must leave alone, and no case uses a word the rules give as an
+    example.
+  - Every place that writes cards is given every rule.
+  - The judge in `api/_lib/ruleChecks.js` catches cards that break a rule and
+    passes cards that follow it.
+  - The server's weekly test runs the cases, and the flashcards check names a
+    rule that most readings break.
+  - Whether Claude follows the rules is tested by
+    `scripts/eval-card-rules.mjs`.
 - `serving` tests which cards make up a set of 50 cards.
   - A word is asked each way round, and each way has its own schedule.
   - The direction setting is followed, and grammar cards come up in every
@@ -1102,7 +1115,8 @@ page or a hook by reading its source for the rule that the fix put there.
 - `es-shared-english` tests the same rules on the page. "enseñar" typed on
   the "mostrar" card is right, both words show, numbered, and the answer is
   saved to the card that asked and to no other. "outside", on two cards, is
-  asked once in the set.
+  asked once in the set. The French half does the same with "travailler" and
+  "bosser", and with "casser" and "briser".
 - `es-type-bar` tests that the card-type bar on Spanish flashcards has no
   Grammar button (owner, 2026-11-29: "get rid of the grammar section").
   Spanish flashcards are words and phrases only (2026-10-25), so Grammar could
@@ -1336,6 +1350,7 @@ rewrite cards back up every row they change to `backups/` before writing.
 | `sort-grammar-cards.mjs` | It sorts every deck's grammar and pronunciation cards. Conjugation drills stay. A rule card with real French under it becomes an ordinary card, and the rest are archived. The owner's hand-made sort, `scripts/data/grammar-sort-decisions.json`, decides the cards it covers. Claude is asked only about the rest, and an answer that fails its checks is left undecided. A dry run writes a proposal file, and `--apply <proposal>` writes exactly that file. Lesson cards and archived cards are skipped. The `grammar-sort` suite covers this script. |
 | `reset-fsrs-seed.mjs` | It finds the cards that are still due at the moment the switch to FSRS stamped them, which means they were never answered since. It puts those cards back to not yet seen. |
 | `resolve-feedback.mjs` | It lists open feedback, numbered as in the app. It resolves entries by id with a `--note`, which takes them off the admin list. It deletes nothing. |
+| `eval-card-rules.mjs` | It puts the cases of the rules for writing a card (`api/_lib/cardRules.js`) to Claude three times each, through the notes readers and the tutor, and says which were followed. It ends with an error when a case is broken in most tries. `--rule` picks one rule, `--runs` sets the number of tries, `--cards` prints the cards, and `--code` tests another checkout's instructions. It reads and writes nothing in the database, and costs a few cents. Run it before pushing a new or changed rule. |
 | `status-check.mjs` | It runs the fourteen status checks on a student's live record, and it only reads. `--email` names the student, and `--all` lists every detail. `--everyone` runs the flashcards check of every student and of the tests of Claude's work. The `status-script` suite covers this script. |
 | `count-phrases.mjs` | It counts how often each of a student's cards is said, as a whole phrase, in French film and TV subtitles. `docs/scheduling.md` explains this under "How often a card is said". It runs on the owner's Mac, where the subtitles are kept, and it shares the work between the processors. `--email` names the student, `--all` counts every card again, and `--save <file>` writes each card's number to a file. It does a dry run by default. `--apply` saves the numbers through `set_said()` and nothing else, and saving needs `migration_019`. The `phrases` suite covers its matching. |
 | `record-cleanup-reasons.mjs` | It is a one-off job. It writes why the clean-up of 2026-10-06 put each card away, from the clean-up's plan (`--plan`) and backup (`--backup`). The reason is `archived_reason` 'duplicate' with `merged_into`, or 'removed'. It needs `migration_016`. The `repeat-checks` suite covers this script. |

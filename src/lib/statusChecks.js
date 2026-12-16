@@ -605,15 +605,15 @@ function candidateItems(idx, deal, at, course = "fr") {
     const use = dirs.length === 1 || deal.direction === "mix" ? dirs : [deal.direction];
     for (const dir of use) items.push({ id, dir, card: c });
   }
-  // Spanish cards with one English question are asked it once, by the card
+  // Cards with one English question are asked it once, by the card
   // answered last (lib/sharedEnglish.js, 2026-12-16). Which card that was at
   // the time isn't worked out, so none of them is faulted for being left out.
-  if (course === "es") {
-    const marked = askedOnce([...new Set(items.map((x) => x.card))]);
-    const shared = new Set(marked.flatMap((c) => (c.askedAs == null ? [] : [c.row_id, c.askedAs])));
-    if (shared.size) return { items: items.filter((x) => x.dir !== "en" || !shared.has(x.card.row_id)), lessonMode: lessonFilter !== "all" };
-  }
-  return { items, lessonMode: lessonFilter !== "all" };
+  const marked = askedOnce([...new Set(items.map((x) => x.card))], { spanish: course === "es" });
+  const shared = new Set(marked.flatMap((c) => (c.askedAs == null ? [] : [c.row_id, c.askedAs])));
+  return {
+    items: shared.size ? items.filter((x) => x.dir !== "en" || !shared.has(x.card.row_id)) : items,
+    lessonMode: lessonFilter !== "all",
+  };
 }
 
 function checkDueFirst(idx, ctx) {

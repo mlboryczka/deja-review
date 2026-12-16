@@ -5,7 +5,8 @@
 //
 //   answers  Claude's marking of typed answers
 //   notes    Claude reading class notes into cards, French and (since
-//            2026-12-01) Spanish
+//            2026-12-01) Spanish, and (since 2026-12-16) whether it follows
+//            the rules for writing a card (api/_lib/cardRules.js)
 //   repeats  Claude judging whether two look-alike cards are the same card
 //            (since 2026-10-06; api/_lib/repeatsChecks.js)
 //   marks    the app's marking of the owner's Spanish exercises, dialogues
@@ -14,6 +15,7 @@
 import { regressions } from "./evalRuns.js";
 import { answerJudge, supabaseAnswerStore } from "./answerChecks.js";
 import { notesJudge } from "./notesChecks.js";
+import { isRuleCase, ruleSlip } from "./ruleChecks.js";
 import { repeatsJudge, repeatsSlip } from "./repeatsChecks.js";
 import { marksJudge, marksSlip } from "./markingChecks.js";
 import { missingTable } from "../../src/lib/dealLog.js";
@@ -60,7 +62,11 @@ export async function evalStatus(db) {
   const n = await lastTwo(db, "notes");
   if (n.missing || n.error) out.notes = { error: n.error || null, regressions: [] };
   else {
-    const ids = regressions(n.latest, n.previous, notesJudge, (c) => c.date || "");
+    const ids = regressions(n.latest, n.previous, notesJudge, (c) => c.date || "").filter((id) => !isRuleCase({ id }));
+    // A rule is named whenever most readings break it, not only when it was
+    // followed before: a new rule has no run before it, and one that never
+    // worked is what the owner asked to hear about.
+    const slips = (n.latest?.results || []).filter((c) => isRuleCase(c) && notesJudge(c) === "fail").map(ruleSlip);
     let named = [];
     if (ids.length) {
       const spanish = new Set((n.latest?.results || []).filter((c) => c.course === "es").map((c) => c.id));
@@ -80,7 +86,7 @@ export async function evalStatus(db) {
           : `Since the last change to how your ${notebook} is read, Claude is making “${c.original_front}” again, which you corrected to “${c.corrected_front}”.`);
       named = [...(reads[0].data || []).map((c) => line(c, "cahier")), ...(reads[1].data || []).map((c) => line(c, "Spanish caderno"))];
     }
-    if (!out.notes) out.notes = { latest: brief(n.latest), regressions: named };
+    if (!out.notes) out.notes = { latest: brief(n.latest), regressions: named.concat(slips) };
   }
 
   // Each case carries both cards' text, since half of them (the keep-apart

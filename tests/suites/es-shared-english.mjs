@@ -7,6 +7,10 @@
 //   - the answer is saved to the card that asked, and to no other;
 //   - a word that isn't either is still wrong;
 //   - "outside", on two cards, is asked once in the set.
+//
+// Then the same in French (the owner, the same day: "Yes, do it for French"):
+// "to work" takes bosser on the travailler card and shows both, and "to break"
+// on two cards is asked once.
 
 import { checker } from "../check.mjs";
 import { openApp, pageOf, enableTypeMode } from "../harness.mjs";
@@ -72,5 +76,45 @@ try {
      ids.includes(9101) && ids.includes(9105) && !ids.includes(9102) && !ids.includes(9104), ids.join(", "));
 } finally {
   await browser.close();
+}
+
+const frDeck = [
+  row(9201, "travailler", "to work", 6), row(9202, "bosser", "to work (informal)", 0), row(9203, "la table", "the table", 6),
+  row(9204, "casser", "to break", 9), row(9205, "briser", "to break", 4),
+];
+const fr = await openApp({
+  ready: "[data-type-filter]",
+  route: async (p) => {
+    await p.evaluate((u) => localStorage.setItem(`course:${u}`, "fr"), USER);
+    await p.route("**/rest/v1/user_cards*", (r) => (r.request().method() === "GET" ? r.fulfill({ json: pageOf(r.request().url(), frDeck) }) : r.fulfill({ json: [] })));
+  },
+});
+try {
+  await enableTypeMode(fr.page);
+  const asked = [];
+  const answers = { "to work": "bosser", "to break": "casser", "the table": "la table" };
+  for (let i = 0; i < 3; i++) {
+    const input = await fr.page.$('input[placeholder^="Type"]');
+    if (!input) break;
+    const text = await fr.page.evaluate(() => document.body.innerText);
+    const q = Object.keys(answers).find((k) => new RegExp(`^${k}$`, "m").test(text));
+    if (!q) break;
+    asked.push(q);
+    await input.fill(answers[q]);
+    await fr.page.keyboard.press("Enter");
+    await fr.page.waitForFunction(() => /Continue →/.test(document.body.innerText), null, { timeout: 5000 });
+    const after = await fr.page.evaluate(() => document.body.innerText);
+    if (q === "to work") {
+      ck("French: bosser is right on the travailler card", /✓ Correct!/.test(after));
+      ck("French: both words are shown, numbered", /\(1\) travailler\s*\n\s*\(2\) bosser/.test(after));
+      if (process.env.SHOT) { await fr.page.waitForTimeout(700); await fr.page.screenshot({ path: process.env.SHOT }); }
+    }
+    if (q === "to break") ck("French: casser is right on the briser card", /✓ Correct!/.test(after));
+    await fr.page.click('button:has-text("Continue →")');
+    await fr.page.waitForTimeout(600);
+  }
+  ck("French: to work, to break and the table are each asked once", [...asked].sort().join() === "the table,to break,to work", asked.join(", "));
+} finally {
+  await fr.browser.close();
 }
 ck.done();
