@@ -77,6 +77,21 @@ export function makeCatalogue({ lessons, meetingOrder = [], groups = [], moreTit
     return k ? BACKS.get(k) ?? null : null;
   }
 
+  // Other right answers to a card that the card doesn't show, from the
+  // lesson's `alsoRight`: { [front]: { en: […], fr: […] } }, by the language
+  // typed. A French card shows every wording on its back, so a lesson that
+  // wants one translation on the card keeps the rest here (owner, 2026-12-15).
+  function lessonAlsoRight(card, lang) {
+    const lesson = lessonById(lessonIdOf(card));
+    const k = lesson?.alsoRight && lessonKeyOf(card);
+    if (!k) return [];
+    const found = Object.entries(lesson.alsoRight).find(([front]) => `${lesson.id}#${lessonCardKey(front)}` === k);
+    return found?.[1][lang] || [];
+  }
+
+  // Whether the card is from a lesson whose pronouns must be typed exactly.
+  const exactPronouns = (card) => !!lessonById(lessonIdOf(card))?.exactPronouns;
+
   // The line above a grammar card saying exactly what to type, or null.
   //
   // Only grammar cards get one: a word or phrase card is a translation, and its
@@ -94,5 +109,5 @@ export function makeCatalogue({ lessons, meetingOrder = [], groups = [], moreTit
     return lesson?.instructions?.[SECTIONS.get(k)] || null;
   }
 
-  return { LESSONS, LESSON_GROUPS, LESSONS_SHOWN, lessonById, lessonRank, lessonBackFor, cardInstructionFor };
+  return { LESSONS, LESSON_GROUPS, LESSONS_SHOWN, lessonById, lessonRank, lessonBackFor, lessonAlsoRight, exactPronouns, cardInstructionFor };
 }

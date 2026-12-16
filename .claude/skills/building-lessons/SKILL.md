@@ -174,6 +174,10 @@ the model for a lesson's structure.
 14. **Typo tolerance on phrase cards lets a one-letter verb swap through.**
     "Je suis bien" passes for "Je vais bien", which is the être / aller
     mistake Leçon 2 is about. Put a contrast like that on exact (arrow) cards.
+    A French lesson about pronouns sets `exactPronouns: true`, which makes its
+    pronouns exact and in order on phrase cards (Les pronoms, 2026-12-16). A
+    lesson can also list right answers that its cards don't show, in
+    `alsoRight: { [first front]: { en: […], fr: […] } }`.
     On a Spanish card, the app instead marks certain words strictly and still
     forgives a slip anywhere else (2026-10-25). The words are listed in
     `src/data/lessons/es/exactWords.js`. In Spanish answers, they are every

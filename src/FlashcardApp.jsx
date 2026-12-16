@@ -535,6 +535,31 @@ function isSlipOf(t, w, exactWords) {
   return true;
 }
 
+// The pronouns of a lesson whose cards are about pronouns (a lesson with
+// `exactPronouns`, such as Les pronoms; owner, 2026-12-15) must be the
+// answer's, all of them and in its order. The typo tolerance passed "Je les
+// connais bien" for "Je la connais bien": 268 of 293 wrong-pronoun answers
+// tried. A slip in any other word is still close enough.
+const PRONOUNS = {
+  fr: new Set("je tu il elle on nous vous ils elles me te se le la l les lui leur y en ca cela moi toi eux".split(" ")),
+  en: new Set("i you he she it we they me him her us them".split(" ")),
+};
+// "J'en ai" and "je en ai" have the same pronouns; which of le and la an l'
+// stands for is the card's own question, so l' is kept apart from both.
+const ELIDED = { j: "je", m: "me", t: "te", s: "se" };
+function pronounsOf(text, lang, answer = "") {
+  const words = (x) => withoutAccents(keepPunctuated(x)).split(/[^a-z0-9']+/).filter(Boolean);
+  // "jen parle" typed for "j'en parle": its apostrophe is forgiven, as ever.
+  const whole = new Map(words(answer).filter((w) => w.includes("'")).map((w) => [w.replace(/'/g, ""), w]));
+  return words(text)
+    .flatMap((w) => (whole.get(w) ?? w).split("'"))
+    .map((w) => (lang === "fr" ? ELIDED[w] ?? w : w))
+    .filter((w) => PRONOUNS[lang].has(w));
+}
+const keepPunctuated = (x) => (stripParens(x) || "").toLowerCase().replace(/[\u2018\u2019\u02bc`]/g, "'");
+const pronounsRight = (typed, answer, lang) =>
+  pronounsOf(typed, lang, answer).join(" ") === pronounsOf(answer, lang).join(" ");
+
 // Match typed answer against correct answer, handling alternatives and fuzz.
 //
 // `exact` turns the fuzz off: the typed answer must equal one of the
@@ -571,6 +596,9 @@ function isSlipOf(t, w, exactWords) {
 // "Ayer puse la computadora en la sla" is close enough, "Ayer poní la
 // computadora en la sala" is wrong, and "Ayer pusé…" is right, its accent
 // changing no tense.
+//
+// `pronouns`: "fr" or "en", the language typed, on a card of a lesson about
+// pronouns. A near miss must have the answer's pronouns (see pronounsRight).
 // Whether the English for a shown word or phrase may be a list of meanings,
 // each right on its own. Only for a word or short phrase without a comma: a
 // sentence's English is one answer, so "If I were you" alone isn't right for
@@ -591,7 +619,7 @@ function spellOutLA(typed, answers) {
   return name ? String(typed).replace(/(^|[^\p{L}])L\.? ?A\.?(?!\p{L})/gu, `$1${name}`) : typed;
 }
 
-function matchAnswer(typed, correct, extraAlts = [], { exact = false, meanings = false, articles = "fr", accents = false, exactWords = null } = {}) {
+function matchAnswer(typed, correct, extraAlts = [], { exact = false, meanings = false, articles = "fr", accents = false, exactWords = null, pronouns = null } = {}) {
   typed = spellOutLA(typed, [correct, ...extraAlts]);
   const t = normalize(typed);
   if (!t) return { match: false };
@@ -679,7 +707,8 @@ function matchAnswer(typed, correct, extraAlts = [], { exact = false, meanings =
     // Every match below forgives something, but never in one of exactWords:
     // one typed wrong fails this answer, one wrong only in its accents is
     // wrong for them.
-    const exactAre = exactWordsTyped(typedHere, alt, exactWords);
+    const exactAre = pronouns && !pronounsRight(typedHere, alt, pronouns) ? "missing"
+      : exactWordsTyped(typedHere, alt, exactWords);
     // Substring match (user typed part of a longer answer)
     if ((aRest.includes(tRest) && tRest.length >= Math.max(4, aRest.length - 3)) ||
         (tRest.includes(aRest) && aRest.length >= 4)) {
@@ -808,7 +837,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   const storeId = course.store(user?.id);
   // The course's lessons. The same object on every render, so it never
   // changes a hook's dependencies.
-  const { LESSONS, LESSON_GROUPS, LESSON_STAGES, lessonById, lessonRank, cardInstructionFor, lessonBackFor } = catalogueFor(course.id);
+  const { LESSONS, LESSON_GROUPS, LESSON_STAGES, lessonById, lessonRank, cardInstructionFor, lessonBackFor, lessonAlsoRight, exactPronouns } = catalogueFor(course.id);
   // The browser voice reads this course's language.
   setSpeechLanguage(course.speech);
   const { progress, loaded: progressLoaded, updateCard, resetAll: resetAllProgress } = useProgress(user, { table: tbl("card_progress"), store: storeId });
@@ -3075,6 +3104,8 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
       // The lesson's current answer, which a deck synced before a lesson
       // widened it doesn't have on its row.
       ...(card.shownDir === "fr" ? [lessonBackFor(card)].filter(Boolean) : []),
+      // Other right answers the lesson lists without showing them on the card.
+      ...lessonAlsoRight(card, card.shownDir === "fr" ? "en" : "fr"),
     ];
     // Spanish typed: estadounidense and americano answer for each other
     // (owner, 2026-11-29; src/lib/spanishSameWords.js).
@@ -3100,7 +3131,9 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     // marked exactly, whichever side is typed (owner, 2026-10-25; see
     // matchAnswer).
     const exactWords = !spanish ? null : card.shownDir === "en" ? SPANISH_EXACT : ENGLISH_EXACT;
-    const result = matchAnswer(typedAnswer, correctText, extraAlts, { exact: drill, meanings, articles, accents, exactWords });
+    // A lesson about pronouns has them marked exactly, both ways round.
+    const pronouns = !spanish && !drill && exactPronouns(card) ? (card.shownDir === "fr" ? "en" : "fr") : null;
+    const result = matchAnswer(typedAnswer, correctText, extraAlts, { exact: drill, meanings, articles, accents, exactWords, pronouns });
     return result.match ? (result.close ? "close" : "correct")
       : result.wrongAccent ? "wrongAccent"
       : result.wrongArticle ? "wrongArticle"

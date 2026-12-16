@@ -17462,6 +17462,110 @@
       {
         "key": "ujlf87",
         "front": "Je suis très proche d'eux"
+      },
+      {
+        "key": "16wohu2",
+        "front": "Je la connais bien"
+      },
+      {
+        "key": "1ld5m7f",
+        "front": "Je vais les mettre sur la table"
+      },
+      {
+        "key": "1nrzwno",
+        "front": "Je l'ai appelé hier"
+      },
+      {
+        "key": "1ocorun",
+        "front": "Je les aide beaucoup"
+      },
+      {
+        "key": "9tdoxd",
+        "front": "Je les ai mises dans le sac"
+      },
+      {
+        "key": "19yty6g",
+        "front": "Je lui ai parlé hier"
+      },
+      {
+        "key": "mboe7n",
+        "front": "Je leur ai tout expliqué"
+      },
+      {
+        "key": "10qd3ap",
+        "front": "Je vais lui demander"
+      },
+      {
+        "key": "19pm53h",
+        "front": "Je vais y penser"
+      },
+      {
+        "key": "1glrob8",
+        "front": "Il y croit"
+      },
+      {
+        "key": "1su04ga",
+        "front": "Elle y a répondu hier"
+      },
+      {
+        "key": "1pnmhgm",
+        "front": "J'y tiens beaucoup"
+      },
+      {
+        "key": "zx54mi",
+        "front": "Je vais en prendre"
+      },
+      {
+        "key": "n2j7v7",
+        "front": "J'en mangeais trop"
+      },
+      {
+        "key": "11roojv",
+        "front": "Ils en avaient un"
+      },
+      {
+        "key": "5gcb0",
+        "front": "Je ne veux pas en parler"
+      },
+      {
+        "key": "1686j3x",
+        "front": "Je ne voulais pas en acheter"
+      },
+      {
+        "key": "1hpobqh",
+        "front": "J'adore ça"
+      },
+      {
+        "key": "hufbw0",
+        "front": "Je veux t'en parler"
+      },
+      {
+        "key": "1ejsi69",
+        "front": "Il me l'a montré hier"
+      },
+      {
+        "key": "ojwb0p",
+        "front": "Je lui en ai offert une"
+      },
+      {
+        "key": "jmup39",
+        "front": "Je pense souvent à elle"
+      },
+      {
+        "key": "u6snbt",
+        "front": "Je tiens à elle"
+      },
+      {
+        "key": "1pfjsqm",
+        "front": "Elle fait toujours attention à eux"
+      },
+      {
+        "key": "1012dc7",
+        "front": "Il me parle souvent de lui"
+      },
+      {
+        "key": "16o0klp",
+        "front": "Je me souviens bien d'elle"
       }
     ]
   },
@@ -21944,6 +22048,132 @@
       {
         "key": "6tjq3w",
         "front": "21 años → en letras"
+      }
+    ],
+    "pronoms": [
+      {
+        "key": "1wkq1pb",
+        "front": "le, la, l', les, lui, leur, y, en ou ça → Tu peux mettre les magazines sur la table ? Oui, je vais ___ mettre sur la table"
+      },
+      {
+        "key": "1y739sg",
+        "front": "le, la, l', les, lui, leur, y, en ou ça → Tu connais cette chanteuse ? Oui, je ___ connais bien"
+      },
+      {
+        "key": "wodzie",
+        "front": "le, la, l', les, lui, leur, y, en ou ça → Tes enfants ont eu leur bac ? Oui, ils ___ ont eu"
+      },
+      {
+        "key": "19fh791",
+        "front": "le, la, l', les, lui, leur, y, en ou ça → Tu as parlé à Marine récemment ? Oui, je ___ ai parlé"
+      },
+      {
+        "key": "1iduqzl",
+        "front": "le, la, l', les, lui, leur, y, en ou ça → Marie a expliqué à ses amis pourquoi elle ne pouvait pas venir ? Oui, elle ___ a expliqué"
+      },
+      {
+        "key": "1qosdoy",
+        "front": "le, la, l', les, lui, leur, y, en ou ça → Tu vas penser à ma proposition ? Oui, je vais ___ penser"
+      },
+      {
+        "key": "one7di",
+        "front": "le, la, l', les, lui, leur, y, en ou ça → Vous allez prendre de la salade ? Oui, je vais ___ prendre"
+      },
+      {
+        "key": "b4yr7x",
+        "front": "le, la, l', les, lui, leur, y, en ou ça → Avant, tu mangeais trop de fromage ? Oui, j'___ mangeais trop"
+      },
+      {
+        "key": "ktcoox",
+        "front": "le, la, l', les, lui, leur, y, en ou ça → Tu aimes le chocolat ? Oui, j'adore ___"
+      },
+      {
+        "key": "k9e6x6",
+        "front": "Tu as appelé le serveur ? → Oui, …"
+      },
+      {
+        "key": "1c3kd54",
+        "front": "Vous avez appelé vos parents ? → Oui, …"
+      },
+      {
+        "key": "zsbzri",
+        "front": "Tu aides beaucoup tes amis ? → Oui, …"
+      },
+      {
+        "key": "1lljm25",
+        "front": "Tu peux expliquer à Marie ? → Oui, …"
+      },
+      {
+        "key": "sa65x6",
+        "front": "Il croit à ces bêtises ? → Oui, …"
+      },
+      {
+        "key": "1ifit4d",
+        "front": "Elle a répondu à ton mail ? → Oui, …"
+      },
+      {
+        "key": "b62kr3",
+        "front": "Ils avaient un chien ? → Oui, …"
+      },
+      {
+        "key": "1cwsxlm",
+        "front": "Tes filles aiment le poisson ? → Oui, …"
+      },
+      {
+        "key": "10ispwb",
+        "front": "Tu veux parler de ton nouveau projet ? → Non, …"
+      },
+      {
+        "key": "1rzhe60",
+        "front": "Tu tiens vraiment à ton indépendance ? → Non, …"
+      },
+      {
+        "key": "1vurx1s",
+        "front": "Vous vouliez acheter du vin ? → Non, …"
+      },
+      {
+        "key": "1599hdh",
+        "front": "Tu veux me parler de tes nouveaux projets ? → Oui, …"
+      },
+      {
+        "key": "1vl7m5",
+        "front": "Alex t'a déjà montré sa voiture ? → Oui, …"
+      },
+      {
+        "key": "1j2bfgv",
+        "front": "Vous m'avez déjà mis les pommes dans le sac ? → Oui, …"
+      },
+      {
+        "key": "1afi3p6",
+        "front": "Tu as déjà offert une bague à ta femme ? → Oui, …"
+      },
+      {
+        "key": "gzacjq",
+        "front": "Tu t'es coupé les cheveux seul ? → Oui, …"
+      },
+      {
+        "key": "ge3vbh",
+        "front": "Je pense souvent à ma sœur → avec un pronom"
+      },
+      {
+        "key": "x78fl0",
+        "front": "Je tiens à Adèle → avec un pronom"
+      },
+      {
+        "key": "1qq4qm0",
+        "front": "Elle fait toujours attention aux enfants → avec un pronom"
+      },
+      {
+        "key": "lg3clz",
+        "front": "Il me parle de son père → avec un pronom"
+      },
+      {
+        "key": "8thj50",
+        "front": "Tu te souviens bien de la mère de Mathilde ? → Oui, …"
+      },
+      {
+        "key": "rytni4",
+        "front": "La grand-mère s'est bien occupée de ses petits-enfants ? → Oui, …"
       }
     ]
   }

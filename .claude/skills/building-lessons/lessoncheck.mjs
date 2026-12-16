@@ -57,7 +57,9 @@ function marking(L, card, shown) {
   const [front, back, cat] = card;
   const correct = shown === "fr" ? back : front;
   const drill = shown === "fr" && String(front).includes("→"); // every arrow lesson card is exact
-  const extra = [...(drill ? drillAlternates(front, back) : []), ...(shown === "fr" ? [back] : [])];
+  const extra = [...(drill ? drillAlternates(front, back) : []), ...(shown === "fr" ? [back] : []),
+    // Right answers the lesson lists without showing them on the card.
+    ...(L.alsoRight?.[card[4] ?? front]?.[shown === "fr" ? "en" : "fr"] || [])];
   // As submitTyped decides it: English typed for a word or phrase (or a short
   // grammar card with a ";" list) whose French has no comma is a list of
   // meanings, so each comma piece is an answer on its own, however long.
@@ -175,7 +177,9 @@ async function tryOne(file, front, typed, shown = "fr") {
   const accents = spanish && (shown === "en" || exact);
   const words = spanish ? await imp("src/data/lessons/es/exactWords.js") : null;
   const exactWords = !words ? null : shown === "en" ? words.SPANISH_EXACT : words.ENGLISH_EXACT;
-  const r = matchAnswer(typed, correct, extra, { exact, meanings, articles, accents, exactWords });
+  // A lesson about pronouns (exactPronouns) has them marked exactly.
+  const pronouns = L.exactPronouns && !exact ? (shown === "fr" ? "en" : "fr") : null;
+  const r = matchAnswer(typed, correct, extra, { exact, meanings, articles, accents, exactWords, pronouns });
   console.log(JSON.stringify({ front, shown, typed, exact, result: r.match ? (r.close ? "close enough (right)" : "right") : r.wrongArticle ? "wrong article" : r.wrongAccent ? "wrong accent" : "wrong" }));
 }
 

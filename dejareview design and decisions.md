@@ -2668,7 +2668,7 @@ in `index.js` is the catalogue. There are thirty-four lessons.
   Le subjonctif présent (52 cards), Le subjonctif passé (35 cards),
   La condition (38 cards), Communication (48 cards), Les démonstratifs
   (43 cards), La négation (46 cards), Le pronom EN (46 cards) and
-  Les pronoms (39 cards).
+  Les pronoms (34 cards).
 - One, Adjectif ou adverbe ? (81 cards), was written for the app.
 - Twenty are her beginner Leçons 1 to 20, which the app titles in English
   (owner, 2026-10-06): Lesson 1 · Être (57 cards), Lesson 2 · Aller
@@ -3044,6 +3044,17 @@ the same way.
   rien, personne and aucun; en for de and for an amount; and choosing among
   all the pronouns, two pronouns together, and moi, toi, eux after à, de or
   another preposition.
+- **Les pronoms was rebuilt on 2026-12-16** (owner, 2026-12-15: "it is garbage.
+  none of these cards would be acceptable"). Its 31 grammar cards went: pick a
+  pronoun from a list, answer a question in a full sentence, or rewrite a
+  sentence with a pronoun. 26 short sentences asked both ways replaced them,
+  and its eight phrase cards stayed. Each card shows one English translation.
+  Its other right answers are in the lesson's `alsoRight`, so they count
+  without showing. The lesson sets `exactPronouns`: its pronouns must be the
+  card's, in the card's order, while a slip in another word is still close
+  enough (`pronounsRight` in `src/FlashcardApp.jsx`). The old tolerance passed
+  268 of 293 wrong-pronoun answers tried. Le pronom EN stays a lesson of its
+  own (owner, 2026-12-16).
 - No front is shared with another lesson.
 - Typo tolerance on a phrase card lets "Je suis né cette année" pass for
   "… cette année-là", and "personne jamais" pass for "jamais personne". So

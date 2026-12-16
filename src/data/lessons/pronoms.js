@@ -5,49 +5,32 @@
 // lessons, in no stage (owner, 2026-11-13). She has no answer key for it:
 // every answer here was written for the app and checked.
 //
-// Each entry is [front, back, category, section].
+// Each entry is [front, back, category, section, previousFront?, previousBack?].
 //
-// Card shapes:
-//   "le, la, l', les, lui, leur, y, en ou ça → … Oui, je vais ___ mettre sur la table" / "les"
-//   "Tu as appelé le serveur ? → Oui, …" / "Oui, je l'ai appelé / Je l'ai appelé"
-//   "Je tiens à Adèle → avec un pronom" / "Je tiens à elle"
-//   "Je m'y suis habitué maintenant" / "I'm used to it now …"      both ways round
+// REBUILT 2026-12-16 (owner, 2026-12-15: "it is garbage. none of these cards
+// would be acceptable"). The 31 grammar cards went: nine to pick from a list
+// of pronouns, 18 to answer a question in a full sentence, four to rewrite a
+// sentence "avec un pronom". 26 short sentences replaced them, most made from
+// those cards' answers, and the eight phrase cards stayed. Every card is a
+// phrase card, asked both ways round, and an independent French reader
+// checked all 34.
 //
-// Every grammar card is an arrow card, marked exactly: typo tolerance
-// would pass "le" for "les", "lui" for "leur", "montré" for "montrée". The
-// eight phrase cards are marked with typo tolerance from the English, so
-// a te / la slip there passes (SKILL.md, card rule 14).
+//   - A card shows one English translation. Brackets say what "it" or "them"
+//     is, or which verb to use, and never the pronoun itself. The other right
+//     answers are in ALSO_RIGHT, so they count without showing.
+//   - `exactPronouns`: the pronouns must be the answer's, in its order. The
+//     phrase cards' typo tolerance passed 268 of 293 wrong-pronoun answers
+//     tried. A slip in any other word is still close enough.
+//   - Five of the old cards have no sentence of their own: bac, vos parents,
+//     expliquer à Marie and le poisson repeat another card's point, and
+//     "Tu t'es coupé les cheveux seul ?" tested three things at once.
+//   - "Il m'en parle souvent" and "Je m'en souviens bien" aren't accepted for
+//     a person: her lesson keeps de lui, d'elle there.
 //
 // OVERLAP: Leçon 16 drills le, la, les, lui and leur on their own, Leçon 20
-// y for places, Le pronom EN en, L'impératif the pronouns after a command.
-// This lesson is her summary: choosing among all of them, two pronouns
-// together, and moi, toi, lui, elle, eux after a preposition. No front is
-// used by another lesson.
-//
-// WHAT WAS SAMPLED, AND WHAT WAS LEFT:
-//   - Ex. 1 (fill the gap): nine, one or two for each pronoun in her list.
-//     Left out: no. 5 (two gaps), nos. 10, 13 and 15 (lui again), no. 9 (en
-//     again), no. 11 (y for a place, which Leçon 20 drills), nos. 14, 17
-//     and 18 (y and en already have two each), no. 19 (ça again), no. 20
-//     (en again).
-//   - Ex. 2 (answer yes): seven, among them appeler, plus her lesson's
-//     aider example; her lesson warns both take le, la, les, not lui. The
-//     poisson card accepts "elles aiment ça", "elles adorent" and "elles
-//     aiment bien", as her "Oui, j'adore. / Oui, j'adore ça." allows.
-//   - Ex. 4 asks to answer questions that already have both pronouns, so
-//     the answer copies the question; ex. 5 (two pronouns from the nouns)
-//     is used instead: five, three with a past participle that changes
-//     (montrée, mises, coupés).
-//   - Ex. 5 nos. 4 and 8 (de + a person) and her lesson's à + a person
-//     examples: six cards for moi, toi, lui, elle, eux. The notes set her
-//     "je pense à mes vacances → j'y pense" beside "je pense à elle".
-//   - Ex. 7 (translate): five phrase cards, and three from her lesson (Je te
-//     l'ai donné hier, Il y en a dans le placard, Je le lui ai envoyé). On a
-//     phrase card typed from the English, typo tolerance passes "Je lui ai
-//     envoyé" for the last, which is what her Remarque says speech does.
-//   - Ex. 3 (answer no): three, among them no. 17 (tenir à, y). Ex. 5's "Vous avez parlé à votre ami de vos
-//     problèmes" left out, as Le pronom EN has the same lui en.
-//   - Ex. 6 repeats ex. 5 in the negative; left out.
+// y for places, Le pronom EN en (kept a lesson of its own; owner,
+// 2026-12-16), L'impératif the pronouns after a command. No front is used by
+// another lesson. Her exercises 1 and 7 are on the Exercises page.
 //
 // DEPARTURES FROM HER SHEETS:
 //   - Ex. 1 no. 11 has "Tu es allé … ? Oui, je suis allée": the card asks
@@ -81,57 +64,95 @@
 //     pense à mes vacances", which is in the notes.
 
 export const CARDS = [
-  // ── Which pronoun (her ex. 1)
-  ["le, la, l', les, lui, leur, y, en ou ça → Tu peux mettre les magazines sur la table ? Oui, je vais ___ mettre sur la table", "les", "G", "choice"],
-  ["le, la, l', les, lui, leur, y, en ou ça → Tu connais cette chanteuse ? Oui, je ___ connais bien", "la", "G", "choice"],
-  ["le, la, l', les, lui, leur, y, en ou ça → Tes enfants ont eu leur bac ? Oui, ils ___ ont eu", "l'", "G", "choice"],
-  ["le, la, l', les, lui, leur, y, en ou ça → Tu as parlé à Marine récemment ? Oui, je ___ ai parlé", "lui", "G", "choice"],
-  ["le, la, l', les, lui, leur, y, en ou ça → Marie a expliqué à ses amis pourquoi elle ne pouvait pas venir ? Oui, elle ___ a expliqué", "leur", "G", "choice"],
-  ["le, la, l', les, lui, leur, y, en ou ça → Tu vas penser à ma proposition ? Oui, je vais ___ penser", "y", "G", "choice"],
-  ["le, la, l', les, lui, leur, y, en ou ça → Vous allez prendre de la salade ? Oui, je vais ___ prendre", "en", "G", "choice"],
-  ["le, la, l', les, lui, leur, y, en ou ça → Avant, tu mangeais trop de fromage ? Oui, j'___ mangeais trop", "en", "G", "choice"],
-  ["le, la, l', les, lui, leur, y, en ou ça → Tu aimes le chocolat ? Oui, j'adore ___", "ça", "G", "choice"],
+  // ── Le, la, les
+  ["Je la connais bien", "I know her well", "E", "lephrases"],
+  ["Je vais les mettre sur la table", "I'm going to put them on the table", "E", "lephrases"],
+  ["Je l'ai appelé hier", "I called him yesterday (appeler)", "E", "lephrases"],
+  ["Je les aide beaucoup", "I help them a lot", "E", "lephrases"],
+  ["Je les ai mises dans le sac", "I've put them in the bag (the apples)", "E", "lephrases"],
 
-  // ── Answer yes (her ex. 2)
-  ["Tu as appelé le serveur ? → Oui, …", "Oui, je l'ai appelé / Je l'ai appelé", "G", "yes"],
-  ["Vous avez appelé vos parents ? → Oui, …", "Oui, nous les avons appelés / Oui, on les a appelés / Oui, je les ai appelés / Nous les avons appelés / On les a appelés / Je les ai appelés", "G", "yes"],
-  ["Tu aides beaucoup tes amis ? → Oui, …", "Oui, je les aide beaucoup / Je les aide beaucoup", "G", "yes"],
-  ["Tu peux expliquer à Marie ? → Oui, …", "Oui, je peux lui expliquer / Je peux lui expliquer / Oui, je peux le lui expliquer / Je peux le lui expliquer", "G", "yes"],
-  ["Il croit à ces bêtises ? → Oui, …", "Oui, il y croit / Il y croit", "G", "yes"],
-  ["Elle a répondu à ton mail ? → Oui, …", "Oui, elle y a répondu / Elle y a répondu", "G", "yes"],
-  ["Ils avaient un chien ? → Oui, …", "Oui, ils en avaient un / Ils en avaient un", "G", "yes"],
-  ["Tes filles aiment le poisson ? → Oui, …", "Oui, elles aiment ça / Elles aiment ça / Oui, elles aiment bien ça / Elles aiment bien ça / Oui, elles adorent ça / Elles adorent ça / Oui, elles adorent / Elles adorent / Oui, elles aiment bien / Elles aiment bien", "G", "yes"],
+  // ── Lui, leur
+  ["Je lui ai parlé hier", "I talked to her yesterday", "E", "luiphrases"],
+  ["Je leur ai tout expliqué", "I explained everything to them", "E", "luiphrases"],
+  ["Je vais lui demander", "I'm going to ask him", "E", "luiphrases"],
 
-  // ── Answer no (her ex. 3)
-  ["Tu veux parler de ton nouveau projet ? → Non, …", "Non, je ne veux pas en parler / Je ne veux pas en parler", "G", "no"],
-  ["Tu tiens vraiment à ton indépendance ? → Non, …", "Non, je n'y tiens pas vraiment / Je n'y tiens pas vraiment / Non, je n'y tiens pas / Je n'y tiens pas", "G", "no"],
-  ["Vous vouliez acheter du vin ? → Non, …", "Non, nous ne voulions pas en acheter / Non, on ne voulait pas en acheter / Non, je ne voulais pas en acheter / Nous ne voulions pas en acheter / On ne voulait pas en acheter / Je ne voulais pas en acheter", "G", "no"],
+  // ── Y
+  ["Je vais y penser", "I'm going to think about it (penser)", "E", "yphrases"],
+  ["Il y croit", "He believes in it", "E", "yphrases"],
+  ["Elle y a répondu hier", "She replied to it yesterday (an email)", "E", "yphrases"],
+  ["J'y tiens beaucoup", "It means a lot to me (tenir)", "E", "yphrases"],
 
-  // ── Two pronouns (her ex. 5)
-  ["Tu veux me parler de tes nouveaux projets ? → Oui, …", "Oui, je veux t'en parler / Je veux t'en parler / Oui, je veux bien t'en parler / Je veux bien t'en parler", "G", "two"],
-  ["Alex t'a déjà montré sa voiture ? → Oui, …", "Oui, il me l'a déjà montrée / Oui, Alex me l'a déjà montrée / Il me l'a déjà montrée / Alex me l'a déjà montrée / Oui, il me l'a montrée / Il me l'a montrée", "G", "two"],
-  ["Vous m'avez déjà mis les pommes dans le sac ? → Oui, …", "Oui, je vous les ai déjà mises dans le sac / Oui, je vous les ai mises dans le sac / Oui, je vous les ai déjà mises / Je vous les ai déjà mises dans le sac / Je vous les ai mises dans le sac / Je vous les ai déjà mises / Oui, nous vous les avons déjà mises dans le sac / Oui, nous vous les avons mises dans le sac / Oui, on vous les a déjà mises dans le sac / Oui, on vous les a mises dans le sac / Nous vous les avons déjà mises dans le sac / On vous les a déjà mises dans le sac", "G", "two"],
-  ["Tu as déjà offert une bague à ta femme ? → Oui, …", "Oui, je lui en ai déjà offert une / Oui, je lui en ai offert une / Je lui en ai déjà offert une / Je lui en ai offert une", "G", "two"],
-  ["Tu t'es coupé les cheveux seul ? → Oui, …", "Oui, je me les suis coupés seul / Je me les suis coupés seul / Oui, je me les suis coupés / Je me les suis coupés / Oui, je me les suis coupés tout seul / Je me les suis coupés tout seul", "G", "two"],
+  // ── En
+  ["Je vais en prendre", "I'm going to have some (salad, prendre)", "E", "enphrases"],
+  ["J'en mangeais trop", "I used to eat too much of it (cheese)", "E", "enphrases"],
+  ["Ils en avaient un", "They used to have one (a dog)", "E", "enphrases"],
+  ["Je ne veux pas en parler", "I don't want to talk about it", "E", "enphrases"],
+  ["Je ne voulais pas en acheter", "I didn't want to buy any", "E", "enphrases"],
 
-  // ── Moi, toi, lui, elle, eux: à or de + a person (her lesson and ex. 5)
-  ["Je pense souvent à ma sœur → avec un pronom", "Je pense souvent à elle", "G", "tonic"],
-  ["Je tiens à Adèle → avec un pronom", "Je tiens à elle", "G", "tonic"],
-  ["Elle fait toujours attention aux enfants → avec un pronom", "Elle fait toujours attention à eux", "G", "tonic"],
-  ["Il me parle de son père → avec un pronom", "Il me parle de lui", "G", "tonic"],
-  ["Tu te souviens bien de la mère de Mathilde ? → Oui, …", "Oui, je me souviens bien d'elle / Je me souviens bien d'elle", "G", "tonicanswers"],
-  ["La grand-mère s'est bien occupée de ses petits-enfants ? → Oui, …", "Oui, elle s'est bien occupée d'eux / Elle s'est bien occupée d'eux / Oui, la grand-mère s'est bien occupée d'eux / La grand-mère s'est bien occupée d'eux", "G", "tonicanswers"],
+  // ── Ça
+  ["J'adore ça", "I love it (chocolate in general)", "E", "caphrases"],
 
-  // ── Her sentences, both ways round (ex. 7 and her lesson)
-  ["Je m'y suis habitué maintenant", "I'm used to it now / I am used to it now / I've got used to it now (said by a man)", "E", "phrases"],
-  ["Ils vont nous le montrer demain", "They're going to show it to us tomorrow / They are going to show it to us tomorrow / They're going to show us it tomorrow / They'll show it to us tomorrow / They will show it to us tomorrow", "E", "phrases"],
-  ["Je ne lui en ai pas parlé", "I didn't tell him about it / I didn't tell her about it / I didn't talk to him about it / I didn't talk to her about it / I haven't told him about it / I haven't told her about it / I haven't talked to him about it / I haven't talked to her about it / I didn't mention it to him / I didn't mention it to her", "E", "phrases"],
-  ["Je te le prêterai plus tard", "I'll lend it to you later / I will lend it to you later / I'll lend you it later (tu, future tense)", "E", "phrases"],
-  ["Je te l'ai donné hier", "I gave it to you yesterday / I gave you it yesterday (tu)", "E", "phrases"],
-  ["Il y en a dans le placard", "There's some in the cupboard / There is some in the cupboard / There are some in the cupboard / There's some in the closet / There are some in the closet", "E", "phrases"],
-  ["Je le lui ai envoyé", "I sent it to him / I sent it to her (with le and lui)", "E", "phrases"],
-  ["Je suis très proche d'eux", "I'm very close to them / I am very close to them (eux)", "E", "phrases"],
+  // ── Two pronouns
+  ["Je veux t'en parler", "I want to talk to you about it (tu)", "E", "twophrases"],
+  ["Il me l'a montré hier", "He showed it to me yesterday (his phone)", "E", "twophrases"],
+  ["Je lui en ai offert une", "I gave her one (a ring, offrir)", "E", "twophrases"],
+
+  // ── Elle, lui, eux after à or de
+  ["Je pense souvent à elle", "I often think about her", "E", "personphrases"],
+  ["Je tiens à elle", "I care about her (tenir)", "E", "personphrases"],
+  ["Elle fait toujours attention à eux", "She always pays attention to them (the children)", "E", "personphrases"],
+  ["Il me parle souvent de lui", "He often talks to me about him (his father)", "E", "personphrases"],
+  ["Je me souviens bien d'elle", "I remember her well", "E", "personphrases"],
+
+  // ── Her sentences (ex. 7 and her lesson)
+  ["Je m'y suis habitué maintenant", "I've got used to it now (said by a man)", "E", "phrases", null, "I'm used to it now / I am used to it now / I've got used to it now (said by a man)"],
+  ["Ils vont nous le montrer demain", "They're going to show it to us tomorrow (the film)", "E", "phrases", null, "They're going to show it to us tomorrow / They are going to show it to us tomorrow / They're going to show us it tomorrow / They'll show it to us tomorrow / They will show it to us tomorrow"],
+  ["Je ne lui en ai pas parlé", "I didn't talk to him about it", "E", "phrases", null, "I didn't tell him about it / I didn't tell her about it / I didn't talk to him about it / I didn't talk to her about it / I haven't told him about it / I haven't told her about it / I haven't talked to him about it / I haven't talked to her about it / I didn't mention it to him / I didn't mention it to her"],
+  ["Je te le prêterai plus tard", "I'll lend it to you later (the book, tu, future tense)", "E", "phrases", null, "I'll lend it to you later / I will lend it to you later / I'll lend you it later (tu, future tense)"],
+  ["Je te l'ai donné hier", "I gave it to you yesterday (tu)", "E", "phrases", null, "I gave it to you yesterday / I gave you it yesterday (tu)"],
+  ["Il y en a dans le placard", "There's some in the cupboard", "E", "phrases", null, "There's some in the cupboard / There is some in the cupboard / There are some in the cupboard / There's some in the closet / There are some in the closet"],
+  ["Je le lui ai envoyé", "I sent it to him (a message, with both pronouns)", "E", "phrases", null, "I sent it to him / I sent it to her (with le and lui)"],
+  ["Je suis très proche d'eux", "I'm very close to them (my parents)", "E", "phrases", null, "I'm very close to them / I am very close to them (eux)"],
 ];
+
+// Other right answers, which the card doesn't show (lessonAlsoRight in
+// catalogue.js), by the language typed.
+export const ALSO_RIGHT = {
+  "Je la connais bien": {en: ["I know it well"]},
+  "Je vais les mettre sur la table": {en: ["I'll put them on the table", "I'm going to place them on the table"], fr: ["Je vais les poser sur la table"]},
+  "Je l'ai appelé hier": {en: ["I phoned him yesterday", "I rang him yesterday"]},
+  "Je les aide beaucoup": {en: ["I'm helping them a lot", "I help them out a lot", "I really help them"]},
+  "Je les ai mises dans le sac": {en: ["I put them in the bag"]},
+  "Je lui ai parlé hier": {en: ["I talked to him yesterday", "I spoke to her yesterday", "I spoke to him yesterday", "I talked with her yesterday", "I talked with him yesterday"], fr: ["J'ai parlé avec elle hier"]},
+  "Je leur ai tout expliqué": {en: ["I've explained everything to them", "I explained it all to them"]},
+  "Je vais lui demander": {en: ["I'm going to ask her", "I'll ask him", "I'll ask her"], fr: ["Je vais le lui demander"]},
+  "Je vais y penser": {en: ["I'll think about it", "I'm going to think about that"], fr: ["Je vais penser à ça", "Je vais penser à cela"]},
+  "Il y croit": {en: ["He believes in that", "He does believe in it", "He believes it"], fr: ["Il croit à ça", "Il croit en ça", "Il croit à cela", "Il croit en cela"]},
+  "Elle y a répondu hier": {en: ["She answered it yesterday", "She responded to it yesterday"]},
+  "J'y tiens beaucoup": {en: ["I'm very attached to it", "I care a lot about it", "I care about it a lot", "It's very important to me", "It matters a lot to me"], fr: ["Je tiens beaucoup à ça", "Je tiens beaucoup à cela", "Ça me tient à cœur", "Ça me tient beaucoup à cœur"]},
+  "Je vais en prendre": {en: ["I'll have some", "I'm going to take some", "I'm going to get some"]},
+  "J'en mangeais trop": {en: ["I ate too much of it", "I was eating too much of it", "I used to eat too much", "I used to eat too many of them"]},
+  "Ils en avaient un": {en: ["They had one"], fr: ["Elles en avaient un"]},
+  "Je ne veux pas en parler": {en: ["I don't want to speak about it", "I don't want to discuss it", "I don't want to talk about that"], fr: ["Je ne veux pas parler de ça", "Je ne veux pas parler de cela", "Je n'ai pas envie d'en parler", "Je ne veux pas en discuter"]},
+  "Je ne voulais pas en acheter": {en: ["I didn't want to buy any of it", "I didn't want to buy any of them", "I didn't want to get any", "I didn't want to buy some"], fr: ["Je n'ai pas voulu en acheter", "Je ne voulais en acheter aucun", "Je ne voulais en acheter aucune"]},
+  "J'adore ça": {en: ["I love that", "I love this", "I adore it"], fr: ["J'adore cela", "J'adore"]},
+  "Je veux t'en parler": {en: ["I want to speak to you about it", "I want to tell you about it", "I want to talk to you about that", "I want to talk with you about it"], fr: ["Je veux te parler de ça", "Je veux te parler de cela", "J'ai envie de t'en parler"]},
+  "Il me l'a montré hier": {en: ["He showed me it yesterday"]},
+  "Je lui en ai offert une": {en: ["I gave him one", "I've given her one", "I've given him one", "I bought her one", "I bought him one", "I offered her one", "I offered him one"]},
+  "Je pense souvent à elle": {en: ["I often think of her", "I think about her often", "I think of her often"]},
+  "Je tiens à elle": {en: ["I'm attached to her", "She means a lot to me", "I'm fond of her", "She matters to me"]},
+  "Elle fait toujours attention à eux": {en: ["She's always careful with them", "She always looks out for them", "She's always attentive to them"], fr: ["Elle leur prête toujours attention"]},
+  "Il me parle souvent de lui": {en: ["He often talks to me about himself", "He often tells me about him", "He often tells me about himself", "He often speaks to me about him"]},
+  "Je me souviens bien d'elle": {en: ["I remember her clearly", "I remember her very well", "I do remember her"], fr: ["Je me la rappelle bien"]},
+  "Je m'y suis habitué maintenant": {en: ["I'm used to it now", "I am used to it now", "I've gotten used to it now", "I'm accustomed to it now"], fr: ["Je me suis habitué à ça maintenant", "Je me suis habitué à cela maintenant", "J'y suis habitué maintenant", "Je m'y suis fait maintenant"]},
+  "Ils vont nous le montrer demain": {en: ["They are going to show it to us tomorrow", "They're going to show us it tomorrow", "They'll show it to us tomorrow", "They will show it to us tomorrow"], fr: ["Elles vont nous le montrer demain"]},
+  "Je ne lui en ai pas parlé": {en: ["I didn't tell him about it", "I didn't tell her about it", "I didn't talk to her about it", "I haven't told him about it", "I haven't told her about it", "I haven't talked to him about it", "I haven't talked to her about it", "I didn't mention it to him", "I didn't mention it to her"], fr: ["Je ne lui ai pas parlé de ça", "Je ne lui ai pas parlé de cela", "Je n'en ai pas parlé avec lui"]},
+  "Je te le prêterai plus tard": {en: ["I will lend it to you later", "I'll lend you it later", "I'll loan it to you later"]},
+  "Je te l'ai donné hier": {en: ["I gave you it yesterday"], fr: ["Je te l'ai donnée hier"]},
+  "Il y en a dans le placard": {en: ["There is some in the cupboard", "There are some in the cupboard", "There's some in the closet", "There are some in the closet", "There's some in the cabinet", "There are some in the cabinet"], fr: ["Il y en a dans l'armoire"]},
+  "Je le lui ai envoyé": {en: ["I sent it to her", "I've sent it to him", "I've sent it to her", "I sent him it", "I sent her it"]},
+  "Je suis très proche d'eux": {en: ["I am very close to them", "I'm really close to them"]},
+};
 
 export const NOTES = [
   {
@@ -230,20 +251,12 @@ export const LESSON = {
   source: "LFL METHOD by Laura Caufour",
   cards: CARDS,
   notes: NOTES,
-  // The order a student meets NEW cards in (reviews are FSRS's), as the
-  // notes tabs run, her sentences last.
-  teachingOrder: ["choice", "yes", "no", "two", "tonic", "tonicanswers", "phrases"],
-  // The line shown above a grammar card saying what to type (see
-  // src/lib/cardInstruction.js). The same lines whatever the pronoun, so
-  // they never say which one fits.
-  instructions: {
-    choice: "Fill the gap with one of the words given",
-    yes: "Answer yes in a full sentence, using pronouns",
-    no: "Answer no in a full sentence, using pronouns",
-    two: "Answer yes in a full sentence, using pronouns",
-    tonic: "Replace the person or thing after the verb with a pronoun, in the right place",
-    tonicanswers: "Answer yes in a full sentence, using pronouns",
-  },
+  alsoRight: ALSO_RIGHT,
+  // The pronouns are marked exactly, both ways round (src/FlashcardApp.jsx,
+  // pronounsRight).
+  exactPronouns: true,
+  // The order a student meets NEW cards in (reviews are FSRS's).
+  teachingOrder: ["lephrases", "luiphrases", "yphrases", "enphrases", "caphrases", "twophrases", "personphrases", "phrases"],
 };
 
 export default LESSON;

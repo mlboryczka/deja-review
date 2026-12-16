@@ -741,6 +741,19 @@ console.log("\n  marking — Spanish articles and ¿ ¡, French unchanged");
      !ok("Ayer empezé a trabajar", "Ayer empecé a trabajar", verbs) && !ok("No conoco el centro", "No conozco el centro", verbs) &&
      !ok("Salo a las ocho", "Salgo a las ocho", verbs) && !ok("Ayer pusa la computadora en la sala", put, verbs) &&
      !ok("setenta", "sesenta", verbs) && !ok("Ella no pude venir", "Ella no puede venir", verbs));
+  // Les pronoms (owner, 2026-12-15): the pronouns are exact and in order, a
+  // slip elsewhere is still close enough, and other lessons are marked as before.
+  const inFr = { pronouns: "fr" }, inEn = { pronouns: "en" };
+  ck("a wrong pronoun is wrong on a pronoun lesson's card",
+     !ok("Je les connais bien", "Je la connais bien", inFr) && !ok("Je vais en penser", "Je vais y penser", inFr) &&
+     !ok("Il m'a montré hier", "Il me l'a montré hier", inFr) && !ok("Je tiens à lui", "Je tiens à elle", inFr) &&
+     !ok("Je lui le ai envoyé", "Je le lui ai envoyé", inFr) && !ok("Je adore ca le", "J'adore ça", inFr));
+  ck("but still forgiven on any other card", ok("Je les connais bien", "Je la connais bien"));
+  ck("a slip in another word, or a missing apostrophe, is still close enough",
+     ok("Je la conais bien", "Je la connais bien", inFr) && ok("Je lai apelé hier", "Je l'ai appelé hier", inFr) &&
+     ok("Hier je l'ai appelé", "Je l'ai appelé hier", inFr) && ok("J’adore ca", "J'adore ça", inFr));
+  ck("typed in English too: him is not her", !ok("I know him well", "I know her well", inEn) && ok("I know her wel", "I know her well", inEn) &&
+     ok("Ill lend it to you latr", "I'll lend it to you later (the book, tu, future tense)", inEn));
   // The owner, 2026-11-29: "any card that asks for american should accept
   // either spanish translation".
   const { withSameWords } = await import("../../src/lib/spanishSameWords.js");
