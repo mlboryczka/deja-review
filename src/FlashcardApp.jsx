@@ -15,10 +15,10 @@ import { readPlace, writePlace, dropSets, packSet, unpackEntries } from "./lib/s
 import { CHOICE_KEY, choicesOf, mergedOver, startedLessons, lessonsInCards, onCards, setKeyOf, dealScopeOf } from "./lib/lessonChoice";
 import { testsKeyOf, testsOf, masteredOf, withCardAnswer, PASSED_TARGET, partsOf, dailySwitches } from "./lib/lessonTest";
 import { lessonOfExercises, lessonOfSheet as sheetLessonOf } from "./lib/lessonMastery";
-import { lazyPage } from "./lib/lazyPage";
+import { lazyPage, downloadPages } from "./lib/lazyPage";
 import MasteredBadge from "./MasteredBadge";
 import LessonPanel, { LESSON_PANEL_WIDTH } from "./LessonPanel";
-import { hasLessonNotes } from "./lib/lessonPdfs";
+import { hasLessonNotes, readyLessonNotes } from "./lib/lessonPdfs";
 import Tour from "./Tour";
 import { tourSteps, TOUR_LESSON } from "./lib/tourSteps";
 import { useProgress } from "./useProgress";
@@ -102,8 +102,14 @@ import { uploadResultText, yourClasses } from "./lib/uploadText";
 // The Podcasts module (owner, 2026-10-09). Its pages, their hooks and all of
 // the episode audio live in PodcastsPage; the shell here only owns which
 // module is showing, which podcasts page, and the sidebar that marks it.
-// Downloaded when opened, as Exercises and Dialogues are: Podcasts is the
-// owner's alone, and every student was downloading it (code review, 2026-12-03).
+// A file of its own, as Exercises and Dialogues are, and downloaded only for
+// the owner: Podcasts is theirs alone, and every student was downloading it
+// (code review, 2026-12-03).
+//
+// All of these files are downloaded once the cards are on screen
+// (downloadPages below, 2026-12-16), or when their page is opened if that
+// comes first. Until then they waited for the page to be opened, which then
+// showed nothing for 0.4 to 1 s, the first time after every release.
 const PodcastsPage = lazyPage(() => import("./PodcastsPage"));
 import { usePodcastFollows } from "./usePodcasts";
 import { podcastBySlug } from "./lib/podcastCatalogue";
@@ -111,18 +117,17 @@ import { testAppModulesOpenTo, podcastsOpenTo, usesOwnersKeyOnTestApp } from "./
 // The Spanish Exercises module (owner, 2026-10-24): the written exercises of
 // each Spanish lesson's sheet, answered and marked one item at a time. Its
 // pages are ExercisesPage's; the shell owns which one is showing.
-// Loaded only when Exercises is opened: its 27 sheets are about 800 KB that
-// no one else, French included, should have to download. French has the same
-// pages since 2026-11-25 (owner: "extend the spanish dialogue and exercises
-// modules to french"), with its own sheets, loaded the same way: each course
-// downloads only its own.
+// In files of their own, so the 27 sheets, about 800 KB, don't hold up the
+// cards. French has the same pages since 2026-11-25 (owner: "extend the
+// spanish dialogue and exercises modules to french"), with its own sheets,
+// loaded the same way: each course downloads only its own.
 const ExercisesPageEs = lazyPage(() => import("./ExercisesPageEs"));
 const ExercisesPageFr = lazyPage(() => import("./ExercisesPageFr"));
 import { TITLES as ES_EXERCISE_TITLE_OF, TEXT_OF as ES_EXERCISE_TEXT_OF, EXERCISE_GROUPS as ES_EXERCISE_GROUPS } from "./data/exercises/es/titles.js";
 import { TITLES as FR_EXERCISE_TITLE_OF, TEXT_OF as FR_EXERCISE_TEXT_OF, EXERCISE_GROUPS as FR_EXERCISE_GROUPS } from "./data/exercises/fr/titles.js";
 // The Spanish Dialogues module (owner, 2026-11-07): each lesson's text, typed
 // back into Spanish from the sheet's English. Its pages are DialoguesPage's,
-// loaded only when Dialogues is opened, as with Exercises.
+// in files of their own, as with Exercises.
 const DialoguesPageEs = lazyPage(() => import("./DialoguesPageEs"));
 const DialoguesPageFr = lazyPage(() => import("./DialoguesPageFr"));
 import { DIALOGUE_TITLE_OF as ES_DIALOGUE_TITLE_OF, DIALOGUE_GROUPS as ES_DIALOGUE_GROUPS } from "./data/exercises/es/dialogueTitles.js";
@@ -133,8 +138,8 @@ const EXERCISE_SIDES = {
   fr: { titleOf: FR_EXERCISE_TITLE_OF, textOf: FR_EXERCISE_TEXT_OF, groups: FR_EXERCISE_GROUPS, dTitleOf: FR_DIALOGUE_TITLE_OF, dGroups: FR_DIALOGUE_GROUPS, Exercises: ExercisesPageFr, Dialogues: DialoguesPageFr, placePrefix: "fr" },
 };
 // A lesson's test (lib/lessonTest.js, owner 2026-11-25; French since
-// 2026-12-01), loaded only when one is opened: it brings Exercises' and
-// Dialogues' pages with it, and only its own course's sheets.
+// 2026-12-01), in a file of its own too: it brings Exercises' and Dialogues'
+// pages with it, and only its own course's sheets.
 const LESSON_TEST_PAGES = {
   es: lazyPage(() => import("./LessonTestPageEs")),
   fr: lazyPage(() => import("./LessonTestPageFr")),
@@ -1301,6 +1306,20 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   const [dgView, setDgView] = useState(() => ({ lesson: dgPlaceRef.current?.lesson || null }));
   const dgNotesLesson = dgView.lesson ? notesLessonOf(dgView.lesson) : null;
   useEffect(() => { setShowLessonPanel(false); }, [dgView.lesson]);
+  // The lesson whose notes the panel shows: the one open on this page.
+  const notesLesson = exercisesOn ? exNotesLesson : dialoguesOn ? dgNotesLesson : LESSONS.find((l) => l.id === lessonFilter) || null;
+  // Its PDF is downloaded as the lesson opens, so pressing Lesson notes shows
+  // it at once (2026-12-16). After the cards, which come first.
+  useEffect(() => { if (loaded) readyLessonNotes(notesLesson); }, [loaded, notesLesson]);
+  // And this course's other pages, once the cards are here.
+  useEffect(() => {
+    if (!loaded) return;
+    return downloadPages([
+      ...(hasExercises ? [xs.Exercises, xs.Dialogues] : []),
+      LESSON_TEST_PAGES[course.id] || LESSON_TEST_PAGES.fr,
+      ...(hasPodcasts ? [PodcastsPage] : []),
+    ]);
+  }, [loaded, hasExercises, hasPodcasts, xs, course.id]);
   // Going anywhere from the drawer puts it away: a page, a lesson, the tutor,
   // anything from the account menu. Folding Lessons goes nowhere, so the
   // drawer stays.
@@ -4578,7 +4597,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
       <LessonPanel
         open={showLessonPanel}
         onClose={() => setShowLessonPanel(false)}
-        lesson={exercisesOn ? exNotesLesson : dialoguesOn ? dgNotesLesson : LESSONS.find((l) => l.id === lessonFilter) || null}
+        lesson={notesLesson}
         reflow={lessonReflow}
         sidebarWidth={sidebarWidth}
       />

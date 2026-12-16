@@ -16,6 +16,7 @@
 // no PDF of hers, so it keeps its notes.
 
 import { supabase } from "../supabase";
+import { readKept, writeKept, clearKept } from "./keptStore.js";
 
 export const LESSON_PDF_BUCKET = "lesson-pdfs";
 
@@ -57,17 +58,58 @@ export function hasLessonNotes(lesson) {
 }
 
 // The PDF's bytes, kept for the visit so reopening the panel doesn't download
-// it again. A failed download isn't kept, so the next open tries again.
+// it again, and in this browser so the next visit doesn't either: the notes
+// took 1.2 s to open, the first time after every refresh (measured
+// 2026-12-16). One kept for more than a day is shown as it is and downloaded
+// again behind it, so a PDF Laura has replaced is there the next time the
+// lesson is opened. A failed download isn't kept, so the next open tries
+// again.
+const KEPT = "lesson-pdfs";
+const DAY = 24 * 60 * 60 * 1000;
 const bytesCache = new Map();
+
+async function download(path) {
+  const { data, error } = await supabase.storage.from(LESSON_PDF_BUCKET).download(path);
+  if (error || !data) throw new Error(error?.message || "no file");
+  const bytes = new Uint8Array(await data.arrayBuffer());
+  writeKept([KEPT, path], { bytes, at: Date.now() });
+  return bytes;
+}
+
 export function loadLessonPdf(path) {
   if (!bytesCache.has(path)) {
     const p = (async () => {
-      const { data, error } = await supabase.storage.from(LESSON_PDF_BUCKET).download(path);
-      if (error || !data) throw new Error(error?.message || "no file");
-      return new Uint8Array(await data.arrayBuffer());
+      const kept = await readKept([KEPT, path]);
+      if (!kept?.bytes?.length) return download(path);
+      if (!(Date.now() - kept.at < DAY)) download(path).catch(() => { /* the kept one is on screen */ });
+      return kept.bytes;
     })();
     bytesCache.set(path, p);
     p.catch(() => bytesCache.delete(path));
   }
   return bytesCache.get(path);
+}
+
+// What draws the pages. Its worker is a file of its own.
+export async function loadPdfJs() {
+  const pdfjs = await import("pdfjs-dist");
+  if (!pdfjs.GlobalWorkerOptions.workerSrc) {
+    pdfjs.GlobalWorkerOptions.workerSrc = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
+  }
+  return pdfjs;
+}
+
+// A lesson is open: have its PDF here before "Lesson notes" is pressed. A
+// failure says nothing; opening the notes tries again and says so.
+export function readyLessonNotes(lesson) {
+  const pdfs = lessonPdfs(lesson);
+  if (!pdfs.length) return;
+  loadPdfJs().catch(() => {});
+  for (const { path } of pdfs) loadLessonPdf(path).catch(() => {});
+}
+
+// Signing out: the bucket is for people signed in, and so are the copies.
+export function clearLessonPdfs() {
+  bytesCache.clear();
+  return clearKept(KEPT);
 }

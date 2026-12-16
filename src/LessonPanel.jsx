@@ -22,7 +22,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { T } from "./theme";
 import { PANEL_ANIM_MS, PANEL_EASING } from "./lib/motion";
-import { lessonPdfs, loadLessonPdf } from "./lib/lessonPdfs";
+import { lessonPdfs, loadLessonPdf, loadPdfJs } from "./lib/lessonPdfs";
 
 export const LESSON_PANEL_WIDTH = 460;
 
@@ -172,11 +172,7 @@ function PdfPages({ path }) {
     setStatus("loading");
     (async () => {
       try {
-        const bytes = await loadLessonPdf(path);
-        const pdfjs = await import("pdfjs-dist");
-        if (!pdfjs.GlobalWorkerOptions.workerSrc) {
-          pdfjs.GlobalWorkerOptions.workerSrc = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
-        }
+        const [bytes, pdfjs] = await Promise.all([loadLessonPdf(path), loadPdfJs()]);
         if (cancelled) return;
         // pdf.js takes the bytes to its worker, which empties the array it is
         // given: a copy keeps the saved one for the next time the panel opens.

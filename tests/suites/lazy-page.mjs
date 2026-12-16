@@ -15,21 +15,23 @@ const deck = leccion1.cards.slice(0, 5).map(([front, back, category], i) => ({
   last_review: new Date(Date.now() - 2592e6).toISOString(), last_answer_correct: true,
   en_stability: null, en_difficulty: null, en_fsrs_state: 0, en_reps: 0, en_lapses: 0, en_next_due_at: null, en_last_review: null, en_last_answer_correct: null,
 }));
-let refused = 0;
+let old = true, refused = 0;
 const { browser, page } = await openApp({
   ready: "[data-module]",
   route: async (p) => {
     await p.evaluate((u) => { localStorage.setItem(`course:${u}`, "es"); sessionStorage.removeItem("reloaded-for-update"); }, USER);
     await p.route("**/rest/v1/es_user_cards*", (r) =>
       r.request().method() === "GET" ? r.fulfill({ json: pageOf(r.request().url(), deck) }) : r.fulfill({ json: [] }));
-    // The test page's file, refused once: what a tab from before a release gets.
-    await p.route("**/LessonTestPage.jsx*", (r) => (refused++ === 0 ? r.abort() : r.continue()));
+    // The test page's file, refused until the app has reloaded: what a tab from
+    // before a release gets, in the background download as well as on opening.
+    await p.route("**/LessonTestPage.jsx*", (r) => { if (!old) return r.continue(); refused++; return r.abort(); });
   },
 });
 try {
   await page.click('[data-tour="nav-lessons"]');
   await page.waitForSelector("[data-lesson-test-open='leccion1']", { timeout: 10000 });
-  const reloaded = page.waitForEvent("load", { timeout: 15000 }).then(() => true).catch(() => false);
+  ck("the background download was refused too, and the app stayed as it was", refused > 0, `${refused} times`);
+  const reloaded = page.waitForEvent("framenavigated", { timeout: 15000 }).then(() => { old = false; return true; }).catch(() => false);
   await page.click("[data-lesson-test-open='leccion1']");
   ck("the app reloads when the page can't be fetched", await reloaded);
   await page.waitForSelector("[data-module]", { timeout: 15000 }).catch(() => {});

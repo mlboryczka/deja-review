@@ -955,6 +955,81 @@ console.log("\n  back to Flashcards at the end");
 }
 await browser.close();
 
+// ═══ The next visit ════════════════════════════════════════════════════════
+// The episodes were an empty page until the server had sent them, and opening
+// Podcasts froze it while every card of the deck was gone through (owner,
+// 2026-12-16: "Yes, build all three"). Now the browser keeps what the server
+// last sent, and the cards are gone through when an "Add to my cards" button
+// first needs it. The server is held back here, so "before it has answered"
+// is a fact and not a matter of timing.
+console.log("\n  the next visit, before the server has answered");
+{
+  const V = standIns();
+  let held = null, waiting = 0;
+  const { browser: b4, page: p4 } = await openApp({
+    app: ADMIN_APP,
+    route: async (p) => {
+      await V.route(p);
+      const wait = async (r) => { if (held) { waiting++; await held; } return r.fallback(); };
+      await p.route("**/rest/v1/podcast_*", wait);
+      await p.route("**/api/podcasts", wait);
+    },
+  });
+  const rows = () => p4.$$eval("[data-episode]", (els) => els.map((e) => [e.dataset.episode, e.querySelector("[data-episode-status]")?.innerText.trim()].join(" ")));
+  const until = async (test, ms = 6000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await test()) return true; await new Promise((r) => setTimeout(r, 40)); } return !!(await test()); };
+  await toPodcasts(p4);
+  await p4.waitForSelector("[data-episode]", { timeout: 8000 });
+  await p4.waitForTimeout(800);
+  const first = await rows();
+  await toFlashcards(p4);
+
+  let open; held = new Promise((r) => { open = r; });
+  await p4.reload({ waitUntil: "commit" });
+  await p4.waitForSelector('button:has-text("Previous card")', { timeout: 20000 });
+  await p4.waitForTimeout(600);
+  // Every card's French and English is put in one form to be compared, and
+  // only then: count that work while Podcasts opens.
+  await p4.evaluate(() => {
+    const normalize = String.prototype.normalize;
+    window.__normalized = 0;
+    String.prototype.normalize = function count(...a) { window.__normalized++; return normalize.apply(this, a); };
+  });
+  await p4.click("[data-module='podcasts']");
+  ck("after a refresh the episodes are listed before the server has answered", await until(async () => (await rows()).length === first.length) && waiting > 0, `${(await rows()).length} of ${first.length}, ${waiting} requests waiting`);
+  ck("with the passages you have answered", (await rows()).join() === first.join(), (await rows()).join(" | "));
+  const work = await p4.evaluate(() => window.__normalized);
+  const deckSize = (await servedDeck()).length;
+  ck("and the deck isn't gone through to show them", work < deckSize, `${work} for ${deckSize} cards`);
+
+  // The server's own list still takes the copy's place.
+  V.state.answers.length = 0;
+  open(); held = null;
+  ck("what the server then sends takes its place", await until(async () => (await rows()).length === first.length && (await rows()).join() !== first.join()), (await rows()).join(" | "));
+
+  // An episode still knows which words are in the deck.
+  await p4.click(`[data-episode='${EP1.id}']`);
+  await p4.waitForSelector("[data-podcast-tab='words']", { timeout: 8000 });
+  await p4.click("[data-podcast-tab='words']");
+  await p4.waitForSelector("[data-add-to-cards]", { timeout: 8000 });
+  const states = await p4.$$eval("[data-add-to-cards]", (els) => els.map((e) => e.dataset.addToCards));
+  ck("an episode's words still say which are in your deck", states.includes("have") && states.includes("removed") && states.includes("add"), states.join());
+
+  // Signing out leaves nothing of it in the browser.
+  await p4.click('[data-tour="avatar"]');
+  await p4.click('button:text-is("Sign out")');
+  const kept = () => p4.evaluate(() => new Promise((resolve) => {
+    const req = indexedDB.open("deja-review-kept");
+    req.onerror = () => resolve(-1);
+    req.onsuccess = () => {
+      if (!req.result.objectStoreNames.contains("kept")) return resolve(-1);
+      const all = req.result.transaction("kept").objectStore("kept").getAllKeys();
+      all.onsuccess = () => { req.result.close(); resolve(all.result.length); };
+    };
+  }));
+  ck("signing out clears the browser's copy", await until(async () => (await kept()) === 0), String(await kept()));
+  await b4.close();
+}
+
 // ═══ Before migration_017 ══════════════════════════════════════════════════
 console.log("\n  before the owner runs migration_017");
 {
