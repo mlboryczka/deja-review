@@ -53,7 +53,7 @@ resize they wait for the page to stop moving.
 
 ## Suites
 
-There are 71 suites, and `npm test` runs all of them. The first list below
+There are 74 suites, and `npm test` runs all of them. The first list below
 holds the suites that run without a browser. The second holds the suites that
 drive the app in a browser.
 
@@ -992,6 +992,17 @@ page or a hook by reading its source for the rule that the fix put there.
   - The page shows seen, about N remembered and not yet seen, for the deck and
     for each area, with each figure's change over 7 days.
   - The page has no By type, Hardest cards, "Coming up" or "mastered".
+- `stats-copy` tests the copy of the student's answers that the browser keeps
+  for the graph on Stats (2026-12-15). The suite holds the server back to see
+  what is drawn before it answers.
+  - The first visit waits for the server. The next one draws the graph at
+    once, also after a refresh on Stats, and asks only for newer answers.
+  - Answers given here since count at once, and one given on another device is
+    added when the server answers.
+  - Once a day the whole record is read again. It brings an answer saved late
+    and drops one that never reached the server.
+  - Signing out clears the copy. With storage refused, the graph still comes
+    from the server.
 - `types` tests the Grammar, Vocab and Phrases filter, and that Stats has no
   By type panel.
 - `session` tests working through a set to its checkpoint, the screen at the

@@ -526,6 +526,21 @@ back. An answer the server saves on the page goes into the copy at once. A
 copy longer than 400,000 characters isn't kept, so the copies can't crowd
 the deck's copy out of the browser's storage. Signing out clears them.
 
+**The record of card answers is saved in the browser too** (2026-12-15,
+`src/lib/historyCopy.js`). The owner asked why the graph on Stats "always
+take[s] a second to load". It is worked out from every answer ever given, and
+the app asked the server for them only when Stats opened, 1,000 per request:
+1.2 to 1.4 s for the owner's 2,373 Spanish answers, and longer with every
+answer given. Stats now draws the graph from the browser's copy at once, then
+asks only for the answers saved since the last one the server sent. Each
+answer given goes into the copy as it is given, so today's figures are right
+before the server has answered. Once a day the whole record is read again
+behind the graph, because reading only newer answers misses one saved late by
+a phone that was offline. The first visit in a browser still waits for the
+server. The copy is in IndexedDB, the browser's larger store, because
+`localStorage` holds about 5 million characters and this record only grows.
+Signing out clears it.
+
 **Opening the app, or coming back to its tab, shows no "Loading…" frame.**
 While the app reads the sign-in from the browser, it paints its own
 background with no text. It writes "Loading…" only after 450 ms
@@ -3159,14 +3174,17 @@ history starts again the last time it was answered as a new card. A card not
 yet seen now counts for nothing on any day, so a reset student's chart starts
 again. Today's point on the chart is the live figure.
 
-The page reads the whole record the first time Stats opens, 1,000 rows a
-request. It keeps those rows while the app is open. When Stats opens again,
-the page shows the kept rows at once and reads only the answers from the last
-kept one onward. On the owner's 808 answers (2026-10-06), working out the
+The page reads the whole record the first time Stats opens in a browser,
+1,000 rows a request. It keeps those rows while the app is open, and in the
+browser between visits (`src/lib/historyCopy.js`, 2026-12-15). When Stats
+opens again, the page shows the kept rows at once and reads only the answers
+from the last one the server sent onward. The whole record is read again once
+a day. On the owner's 808 answers (2026-10-06), working out the
 history took 6 ms, and the figure rebuilt for today matched the live ~69
 remembered.
 
-The `stats`, `progress`, `answering` and `types` suites guard all this.
+The `stats`, `stats-copy`, `progress`, `answering` and `types` suites guard
+all this.
 
 ### Spanish lessons on Stats (2026-11-25)
 

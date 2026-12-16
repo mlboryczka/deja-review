@@ -90,6 +90,7 @@ import { CAT_UI_TO_DB } from "./lib/cardCategories";
 import { localISODate, reviewedToday, endOfLocalDay, browserTimeZone } from "./lib/studyDay";
 import { progressByArea, progressChanges, aboutRemembered, areaDates } from "./lib/progress";
 import { statsOverTime, HISTORY_COLUMNS, endOfDayAgo, allSeenBy } from "./lib/progressHistory";
+import { readHistoryCopy, writeHistoryCopy, keepAnswer, isOld } from "./lib/historyCopy";
 import { RememberedChart, StudyCalendar, ProgressByLesson, Bands, splitText } from "./StatsSections";
 import { buildSession, practiceSession, testSession, applyAnswer, placeRetry, withdrawRetry, countBuckets, countsAnswer, classNewPlaces, BLOCK_SIZE } from "./lib/sessionQueue";
 import { RE_QUEUE_OFFSET, State, settingsInUse, withTarget } from "./lib/spacedRepetition";
@@ -2025,26 +2026,42 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   const knownReviewIdsRef = useRef(new Set());
   // The record of answers, for the Stats page: today's cards (new, reviews,
   // retries), ~N remembered day by day, each lesson's last 7 days and the
-  // days studied (lib/progressHistory.js). Read whole when the page opens, a
-  // page of rows at a time, since the server hands back at most 1,000 per
-  // request. Answers given here are added from answersHereRef, so one whose
-  // record is still being saved counts too: today's count once said 6 where
-  // the end-of-set screen said 8 (2026-09-27).
+  // days studied (lib/progressHistory.js). Read when the page opens, a page
+  // of rows at a time, since the server hands back at most 1,000 per request.
+  // Answers given here are added from answersHereRef, so one whose record is
+  // still being saved counts too: today's count once said 6 where the
+  // end-of-set screen said 8 (2026-09-27).
   const answersHereRef = useRef(new Map()); // review id -> its record
   // A lesson test's cards' last answers of any kind (testCards.deal):
   // { started, map: "row id:way" -> ms }, map null until read.
   const testSeenRef = useRef({ started: null, map: null });
   const [historyRows, setHistoryRows] = useState(null); // null until read, or if it can't be
-  // The record as last read, kept while the app is open: Stats opened again
-  // shows it at once and asks only for the answers saved since. Every opening
-  // used to read the whole record again, one trip to the database per 1,000
-  // answers (code review, 2026-12-03).
-  const historyKeptRef = useRef(null); // { key, rows }
+  const keepAnswerHere = (row) => {
+    answersHereRef.current.set(row.id, row);
+    keepAnswer(user?.id, course.id, row);
+  };
+  // The record as last read, { key, rows, syncedTo, wholeAt }: Stats shows it
+  // at once and asks only for the answers saved since. Every opening used to
+  // read the whole record again, one trip to the database per 1,000 answers
+  // (code review, 2026-12-03); since 2026-12-15 it is kept in the browser
+  // between visits too (lib/historyCopy.js), and that copy is read as the app
+  // opens, so it is here by the time Stats is.
+  const historyKeptRef = useRef(null);
+  const historyCopyRef = useRef(null); // { key, read }, read a promise
+  const historyKey = `${user?.id}:${course.id}`;
+  useEffect(() => {
+    if (!user?.id) return;
+    const key = historyKey;
+    const read = readHistoryCopy(user.id, course.id).then((copy) => {
+      if (copy && historyCopyRef.current?.key === key && historyKeptRef.current?.key !== key) historyKeptRef.current = { key, ...copy };
+    });
+    historyCopyRef.current = { key, read };
+  }, [historyKey, user?.id, course.id]);
   useEffect(() => {
     if (mode !== "stats" || !user?.id) return;
     let live = true;
-    const key = `${user.id}:${course.id}`;
-    const kept = historyKeptRef.current?.key === key ? historyKeptRef.current.rows : null;
+    const key = historyKey;
+    const keptNow = () => (historyKeptRef.current?.key === key ? historyKeptRef.current : null);
     // The rows as read, with this page's own record of an answer wherever the
     // read hasn't just brought it: one still being saved, or corrected since.
     const withAnswersHere = (rows, fresh) => {
@@ -2054,10 +2071,9 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
       for (const [id, row] of here) if (!have.has(id)) out.push(row);
       return out;
     };
-    if (kept) setHistoryRows(withAnswersHere(kept, new Set()));
-    (async () => {
-      // From the last answer kept on (that moment again: two can share it).
-      const since = kept?.length ? kept[kept.length - 1].answered_at : null;
+    // The answers from a moment on (that moment again: two can share it), or
+    // all of them; null if they can't be read, or the student has left.
+    const readFrom = async (since) => {
       const rows = [];
       const PAGE = 1000;
       for (let from = 0; ; from += PAGE) {
@@ -2069,19 +2085,42 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
           .order("answered_at", { ascending: true })
           .order("id", { ascending: true })
           .range(from, from + PAGE - 1);
-        if (!live) return;
-        // What was kept stays on the page if the newer answers can't be read.
-        if (error || !Array.isArray(data)) { if (!kept) setHistoryRows(null); return; }
+        if (!live || error || !Array.isArray(data)) return null;
         rows.push(...data);
-        if (data.length < PAGE) break;
+        if (data.length < PAGE) return rows;
       }
-      const fresh = new Set(rows.map((r) => r.id));
-      const all = kept ? [...kept.filter((r) => !fresh.has(r.id)), ...rows] : rows;
-      historyKeptRef.current = { key, rows: all };
-      setHistoryRows(withAnswersHere(all, fresh));
+    };
+    if (keptNow()) setHistoryRows(withAnswersHere(keptNow().rows, new Set()));
+    (async () => {
+      if (!keptNow()) {
+        await historyCopyRef.current?.read;
+        if (!live) return;
+        if (keptNow()) setHistoryRows(withAnswersHere(keptNow().rows, new Set()));
+      }
+      const kept = keptNow();
+      // What was kept stays on the page if the newer answers can't be read.
+      if (kept?.syncedTo) {
+        const rows = await readFrom(kept.syncedTo);
+        if (!rows) return;
+        const fresh = new Set(rows.map((r) => r.id));
+        const all = [...kept.rows.filter((r) => !fresh.has(r.id)), ...rows];
+        const read = { syncedTo: rows.at(-1)?.answered_at ?? kept.syncedTo, wholeAt: kept.wholeAt };
+        historyKeptRef.current = { key, rows: all, ...read };
+        setHistoryRows(withAnswersHere(all, fresh));
+        writeHistoryCopy(user.id, course.id, { rows, ...read, whole: false });
+        if (!isOld(kept)) return;
+      }
+      // No copy yet, or the day's whole read, with the graph already drawn.
+      const rows = await readFrom(null);
+      if (!rows) { if (live && !keptNow()) setHistoryRows(null); return; }
+      const shown = withAnswersHere(rows, new Set(rows.map((r) => r.id)));
+      const read = { syncedTo: rows.at(-1)?.answered_at ?? null, wholeAt: Date.now() };
+      historyKeptRef.current = { key, rows, ...read };
+      setHistoryRows(shown);
+      writeHistoryCopy(user.id, course.id, { rows: shown, ...read, whole: true });
     })();
     return () => { live = false; };
-  }, [mode, user?.id, course.id]);
+  }, [mode, historyKey, user?.id, course.id]);
   const statsHistory = useMemo(
     () => (mode === "stats" && historyRows ? statsOverTime({ cards: userCards, rows: historyRows, now: Date.now() }) : null),
     [mode, userCards, historyRows],
@@ -2806,7 +2845,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
           settings: before ? settingsInUse(sched) : null, timeZone: before ? browserTimeZone() : null,
         });
         save(`review:${reviewId}`, reviewId, () => saveReviewRow(row));
-        answersHereRef.current.set(reviewId, row);
+        keepAnswerHere(row);
       }
       markStudyDay();
       const k = `${c.row_id ?? c.id}:${dir}`;
@@ -2924,7 +2963,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
       save(`review:${reviewId}`, reviewId, () => saveReviewRow(row));
       // Kept here too, for the Stats page while the record is on its way to
       // the database. A correction rewrites it under the same id.
-      answersHereRef.current.set(reviewId, row);
+      keepAnswerHere(row);
     }
     markStudyDay();
     // Accuracy counts typed answers only — those are verifiable, and a
