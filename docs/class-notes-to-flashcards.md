@@ -58,7 +58,7 @@ The owner set these rules for the linked notebook:
 The app looks for new classes each time the student opens it, at most once an
 hour. A scheduled job on the server, the daily job, also reads every linked
 doc once a day, whether or not anyone opens the app. Getting the doc's text
-from Google costs nothing. Only the new lines go to Claude's Haiku 4.5 model,
+from Google costs nothing. Only the new lines go to Claude's Haiku 5.5 model,
 together with the rest of their class, so that Claude has the context. The
 student must share the doc as "anyone with the link can view", because the
 server reads it without signing in to Google. The app also accepts a link
@@ -356,7 +356,7 @@ and in what becomes a card:
   such as "I told him that / I told her that". The English side never
   combines two answers into one, as in "I told him / her that".
 
-Claude's Sonnet 5.5 model reads the caderno, while Haiku 4.5 reads the French
+Claude's Sonnet 5.5 model reads the caderno, while Haiku 5.5 reads the French
 notebook. The app uses Sonnet 5.5 here because nobody reviews the cards that
 the caderno reading adds
 ([details](claude-jobs-models-and-costs.md#reading-spanish-class-notes)).

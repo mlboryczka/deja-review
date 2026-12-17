@@ -25,6 +25,7 @@
 // is the masculine or feminine, and no question to answer with yes or no.
 
 import { NEW_LINES_NOTE } from "../parse-cahier.js";
+import { cardRulesText } from "./cardRules.js";
 
 const MONTHS_ES = {
   enero: "01", febrero: "02", marzo: "03", abril: "04", mayo: "05", junio: "06",
@@ -109,6 +110,7 @@ WRITE EACH CARD CORRECTLY:
 - A sentence starts with a capital; a word or short expression does not.
 - A noun keeps the article the notes give it ("la niña", "un hijo"). A verb is given as the notes give it, usually the infinitive.
 - The English back lists the answers to accept, separated by " / ", the most natural one FIRST: the app shows only the first. "Tuve una reunión" = "I had a meeting". Where "you" could be tú, usted or ustedes, say which in brackets at the end of the first answer: "¿Qué hiciste?" = "What did you do? (tú)".
+${cardRulesText("es")}
 - "category": "V" for a single word or a short expression of up to three words ("la fecha", "andar en bici", "ni tanto"), "E" for a phrase or sentence ("Fui al trabajo caminando").
 - No full stop at the end of either side. Keep ? and ! where the Spanish has them.
 - Do not invent cards: only what the notes teach.
@@ -137,7 +139,8 @@ export function cadernoPrompt(block) {
 export async function extractCadernoCards(anthropic, block) {
   const response = await anthropic.messages.create({
     model: CADERNO_MODEL,
-    max_tokens: 4000,
+    // Its thinking counts too: a long class came to 3,300 (2026-12-16).
+    max_tokens: 16000,
     messages: [{ role: "user", content: cadernoPrompt(block) }],
   });
   const text = (response.content || []).find((c) => c.type === "text")?.text;

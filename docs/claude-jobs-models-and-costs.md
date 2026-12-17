@@ -11,10 +11,10 @@ French and Spanish.
 "The owner" is the person who runs the app and also studies with it.
 
 Each job uses one Claude model, that is, one version of Claude, such as
-Haiku 4.5 or Opus 5.5. These are the nine jobs, the model each one uses and
+Haiku 5.5 or Opus 5.5. These are the nine jobs, the model each one uses and
 who pays for it:
 
-- **Reading French class notes into cards** uses Haiku 4.5. The owner pays
+- **Reading French class notes into cards** uses Haiku 5.5. The owner pays
   for reading a linked notebook, which is a Google Doc of class notes that
   the app reads by itself. The student pays for reading a file they upload.
 - **Settling whether a new card is one the student already has** uses
@@ -51,7 +51,11 @@ disputed marks that were never settled.
 
 The notes for one class are a few hundred words long. The job is to pick out
 the words, phrases and conjugations worth a card, so the fastest model,
-Haiku 4.5, does it. The rules for what becomes a card, and for how the linked
+Haiku 5.5, does it. Until 2026-12-16 it was Haiku 4.5, which rarely wrote the
+note that says which meaning a word has, such as "a number (a quantity)" for
+"un nombre". On the classes behind the owner's 46 past corrections, read three
+times each, Haiku 5.5 avoided 42 of the mistakes every time, and Haiku 4.5
+avoided 39. The rules for what becomes a card, and for how the linked
 notebook is read, are in
 [Class notes to flashcards](class-notes-to-flashcards.md).
 
@@ -298,7 +302,7 @@ The caderno has its own instructions for Claude, in `api/_lib/caderno.js`.
 Claude makes cards only for words and phrases. It makes no cards for
 conjugation tables, grammar rules or notes on sounds. It also makes no cards
 that only test whether a word is masculine or feminine, and no yes-or-no
-questions. Sonnet 5.5 reads the caderno, while Haiku 4.5 reads the French
+questions. Sonnet 5.5 reads the caderno, while Haiku 5.5 reads the French
 notes, because nobody looks over the cards that the caderno reading adds. In
 Haiku's first real read of the caderno, on 2026-11-07, Haiku copied Laura's
 slips "la viaje" and "prefiro" into cards. More on what becomes a card is in
@@ -387,7 +391,7 @@ only bill. Claude is billed by the token, a unit of a few characters of text.
 
 These are rough estimates:
 
-- Reading a new class costs 1–2 cents, for one Haiku 4.5 call.
+- Reading a new French class costs under 1 cent, for one Haiku 5.5 call.
 - Judging a disputed mark costs under 3 cents, for one Opus 5 call with the
   reply capped at 1,000 tokens.
 
@@ -403,12 +407,12 @@ No estimate has been worked out for marking Exercises and Dialogues answers
 or for reading Spanish class notes. Marking an answer is one Opus 5.5 call at
 low effort, with the reply capped at 2,000 tokens. The app makes this call
 only for answers that the answer key can't mark. Reading a Spanish class is
-one Sonnet 5.5 call, with the reply capped at 4,000 tokens.
+one Sonnet 5.5 call, with the reply capped at 16,000 tokens.
 
 The weekly test of how class notes are read covers Spanish notes too since
 2026-12-01. For each card the owner corrected, the test reads the class the
 card came from three times. The test reads a Spanish class with Sonnet 5.5,
-as the caderno reading does, and a French class with Haiku 4.5. A Spanish
+as the caderno reading does, and a French class with Haiku 5.5. A Spanish
 class therefore costs more to test than a French one. No Spanish card had
 been corrected by 2026-12-01, so the Spanish part of the test had cost
 nothing by that date.

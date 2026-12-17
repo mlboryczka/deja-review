@@ -96,6 +96,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { requireUser } from "./_lib/auth.js";
 import { requireAnthropicKey } from "./_lib/anthropicKey.js";
 import { allowIphoneApp } from "./_lib/cors.js";
+import { cardRulesText } from "./_lib/cardRules.js";
 import { claudeProblem, OVERLOADED_TEXT, BILLING_TEXT } from "./_lib/claudeProblem.js";
 // The limits on what the tutor is sent are written once, where the app builds
 // what it sends.
@@ -113,7 +114,7 @@ export const config = { api: { bodyParser: { sizeLimit: "4.5mb" } }, maxDuration
 // Sonnet rather than Opus. Answering "what's the difference between amener and
 // apporter" is not a hard inference problem, and this endpoint is on the
 // latency path — you are waiting at the panel for it.
-const MODEL = "claude-sonnet-5";
+export const MODEL = "claude-sonnet-5";
 
 // Effort is a CEILING on how much reasoning the model may spend; adaptive
 // thinking then varies underneath it, per question. A lookup costs almost
@@ -125,7 +126,7 @@ const MODEL = "claude-sonnet-5";
 // no `output_config`, Opus 5 runs adaptive thinking at effort HIGH, so every
 // vocabulary lookup was getting a maximum-depth reasoning pass. That was the
 // bulk of the latency, and it read as "the tutor is slow".
-const EFFORT = "low";
+export const EFFORT = "low";
 
 // Cost guardrails. The client sends the whole visible thread on every turn,
 // so without a cap a long session grows the bill quadratically.
@@ -200,11 +201,12 @@ Call propose_flashcards when the exchange contains something worth drilling.
 - vocab and expr cards: the front is French, the back is English. Bare vocabulary carries a gendered article ("une colline"), adjectives are tagged ("ennuyeux (adj)"), verbs stay in the infinitive ("décharger").
 - gram cards teach a grammar point through one example to produce. The front says what to do with " → " and the back is the FRENCH answer: "venir (subjonctif) → que je" / "vienne", "Il pleut. → bien que" / "bien qu'il pleuve". The arrow is required; it is how the app knows to expect French.
 - A vocab or expr back is a short gloss, not a sentence — "a hill", "to unload / to discharge". Use " / " between near-synonyms.
+${cardRulesText("fr")}
 - One card per thing to learn. Propose 1-4; one good card beats four redundant ones. A phrase they asked about is one card — don't also split out its words.
 - Never propose a card whose front teaches two different words (les frais "costs" and frais "fresh" are two cards, not one) — there'd be no single right answer to type.
 - category: "vocab" single words, "expr" multi-word expressions and idioms, "gram" an arrow drill as above. Pronunciation can't be typed, so it is explained, never carded.
 - note: one line on why this card earns its place. Shown to the learner, not stored.
-- If a card in their deck already covers it, say so instead of proposing a duplicate.
+- If a card in their deck already covers it, say so instead of proposing a duplicate. A different word with the same English is no duplicate: it gets its own card.
 - If they're just chatting, or nothing in the answer is drillable, don't call the tool at all.
 
 ## Changing or removing a card they already have
@@ -349,11 +351,12 @@ Call propose_flashcards when the exchange contains something worth drilling.
 - Their Spanish deck is words and phrases only; grammar is practised in the exercises. So every card is a word or a phrase to produce, never a grammar drill or a rule to recite. A verb form worth knowing goes in a short phrase that uses it ("Fui al mercado" / "I went to the market"), never alone.
 - The front is Spanish, the back is English. Nouns carry their article ("una colina", "el departamento"). An adjective that changes for a woman is in the masculine, with "(masc.)" in the English ("alto" / "tall (masc.)"). Verbs stay in the infinitive ("subir").
 - The back is a short gloss, not a sentence — "a hill", "to go up / to climb". Use " / " between near-synonyms: the card shows only the first, and any of them typed is right.
+${cardRulesText("es")}
 - One card per thing to learn. Propose 1-4; one good card beats four redundant ones. A phrase they asked about is one card — don't also split out its words.
 - Never propose a card whose front teaches two different words — there'd be no single right answer to type.
 - category: "vocab" single words, "expr" multi-word expressions, phrases and idioms. Pronunciation can't be typed, so it is explained, never carded.
 - note: one line on why this card earns its place. Shown to the learner, not stored.
-- If a card in their deck already covers it, say so instead of proposing a duplicate.
+- If a card in their deck already covers it, say so instead of proposing a duplicate. A different word with the same English is no duplicate: it gets its own card.
 - If they're just chatting, or nothing in the answer is drillable, don't call the tool at all.
 
 ## Changing or removing a card they already have

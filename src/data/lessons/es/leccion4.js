@@ -93,7 +93,8 @@
 //     with or without the subject pronoun; two names may be kept.
 //     "¿Ustedes surfean juntos?" takes nosotros only: juntos says the group
 //     is not all women.
-//   - "enseñar" is "to show / to teach": the sheet uses it for showing a
+//   - "enseñar" is "to show // to teach", two meanings, each shown
+//     (feedback #74, the owner, 2026-12-16): the sheet uses it for showing a
 //     photo, as Mexicans do, and its first sense is to teach.
 //
 // The notes (Forms · Possessives · Numbers) follow the building-lessons
@@ -142,7 +143,7 @@ export const CARDS = [
   ["vivir", "to live", "V", "verbs"],
   ["caminar", "to walk", "V", "verbs"],
   ["surfear", "to surf", "V", "verbs"],
-  ["enseñar", "to show / to teach", "V", "verbs"],
+  ["enseñar", "to show // to teach", "V", "verbs", null, "to show / to teach"],
   ["andar en bicicleta", "to ride a bike / to cycle / to go cycling / to bike", "V", "verbs"],
   ["ver la tele", "to watch TV / to watch television", "V", "verbs"],
 

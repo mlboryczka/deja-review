@@ -52,6 +52,7 @@ import { planReading, datesCovered } from "../src/lib/notesLines.js";
 import { cleanFrenchPrompt as cleanFrenchFront } from "../src/lib/cardText.js";
 import { claimReading, releaseReading, readDeck, saveRun, seedingFrom } from "./_lib/notesReading.js";
 import { askSameCard } from "./_lib/sameCardQuestion.js";
+import { cardRulesText } from "./_lib/cardRules.js";
 import { allowIphoneApp } from "./_lib/cors.js";
 export const config = {
   api: {
@@ -566,7 +567,8 @@ Example conjugation card:
 Only use the conjugation flag for FULL tables with 3 or more forms listed. A single form is not a table: it is a drill card (above). A pattern like "je viens de + infinitif" is a rule, so it is no card at all.
 
 Return ONLY a JSON array, no preamble, no markdown fences, no explanation. Each element is either:
-  {"front": "...", "back": "...", "category": "V" | "G"}
+  {"front": "...", "alike": "..." | null, "back": "...", "category": "V" | "G"}
+  Fill in "alike" before you write the back: for a word, the other everyday French word, one meaning something else, whose English is the same as this word's ("une star" for "une étoile", "connaître" for "savoir"), or null when there is none. Look beyond these notes: the other word is usually not in them. A word that means the same thing is not one, even when the two are used a little differently: "travailler" and "bosser" have null, and the same English with no note about the difference. When "alike" is a word, the back ends with the note that says which meaning this one is.
 or for conjugation tables:
   {"front": "...", "back": "...", "category": "G", "conjugation": true, "infinitive": "...", "tense": "...", "forms": [...]}
 
@@ -603,6 +605,9 @@ Rules:
 10e. No full stop at the end of a front or a back. Keep ? and ! where the French has them.
 11. In conversational French, "on" means "we" (not "one"). Translate "on" as "we" unless the context is clearly formal/literary. For example: "on était" = "we were", "on allait" = "we were going", "on s'est dit" = "we said to each other".
 
+THE ENGLISH SIDE:
+${cardRulesText("fr")}
+
 ${WHAT_BECOMES_A_CARD}
 
 Here is the lesson text:
@@ -611,7 +616,11 @@ Here is the lesson text:
 {BLOCK_TEXT}
 ---`;
 
-export const EXTRACTION_MODEL = "claude-haiku-4-5";
+// Haiku 4.5 until 2026-12-16. It rarely wrote the note that says which meaning
+// a word has (api/_lib/cardRules.js), even when told to name the look-alike
+// word first; Haiku 5.5 does, and repeats fewer of the owner's corrections.
+export const EXTRACTION_MODEL = "claude-haiku-5-5";
+const EXTRACTION_EFFORT = "medium";
 
 // Added when only some lines of a class are new (src/lib/notesLines.js): the
 // whole class is sent, so Claude has the context, and it is told to make
@@ -633,14 +642,16 @@ export async function extractCardsFromBlock(anthropic, block) {
   const prompt = extractionPrompt(block);
 
   const response = await anthropic.messages.create({
-    // Haiku is ~3-5× faster than Sonnet and just as accurate on this task,
-    // since the cahier format is very regular and Claude is just doing
-    // structured extraction, not reasoning. Sonnet was overkill.
+    // Haiku is faster than Sonnet and accurate enough on this task, since the
+    // cahier format is very regular. It thinks before it answers, and what it
+    // thinks counts towards max_tokens, so the limit is well above a class.
     model: EXTRACTION_MODEL,
-    max_tokens: 4000,
+    max_tokens: 16000,
+    output_config: { effort: EXTRACTION_EFFORT },
     messages: [{ role: "user", content: prompt }],
   });
 
+  if (response.stop_reason === "max_tokens") throw new Error("Claude's reading of the class was cut off.");
   const textBlock = response.content.find((c) => c.type === "text");
   if (!textBlock) {
     throw new Error("Claude returned no text block");

@@ -127,7 +127,7 @@ export const CARDS = [
   ["cuidar", "to take care of / to look after / to care for", "V", "words"],
   ["la política", "politics", "V", "words"],
   ["los quehaceres de la casa", "the housework / housework / the chores / household chores", "V", "words"],
-  ["entonces", "so (therefore) / then", "V", "words"],
+  ["entonces", "so // then", "V", "words", null, "so (therefore) / then"],
 
   // ── A phrase from her ex. 4
   ["Mi abuelo tiene el pelo blanco y lleva lentes", "My grandfather has white hair and wears glasses / My grandfather has white hair and he wears glasses / My grandpa has white hair and wears glasses (with llevar)", "E", "phrases"],

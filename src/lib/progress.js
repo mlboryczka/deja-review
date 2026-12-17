@@ -34,7 +34,7 @@
 // elapsed time, so compute it when a figure is shown, not on every answer.
 
 import { scheduler, State } from "./spacedRepetition.js";
-import { sideOf, isTwoWay } from "./directions.js";
+import { sideOf, isTwoWay, directionsOf } from "./directions.js";
 import { classDaysOf, RECENT_CLASS_DAYS } from "./sessionQueue.js";
 import { lessonIdOf } from "./lessonSource.js";
 import { localISODateDaysAgo } from "./studyDay.js";
@@ -75,7 +75,7 @@ export function retrievability(card, now = Date.now()) {
 // ways round for a word or phrase, as written for anything else.
 export function rememberedChance(card, now = Date.now()) {
   const fr = retrievability(sideOf(card, "fr"), now);
-  return isTwoWay(card) ? fr * retrievability(sideOf(card, "en"), now) : fr;
+  return directionsOf(card).length > 1 ? fr * retrievability(sideOf(card, "en"), now) : fr;
 }
 
 // Seen / remembered / not yet seen for any set of cards.

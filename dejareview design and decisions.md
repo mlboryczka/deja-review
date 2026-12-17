@@ -1301,7 +1301,7 @@ counted in).
 | `chat.js`: the tutor | The tutor uses `claude-sonnet-5` at effort `low`. |
 | `review-answer.js`, and `_lib/splitSenses.js` (the multi-sense script) | Both use `claude-opus-5`. |
 | `review-answer.js`: reviewing feedback | It uses `claude-opus-5-5` at effort `medium`, with Anthropic's fallback model if the first model declines. |
-| `parse-cahier.js`, `cahier-parse.js`, `cahier-sync.js` and `cahier-daily.js`: reading French class notes | They use `claude-haiku-4-5`. |
+| `parse-cahier.js`, `cahier-parse.js`, `cahier-sync.js` and `cahier-daily.js`: reading French class notes | They use `claude-haiku-5-5`. |
 | `cahier-sync.js` and `cahier-daily.js`: reading the Spanish caderno (`api/_lib/caderno.js`) | They use `claude-sonnet-5-5`. |
 | `parse-cahier.js` (`commit`), `cahier-sync.js`, `cahier-daily.js` (the status run, and the test of the question) and `podcasts.js` (`add-card`): asking whether two cards are the same card or different | They use `claude-opus-5-5` at effort `medium`, with the fallback model. |
 | `podcasts.js` (`episode`, `_lib/podcastQuestions.js`): writing an episode's questions, once | It uses `claude-opus-5-5` at effort `medium`, with the fallback model. A call may take 150 s, and the reply is at most 16,000 tokens. |
@@ -3856,6 +3856,52 @@ button, Podcasts. Spanish has no Podcasts (owner, 2026-10-22).
   (feedback #65, owner, 2026-11-18). The matcher (`matchAnswer` in
   `FlashcardApp.jsx`) does the same for French. French cards show the whole
   list.
+- **One card for an English word with several French or Spanish words** (owner,
+  2026-12-16, feedback #74 and #75: "the spanish cards should also be
+  combined when there are two or more spanish words for an english word. just
+  as we have done for vice versa"; about French, the same day: "Yes, do it for
+  French"). Asked from English, a card takes every word the deck has for the
+  English on screen. The answer side lists them: "to show" shows "(1) mostrar"
+  and "(2) enseñar", and "to work" shows "(1) travailler" and "(2) bosser".
+  - Two cards with the same question, such as "afuera" and "fuera" for
+    "outside", are asked it once. The card answered last from English keeps
+    the schedule. The other card is still asked the other side up, and nothing
+    saved on it changes. In a lesson that has only one of them, that one asks.
+  - A note that narrows the meaning still rules the other words out: "to know
+    (a fact)" is only "saber", and a "(tú)" card never takes the usted
+    sentence. A note that only pointed at one Spanish word, such as "(not
+    volver)", isn't shown once both words are right. On a sentence it says
+    what is being practised, so it stays.
+  - A word from a lesson that is switched off and never answered counts as
+    right, but isn't listed.
+  - The rules are in `src/lib/sharedEnglish.js`, worked out from the deck each
+    time, so a new card from class joins in by itself.
+  - A French card shows every wording of its English, so another word is taken
+    only when it says all of them, or means nothing else. "Gaspiller" ("to
+    waste") isn't taken for "to spoil; to waste", and "finir" ("to finish") is
+    taken for "to finish / to end". A looser rule, matching the first wording
+    alone, was tried on the owner's deck and accepted wrong words, such as
+    "rentrer" for "rendre".
+- **Rules for writing a new card's English, each with its own test** (owner,
+  2026-12-16: "we need to update the rules for creating cards in both language
+  modules so that this is done properly for new card additions by myself and by
+  other students", and "we need to create an eval for new rules to make sure
+  that they work"). The rules are in `api/_lib/cardRules.js`, worded once, and
+  every place where Claude writes a card reads them from there: the French
+  notes, the Spanish caderno, the tutor and the words from Podcasts.
+  - Words that mean the same get the same English, so the app can join them.
+  - A word whose English can mean something else says which meaning it is, as
+    in "a number (a quantity)". The note never names the other word.
+  - Two truly different meanings are written with " // ", one line each.
+  - Each rule has cases in both languages, some of them cards the rule must
+    leave alone. `scripts/eval-card-rules.mjs` puts them to the real model, and
+    the app's own code decides whether each card works. The server runs the
+    class cases itself after any change and once a week, and a rule broken in
+    most readings appears in the owner's flashcards check.
+  - A new rule goes in that file with its cases, and is pushed only once the
+    eval passes.
+  - The old instructions passed 28 of 39 cases and the new ones 38 of 39. The
+    last, "quitter", passed in 7 readings of 10.
 - **No masculine/feminine cards** (owner, 2026-10-25: "don't test simple
   masculine/fem matching it's too easy", then "remove the noun-gender cards
   too"). Every card whose only job was to choose or make the masculine or
