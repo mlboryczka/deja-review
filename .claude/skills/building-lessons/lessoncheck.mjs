@@ -66,7 +66,8 @@ function marking(L, card, shown) {
   const frShown = stripParens(front) || "";
   const meaningList = twoWay(cat) || (/;/.test(String(back || "")) && frShown.trim().split(/\s+/).length <= 4);
   const meanings = shown === "fr" && !drill && meaningList && hasMeaningList(frShown);
-  return { correct, extra, exact: drill, meanings };
+  // A lesson with exactFrench marks French typed exactly, as a drill.
+  return { correct, extra, exact: drill || (shown === "en" && !!L.exactFrench), meanings };
 }
 
 function accepted(correct, extra, exact, meanings = false) {

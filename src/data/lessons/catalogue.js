@@ -92,6 +92,13 @@ export function makeCatalogue({ lessons, meetingOrder = [], groups = [], moreTit
   // Whether the card is from a lesson whose pronouns must be typed exactly.
   const exactPronouns = (card) => !!lessonById(lessonIdOf(card))?.exactPronouns;
 
+  // Whether the card is from a lesson whose French answers must be typed
+  // exactly, as a drill is, apart from accents, capitals and punctuation
+  // (La négation: owner, 2026-12-17). A slip in one letter is wrong too,
+  // because the usual tolerance let through "Il ne m'écoute pas" for "Il ne
+  // m'écoute plus", "Je n'ai vu rien" and "Ils n'ont jamais eu des enfants".
+  const exactFrench = (card) => !!lessonById(lessonIdOf(card))?.exactFrench;
+
   // The line above a grammar card saying exactly what to type, or null.
   //
   // Only grammar cards get one: a word or phrase card is a translation, and its
@@ -109,5 +116,5 @@ export function makeCatalogue({ lessons, meetingOrder = [], groups = [], moreTit
     return lesson?.instructions?.[SECTIONS.get(k)] || null;
   }
 
-  return { LESSONS, LESSON_GROUPS, LESSONS_SHOWN, lessonById, lessonRank, lessonBackFor, lessonAlsoRight, exactPronouns, cardInstructionFor };
+  return { LESSONS, LESSON_GROUPS, LESSONS_SHOWN, lessonById, lessonRank, lessonBackFor, lessonAlsoRight, exactPronouns, exactFrench, cardInstructionFor };
 }

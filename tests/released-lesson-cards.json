@@ -16936,170 +16936,6 @@
     ],
     "negation": [
       {
-        "key": "1e8utwa",
-        "front": "Il m'a répondu → au négatif"
-      },
-      {
-        "key": "5eg9dn",
-        "front": "Je lui ai dit ça → au négatif"
-      },
-      {
-        "key": "1fgc8qc",
-        "front": "J'y vais la semaine prochaine → au négatif"
-      },
-      {
-        "key": "146lhr6",
-        "front": "Je me lève avant 10h → au négatif"
-      },
-      {
-        "key": "bmlf50",
-        "front": "Mon chef m'a envoyé un mail → au négatif"
-      },
-      {
-        "key": "1g53zpv",
-        "front": "pas, être parti → Je regrette de ___ plus tôt"
-      },
-      {
-        "key": "1xc0cj7",
-        "front": "jamais, m'appeler → Je lui ai dit de ___ le midi"
-      },
-      {
-        "key": "1dgsx94",
-        "front": "plus, faire ça → Il m'a demandé de ___"
-      },
-      {
-        "key": "1qejyud",
-        "front": "rien, jeter → Il est important de ___ ici"
-      },
-      {
-        "key": "qdcqzc",
-        "front": "personne, jamais → Il n'y a ___ ici"
-      },
-      {
-        "key": "8dizix",
-        "front": "rien, plus → Ils n'avaient ___ quand on est arrivés"
-      },
-      {
-        "key": "1p9x0rl",
-        "front": "Tu vas souvent au cinéma ? → Non, …"
-      },
-      {
-        "key": "kmbg30",
-        "front": "Il te parle souvent de ses enfants ? → Non, …"
-      },
-      {
-        "key": "13bwnp9",
-        "front": "Tu es déjà allé au Mozambique ? → Non, …"
-      },
-      {
-        "key": "seeca5",
-        "front": "Tu as déjà mangé des cuisses de grenouille ? → Non, …"
-      },
-      {
-        "key": "1y5kx88",
-        "front": "Son fils marche déjà ? → Non, …"
-      },
-      {
-        "key": "a7t176",
-        "front": "Tu lui as déjà dit ? → Non, …"
-      },
-      {
-        "key": "18ermd5",
-        "front": "Il est déjà sorti de chez lui ? → Non, …"
-      },
-      {
-        "key": "1db0hab",
-        "front": "Tu travailles encore chez L'Oréal ? → Non, …"
-      },
-      {
-        "key": "1k25vl4",
-        "front": "Il t'écoute encore ? → Non, …"
-      },
-      {
-        "key": "pxfleo",
-        "front": "Tu as encore des problèmes d'argent ? → Non, …"
-      },
-      {
-        "key": "1j4wqt9",
-        "front": "Vous vous voyez toujours tous les étés ? → Non, …"
-      },
-      {
-        "key": "1xrlr69",
-        "front": "Tu vois quelque chose ? → Non, …"
-      },
-      {
-        "key": "s9j2jz",
-        "front": "Tu as vu quelque chose ? → Non, …"
-      },
-      {
-        "key": "1ovws5y",
-        "front": "Vous avez fait quelque chose hier ? → Non, …"
-      },
-      {
-        "key": "1lmn9vy",
-        "front": "Tu te souviens de quelque chose ? → Non, …"
-      },
-      {
-        "key": "11xj72m",
-        "front": "Tout le monde a compris → avec personne"
-      },
-      {
-        "key": "1pvdm1",
-        "front": "Quelqu'un a répondu → avec personne"
-      },
-      {
-        "key": "1xkoqu4",
-        "front": "J'ai vu quelqu'un là-bas → avec personne"
-      },
-      {
-        "key": "4rn5ju",
-        "front": "J'ai parlé à quelqu'un → avec personne"
-      },
-      {
-        "key": "lgmecv",
-        "front": "Il y a quelqu'un au supermarché → avec personne"
-      },
-      {
-        "key": "1cvwtp9",
-        "front": "Il y a un problème → avec aucun"
-      },
-      {
-        "key": "1dhe9g0",
-        "front": "J'ai une idée → avec aucun"
-      },
-      {
-        "key": "1q6cnb0",
-        "front": "Un professeur a parlé → avec aucun"
-      },
-      {
-        "key": "1a70dbr",
-        "front": "Elle prend des médicaments → avec aucun"
-      },
-      {
-        "key": "1f19sod",
-        "front": "Tu as vu des tortues ? → Non, …"
-      },
-      {
-        "key": "e6mb49",
-        "front": "Tu as lu un livre de Victor Hugo ? → Non, …"
-      },
-      {
-        "key": "1nnqvhp",
-        "front": "du lait → Il n'y a plus ___ dans le frigo"
-      },
-      {
-        "key": "1cyc77g",
-        "front": "des enfants → Ils n'ont jamais eu ___"
-      },
-      {
-        "key": "f6rlih",
-        "front": "un film d'horreur → Elle n'a jamais vu ___"
-      },
-      {
-        "key": "2jdgup",
-        "front": "assez de citron → Tu n'as pas mis ___"
-      },
-      {
         "key": "1ekis4q",
         "front": "Margaux ne travaille plus ici"
       },
@@ -17118,6 +16954,158 @@
       {
         "key": "se68ll",
         "front": "Il n'a rien dit à personne"
+      },
+      {
+        "key": "s6fspz",
+        "front": "Il ne m'a pas répondu"
+      },
+      {
+        "key": "1uuch4",
+        "front": "Je ne lui ai pas dit ça"
+      },
+      {
+        "key": "13zcwwx",
+        "front": "Je n'y vais pas la semaine prochaine"
+      },
+      {
+        "key": "r1giun",
+        "front": "Je ne me lève pas avant 10h"
+      },
+      {
+        "key": "g3ghfb",
+        "front": "Mon chef ne m'a pas envoyé de mail"
+      },
+      {
+        "key": "semkwb",
+        "front": "Je regrette de ne pas être parti plus tôt"
+      },
+      {
+        "key": "19lvr57",
+        "front": "Je lui ai dit de ne jamais m'appeler le midi"
+      },
+      {
+        "key": "kvvmb4",
+        "front": "Il m'a demandé de ne plus faire ça"
+      },
+      {
+        "key": "w1zqbh",
+        "front": "Il est important de ne rien jeter ici"
+      },
+      {
+        "key": "kqu5vh",
+        "front": "Il n'y a jamais personne ici"
+      },
+      {
+        "key": "ci8aam",
+        "front": "Ils n'avaient plus rien quand on est arrivés"
+      },
+      {
+        "key": "ihtm46",
+        "front": "Je ne vais jamais au cinéma"
+      },
+      {
+        "key": "spwhbf",
+        "front": "Il ne me parle jamais de ses enfants"
+      },
+      {
+        "key": "ud43yq",
+        "front": "Je ne suis jamais allé au Mozambique"
+      },
+      {
+        "key": "1twsiuz",
+        "front": "Je n'ai jamais mangé de cuisses de grenouille"
+      },
+      {
+        "key": "lh9o5i",
+        "front": "Son fils ne marche pas encore"
+      },
+      {
+        "key": "k48vvg",
+        "front": "Je ne lui ai pas encore dit"
+      },
+      {
+        "key": "5qrz55",
+        "front": "Il n'est pas encore sorti de chez lui"
+      },
+      {
+        "key": "7g1lhf",
+        "front": "Je ne travaille plus chez L'Oréal"
+      },
+      {
+        "key": "1yh92vi",
+        "front": "Il ne m'écoute plus"
+      },
+      {
+        "key": "10u7aig",
+        "front": "Je n'ai plus de problèmes d'argent"
+      },
+      {
+        "key": "en9m1n",
+        "front": "On ne se voit plus tous les étés"
+      },
+      {
+        "key": "rub06",
+        "front": "Je ne vois rien"
+      },
+      {
+        "key": "131ldjg",
+        "front": "Je n'ai rien vu"
+      },
+      {
+        "key": "1ifb1v0",
+        "front": "Je ne me souviens de rien"
+      },
+      {
+        "key": "1vvxb42",
+        "front": "Personne n'a compris"
+      },
+      {
+        "key": "1iu6ncn",
+        "front": "Je n'ai vu personne là-bas"
+      },
+      {
+        "key": "19g4r05",
+        "front": "Je n'ai parlé à personne"
+      },
+      {
+        "key": "yu2xsc",
+        "front": "Il n'y a personne au supermarché"
+      },
+      {
+        "key": "1wnuhz2",
+        "front": "Il n'y a aucun problème"
+      },
+      {
+        "key": "iuat5b",
+        "front": "Je n'ai aucune idée"
+      },
+      {
+        "key": "14g4v5p",
+        "front": "Aucun professeur n'a parlé"
+      },
+      {
+        "key": "1xvzaay",
+        "front": "Elle ne prend aucun médicament"
+      },
+      {
+        "key": "1t24u9e",
+        "front": "Je n'en ai vu aucune"
+      },
+      {
+        "key": "1scgkzy",
+        "front": "Il n'y a plus de lait dans le frigo"
+      },
+      {
+        "key": "1ukoivw",
+        "front": "Ils n'ont jamais eu d'enfants"
+      },
+      {
+        "key": "adcv7k",
+        "front": "Elle n'a jamais vu de film d'horreur"
+      },
+      {
+        "key": "g1bm82",
+        "front": "Tu n'as pas mis assez de citron"
       }
     ],
     "pronomen": [
@@ -22376,6 +22364,172 @@
       {
         "key": "qjvy8e",
         "front": "Il y a du sel sur la table ? → Non, …"
+      }
+    ],
+    "negation": [
+      {
+        "key": "1e8utwa",
+        "front": "Il m'a répondu → au négatif"
+      },
+      {
+        "key": "5eg9dn",
+        "front": "Je lui ai dit ça → au négatif"
+      },
+      {
+        "key": "1fgc8qc",
+        "front": "J'y vais la semaine prochaine → au négatif"
+      },
+      {
+        "key": "146lhr6",
+        "front": "Je me lève avant 10h → au négatif"
+      },
+      {
+        "key": "bmlf50",
+        "front": "Mon chef m'a envoyé un mail → au négatif"
+      },
+      {
+        "key": "1g53zpv",
+        "front": "pas, être parti → Je regrette de ___ plus tôt"
+      },
+      {
+        "key": "1xc0cj7",
+        "front": "jamais, m'appeler → Je lui ai dit de ___ le midi"
+      },
+      {
+        "key": "1dgsx94",
+        "front": "plus, faire ça → Il m'a demandé de ___"
+      },
+      {
+        "key": "1qejyud",
+        "front": "rien, jeter → Il est important de ___ ici"
+      },
+      {
+        "key": "qdcqzc",
+        "front": "personne, jamais → Il n'y a ___ ici"
+      },
+      {
+        "key": "8dizix",
+        "front": "rien, plus → Ils n'avaient ___ quand on est arrivés"
+      },
+      {
+        "key": "1p9x0rl",
+        "front": "Tu vas souvent au cinéma ? → Non, …"
+      },
+      {
+        "key": "kmbg30",
+        "front": "Il te parle souvent de ses enfants ? → Non, …"
+      },
+      {
+        "key": "13bwnp9",
+        "front": "Tu es déjà allé au Mozambique ? → Non, …"
+      },
+      {
+        "key": "seeca5",
+        "front": "Tu as déjà mangé des cuisses de grenouille ? → Non, …"
+      },
+      {
+        "key": "1y5kx88",
+        "front": "Son fils marche déjà ? → Non, …"
+      },
+      {
+        "key": "a7t176",
+        "front": "Tu lui as déjà dit ? → Non, …"
+      },
+      {
+        "key": "18ermd5",
+        "front": "Il est déjà sorti de chez lui ? → Non, …"
+      },
+      {
+        "key": "1db0hab",
+        "front": "Tu travailles encore chez L'Oréal ? → Non, …"
+      },
+      {
+        "key": "1k25vl4",
+        "front": "Il t'écoute encore ? → Non, …"
+      },
+      {
+        "key": "pxfleo",
+        "front": "Tu as encore des problèmes d'argent ? → Non, …"
+      },
+      {
+        "key": "1j4wqt9",
+        "front": "Vous vous voyez toujours tous les étés ? → Non, …"
+      },
+      {
+        "key": "1xrlr69",
+        "front": "Tu vois quelque chose ? → Non, …"
+      },
+      {
+        "key": "s9j2jz",
+        "front": "Tu as vu quelque chose ? → Non, …"
+      },
+      {
+        "key": "1ovws5y",
+        "front": "Vous avez fait quelque chose hier ? → Non, …"
+      },
+      {
+        "key": "1lmn9vy",
+        "front": "Tu te souviens de quelque chose ? → Non, …"
+      },
+      {
+        "key": "11xj72m",
+        "front": "Tout le monde a compris → avec personne"
+      },
+      {
+        "key": "1pvdm1",
+        "front": "Quelqu'un a répondu → avec personne"
+      },
+      {
+        "key": "1xkoqu4",
+        "front": "J'ai vu quelqu'un là-bas → avec personne"
+      },
+      {
+        "key": "4rn5ju",
+        "front": "J'ai parlé à quelqu'un → avec personne"
+      },
+      {
+        "key": "lgmecv",
+        "front": "Il y a quelqu'un au supermarché → avec personne"
+      },
+      {
+        "key": "1cvwtp9",
+        "front": "Il y a un problème → avec aucun"
+      },
+      {
+        "key": "1dhe9g0",
+        "front": "J'ai une idée → avec aucun"
+      },
+      {
+        "key": "1q6cnb0",
+        "front": "Un professeur a parlé → avec aucun"
+      },
+      {
+        "key": "1a70dbr",
+        "front": "Elle prend des médicaments → avec aucun"
+      },
+      {
+        "key": "1f19sod",
+        "front": "Tu as vu des tortues ? → Non, …"
+      },
+      {
+        "key": "e6mb49",
+        "front": "Tu as lu un livre de Victor Hugo ? → Non, …"
+      },
+      {
+        "key": "1nnqvhp",
+        "front": "du lait → Il n'y a plus ___ dans le frigo"
+      },
+      {
+        "key": "1cyc77g",
+        "front": "des enfants → Ils n'ont jamais eu ___"
+      },
+      {
+        "key": "f6rlih",
+        "front": "un film d'horreur → Elle n'a jamais vu ___"
+      },
+      {
+        "key": "2jdgup",
+        "front": "assez de citron → Tu n'as pas mis ___"
       }
     ]
   }

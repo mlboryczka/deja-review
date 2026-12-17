@@ -843,7 +843,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   const storeId = course.store(user?.id);
   // The course's lessons. The same object on every render, so it never
   // changes a hook's dependencies.
-  const { LESSONS, LESSON_GROUPS, LESSON_STAGES, lessonById, lessonRank, cardInstructionFor, lessonBackFor, lessonAlsoRight, exactPronouns } = catalogueFor(course.id);
+  const { LESSONS, LESSON_GROUPS, LESSON_STAGES, lessonById, lessonRank, cardInstructionFor, lessonBackFor, lessonAlsoRight, exactPronouns, exactFrench } = catalogueFor(course.id);
   // The browser voice reads this course's language.
   setSpeechLanguage(course.speech);
   const { progress, loaded: progressLoaded, updateCard, resetAll: resetAllProgress } = useProgress(user, { table: tbl("card_progress"), store: storeId });
@@ -3182,7 +3182,10 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     const exactWords = !spanish ? null : card.shownDir === "en" ? SPANISH_EXACT : ENGLISH_EXACT;
     // A lesson about pronouns has them marked exactly, both ways round.
     const pronouns = !spanish && !drill && exactPronouns(card) ? (card.shownDir === "fr" ? "en" : "fr") : null;
-    const result = matchAnswer(typedAnswer, correctText, extraAlts, { exact: drill, meanings, articles, accents, exactWords, pronouns });
+    // A lesson whose French must be exact (La négation) marks French typed
+    // as a drill is marked.
+    const exact = drill || (!spanish && card.shownDir === "en" && exactFrench(card));
+    const result = matchAnswer(typedAnswer, correctText, extraAlts, { exact, meanings, articles, accents, exactWords, pronouns });
     return result.match ? (result.close ? "close" : "correct")
       : result.wrongAccent ? "wrongAccent"
       : result.wrongArticle ? "wrongArticle"

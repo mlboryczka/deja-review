@@ -754,6 +754,22 @@ console.log("\n  marking — Spanish articles and ¿ ¡, French unchanged");
      ok("Hier je l'ai appelé", "Je l'ai appelé hier", inFr) && ok("J’adore ca", "J'adore ça", inFr));
   ck("typed in English too: him is not her", !ok("I know him well", "I know her well", inEn) && ok("I know her wel", "I know her well", inEn) &&
      ok("Ill lend it to you latr", "I'll lend it to you later (the book, tu, future tense)", inEn));
+  // La négation (owner, 2026-12-17): its French is marked exactly, as a
+  // drill is, so a wrong negative word, order or article is wrong, and only
+  // accents, capitals and punctuation are forgiven.
+  {
+    const { FRENCH } = await import("../../src/data/lessons/byCourse.js").then((m) => ({ FRENCH: m.catalogueFor("fr") }));
+    const negCard = { source: lessonSource("negation", lessonCardKey("Il ne m'écoute plus")) };
+    const pronCard = { source: lessonSource("pronoms", lessonCardKey(FRENCH_LESSONS.find((l) => l.id === "pronoms").cards[0][0])) };
+    ck("La négation asks for exact French; Les pronoms doesn't", FRENCH.exactFrench(negCard) === true && FRENCH.exactFrench(pronCard) === false);
+    const ex = { exact: true, articles: "fr", pronouns: "fr" };
+    ck("so the usual tolerance's slips through are wrong there",
+       !ok("Il ne m'écoute pas", "Il ne m'écoute plus", ex) && !ok("Je n'ai vu rien", "Je n'ai rien vu", ex) &&
+       !ok("Ils n'ont jamais eu des enfants", "Ils n'ont jamais eu d'enfants", ex) && !ok("Je n'ai aucun idée", "Je n'ai aucune idée", ex) &&
+       ok("Il ne m'écoute pas", "Il ne m'écoute plus"));
+    ck("but accents, capitals and punctuation are still forgiven", ok("je ne vais jamais au cinema.", "Je ne vais jamais au cinéma", ex));
+    ck("the app marks French typed on such a lesson exactly", /drill \|\| \(!spanish && card\.shownDir === "en" && exactFrench\(card\)\)/.test(readFileSync(new URL("../../src/FlashcardApp.jsx", import.meta.url), "utf8")));
+  }
   // The owner, 2026-11-29: "any card that asks for american should accept
   // either spanish translation".
   const { withSameWords } = await import("../../src/lib/spanishSameWords.js");

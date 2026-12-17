@@ -2697,7 +2697,7 @@ in `index.js` is the catalogue. There are thirty-four lessons.
   (49 cards), La voie passive (29 cards), Les pronoms relatifs (40 cards),
   Le subjonctif présent (52 cards), Le subjonctif passé (35 cards),
   La condition (38 cards), Communication (48 cards), Les démonstratifs
-  (43 cards), La négation (46 cards), Le pronom EN (38 cards) and
+  (43 cards), La négation (43 cards), Le pronom EN (38 cards) and
   Les pronoms (34 cards).
 - One, Adjectif ou adverbe ? (81 cards), was written for the app.
 - Twenty are her beginner Leçons 1 to 20, which the app titles in English
@@ -3094,8 +3094,14 @@ the same way.
 - Typo tolerance on a phrase card lets "Je suis né cette année" pass for
   "… cette année-là", and "personne jamais" pass for "jamais personne". So
   those points have exact choice cards.
-- In La négation, only the cards from her exercise 1 accept an answer
-  without ne, as her sheet allows. The rest need ne.
+- **La négation was rebuilt the same way on 2026-12-17** (owner). 38 short
+  sentences replaced its 41 drill cards, and 3 cards were dropped as repeats
+  of another card. Its French is marked exactly (`exactFrench`), apart from
+  accents, capitals and punctuation, because the usual tolerance passed a
+  wrong negative word, order or article ("Il ne m'écoute pas" for "… plus").
+  A French typo is therefore wrong there too.
+- In La négation, only the five sentences from her exercise 1 accept an
+  answer without ne, as her sheet allows. The rest need ne.
 - Long French in the first column of a notes table doesn't wrap, and it
   pushes the English out of the panel. So before-and-after examples are
   three-column tables, and their short "after" column is the bold one.

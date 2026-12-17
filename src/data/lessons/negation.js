@@ -5,6 +5,31 @@
 // lessons, in no stage (owner, 2026-11-13). She has no answer key for it:
 // every answer here was written for the app and checked.
 //
+// THE CARDS (rebuilt 2026-12-17, owner: "Yes, replace the 41"). The owner
+// rejected Les pronoms' drill cards on 2026-12-15, and the same shapes made
+// up 41 of this lesson's 46 cards: rewrite "→ au négatif", answer a
+// question "→ Non, …", fill a gap from cue words. Each became the plain
+// sentence it asked for, asked both ways, with one English translation on
+// the card and the other right answers in ALSO_RIGHT. No student had
+// answered any of the 41. Three were dropped as repeats of another card:
+// "Vous avez fait quelque chose hier ? → Non, …" (rien before the past
+// participle, as "Je n'ai rien vu"), "Quelqu'un a répondu → avec personne"
+// (as "Personne n'a compris") and "Tu as lu un livre de Victor Hugo ? →
+// Non, …" (en … aucun, as "Je n'en ai vu aucune").
+//
+// MARKING. The lesson sets `exactFrench`: French typed must be one of the
+// listed answers, apart from accents, capitals and punctuation, as the
+// drills were. The usual tolerance passed 23 of 300 answers with one
+// negative word swapped ("Il ne m'écoute pas" for "… plus"), the wrong order
+// ("Je n'ai vu rien"), the wrong article ("des enfants") and "aucun idée".
+// `exactPronouns` holds too. English typed keeps the usual tolerance.
+//
+// NE OR NO NE. Her ex. 1 lets the student leave out ne, so its five
+// sentences (section "pasphrases") accept that. Section names end in
+// "phrases" so the lesson test counts every card as a sentence. Everywhere else ne is required.
+//
+// The earlier history of the lesson, below, describes the drill cards.
+//
 // Each entry is [front, back, category, section].
 //
 // Card shapes:
@@ -90,67 +115,94 @@
 //   - Use: "ne becomes n' before a vowel or h".
 //   - Un, du, des: "after être they stay".
 
+// Other right answers, counted without being shown: the card shows one
+// translation each way (as in Les pronoms).
+export const ALSO_RIGHT = {
+  "Il ne m'a pas répondu": {fr: ["Il m'a pas répondu"]},
+  "Je ne lui ai pas dit ça": {en: ["I didn't tell her that"], fr: ["Je lui ai pas dit ça", "Je ne lui ai pas dit cela", "Je lui ai pas dit cela"]},
+  "Je n'y vais pas la semaine prochaine": {fr: ["J'y vais pas la semaine prochaine", "Je ne vais pas y aller la semaine prochaine", "Je vais pas y aller la semaine prochaine"]},
+  "Je ne me lève pas avant 10h": {en: ["I don't get up before 10 am", "I don't get up before ten"], fr: ["Je me lève pas avant 10h", "Je ne me lève pas avant 10 h", "Je me lève pas avant 10 h", "Je ne me lève pas avant dix heures"]},
+  "Mon chef ne m'a pas envoyé de mail": {en: ["My boss didn't send me an e-mail", "My boss didn't email me"], fr: ["Mon chef m'a pas envoyé de mail", "Mon chef ne m'a pas envoyé d'e-mail", "Mon chef ne m'a pas envoyé de courriel"]},
+  "Je regrette de ne pas être parti plus tôt": {en: ["I regret not having left earlier", "I regret not leaving sooner"], fr: ["Je regrette de ne pas être partie plus tôt", "Je regrette de n'être pas parti plus tôt", "Je regrette de n'être pas partie plus tôt"]},
+  "Je lui ai dit de ne jamais m'appeler le midi": {en: ["I told her never to call me at lunchtime"]},
+  "Il m'a demandé de ne plus faire ça": {en: ["He asked me to stop doing that"], fr: ["Il m'a demandé de ne plus faire cela"]},
+  "Il est important de ne rien jeter ici": {fr: ["C'est important de ne rien jeter ici"]},
+  "Ils n'avaient plus rien quand on est arrivés": {fr: ["Ils n'avaient plus rien quand nous sommes arrivés", "Ils n'avaient plus rien quand on est arrivé", "Ils n'avaient plus rien quand on est arrivées"]},
+  "Je ne vais jamais au cinéma": {en: ["I never go to the movies"]},
+  "Je ne suis jamais allé au Mozambique": {fr: ["Je ne suis jamais allée au Mozambique"]},
+  "Je n'ai jamais mangé de cuisses de grenouille": {en: ["I've never eaten frog legs", "I have never eaten frogs' legs"], fr: ["Je n'ai jamais mangé de cuisses de grenouilles"]},
+  "Son fils ne marche pas encore": {en: ["Her son isn't walking yet", "His son can't walk yet"]},
+  "Je ne lui ai pas encore dit": {en: ["I haven't told her yet"], fr: ["Je ne le lui ai pas encore dit"]},
+  "Il n'est pas encore sorti de chez lui": {fr: ["Il n'est pas encore sorti de sa maison"]},
+  "Je n'ai plus de problèmes d'argent": {fr: ["Je n'ai plus de problème d'argent"]},
+  "On ne se voit plus tous les étés": {fr: ["Nous ne nous voyons plus tous les étés"]},
+  "Je ne vois rien": {en: ["I don't see anything", "I see nothing"], fr: ["Je ne peux rien voir"]},
+  "Je ne me souviens de rien": {fr: ["Je ne me rappelle rien", "Je ne me rappelle de rien"]},
+  "Je n'ai parlé à personne": {fr: ["Je n'ai parlé avec personne"]},
+  "Il n'y a aucun problème": {en: ["There's no problem"]},
+  "Aucun professeur n'a parlé": {en: ["No teacher talked"]},
+  "Il n'y a plus de lait dans le frigo": {en: ["There's no milk left in the fridge"], fr: ["Il n'y a plus de lait dans le réfrigérateur"]},
+  "Elle n'a jamais vu de film d'horreur": {fr: ["Elle n'a jamais vu de films d'horreur"]},
+};
+
 export const CARDS = [
-  // ── Ne … pas, with pronouns (her ex. 1): ne may be left out, as she allows
-  ["Il m'a répondu → au négatif", "Il ne m'a pas répondu / Il m'a pas répondu", "G", "pas"],
-  ["Je lui ai dit ça → au négatif", "Je ne lui ai pas dit ça / Je lui ai pas dit ça", "G", "pas"],
-  ["J'y vais la semaine prochaine → au négatif", "Je n'y vais pas la semaine prochaine / J'y vais pas la semaine prochaine", "G", "pas"],
-  ["Je me lève avant 10h → au négatif", "Je ne me lève pas avant 10h / Je me lève pas avant 10h / Je ne me lève pas avant 10 h / Je me lève pas avant 10 h", "G", "pas"],
-  ["Mon chef m'a envoyé un mail → au négatif", "Mon chef ne m'a pas envoyé de mail / Mon chef m'a pas envoyé de mail", "G", "pas"],
+  // ── Ne … pas, with a pronoun, or un becoming de (her ex. 1)
+  ["Il ne m'a pas répondu", "He didn't answer me", "E", "pasphrases"],
+  ["Je ne lui ai pas dit ça", "I didn't tell him that", "E", "pasphrases"],
+  ["Je n'y vais pas la semaine prochaine", "I'm not going there next week", "E", "pasphrases"],
+  ["Je ne me lève pas avant 10h", "I don't get up before 10", "E", "pasphrases"],
+  ["Mon chef ne m'a pas envoyé de mail", "My boss didn't send me an email", "E", "pasphrases"],
 
-  // ── Ne pas + infinitive (her lesson and ex. 1)
-  ["pas, être parti → Je regrette de ___ plus tôt", "ne pas être parti / n'être pas parti", "G", "infinitive"],
-  ["jamais, m'appeler → Je lui ai dit de ___ le midi", "ne jamais m'appeler", "G", "infinitive"],
-  ["plus, faire ça → Il m'a demandé de ___", "ne plus faire ça", "G", "infinitive"],
-  ["rien, jeter → Il est important de ___ ici", "ne rien jeter", "G", "infinitive"],
+  // ── Ne pas, ne jamais, ne plus, ne rien before an infinitive (her lesson and ex. 1)
+  ["Je regrette de ne pas être parti plus tôt", "I regret not leaving earlier", "E", "infinitivephrases"],
+  ["Je lui ai dit de ne jamais m'appeler le midi", "I told him never to call me at lunchtime", "E", "infinitivephrases"],
+  ["Il m'a demandé de ne plus faire ça", "He asked me not to do that anymore", "E", "infinitivephrases"],
+  ["Il est important de ne rien jeter ici", "It's important not to throw anything away here", "E", "infinitivephrases"],
 
-  // ── Two negative words, in order (her lesson's examples)
-  ["personne, jamais → Il n'y a ___ ici", "jamais personne", "G", "together"],
-  ["rien, plus → Ils n'avaient ___ quand on est arrivés", "plus rien", "G", "together"],
+  // ── Two negative words, in order (her lesson)
+  ["Il n'y a jamais personne ici", "There's never anyone here", "E", "togetherphrases"],
+  ["Ils n'avaient plus rien quand on est arrivés", "They had nothing left when we arrived", "E", "togetherphrases"],
 
   // ── Jamais (her ex. 2)
-  ["Tu vas souvent au cinéma ? → Non, …", "Non, je ne vais jamais au cinéma / Je ne vais jamais au cinéma / Non, je n'y vais jamais / Je n'y vais jamais", "G", "jamais"],
-  ["Il te parle souvent de ses enfants ? → Non, …", "Non, il ne me parle jamais de ses enfants / Il ne me parle jamais de ses enfants / Non, il ne m'en parle jamais / Il ne m'en parle jamais", "G", "jamais"],
-  ["Tu es déjà allé au Mozambique ? → Non, …", "Non, je ne suis jamais allé au Mozambique / Non, je ne suis jamais allée au Mozambique / Je ne suis jamais allé au Mozambique / Je ne suis jamais allée au Mozambique / Non, je n'y suis jamais allé / Non, je n'y suis jamais allée / Je n'y suis jamais allé / Je n'y suis jamais allée", "G", "jamais"],
-  ["Tu as déjà mangé des cuisses de grenouille ? → Non, …", "Non, je n'ai jamais mangé de cuisses de grenouille / Je n'ai jamais mangé de cuisses de grenouille / Non, je n'en ai jamais mangé / Je n'en ai jamais mangé", "G", "jamais"],
+  ["Je ne vais jamais au cinéma", "I never go to the cinema", "E", "jamaisphrases"],
+  ["Il ne me parle jamais de ses enfants", "He never talks to me about his children", "E", "jamaisphrases"],
+  ["Je ne suis jamais allé au Mozambique", "I've never been to Mozambique", "E", "jamaisphrases"],
+  ["Je n'ai jamais mangé de cuisses de grenouille", "I've never eaten frogs' legs", "E", "jamaisphrases"],
 
   // ── Pas encore (her ex. 3)
-  ["Son fils marche déjà ? → Non, …", "Non, il ne marche pas encore / Non, son fils ne marche pas encore / Il ne marche pas encore / Son fils ne marche pas encore", "G", "pasencore"],
-  ["Tu lui as déjà dit ? → Non, …", "Non, je ne lui ai pas encore dit / Je ne lui ai pas encore dit / Non, je ne le lui ai pas encore dit / Je ne le lui ai pas encore dit", "G", "pasencore"],
-  ["Il est déjà sorti de chez lui ? → Non, …", "Non, il n'est pas encore sorti de chez lui / Il n'est pas encore sorti de chez lui / Non, il n'est pas encore sorti / Il n'est pas encore sorti", "G", "pasencore"],
+  ["Son fils ne marche pas encore", "His son isn't walking yet", "E", "pasencorephrases"],
+  ["Je ne lui ai pas encore dit", "I haven't told him yet", "E", "pasencorephrases"],
+  ["Il n'est pas encore sorti de chez lui", "He hasn't left his house yet", "E", "pasencorephrases"],
 
   // ── Plus (her ex. 4)
-  ["Tu travailles encore chez L'Oréal ? → Non, …", "Non, je ne travaille plus chez L'Oréal / Je ne travaille plus chez L'Oréal / Non, je n'y travaille plus / Je n'y travaille plus", "G", "plus"],
-  ["Il t'écoute encore ? → Non, …", "Non, il ne m'écoute plus / Il ne m'écoute plus", "G", "plus"],
-  ["Tu as encore des problèmes d'argent ? → Non, …", "Non, je n'ai plus de problèmes d'argent / Non, je n'ai plus de problème d'argent / Je n'ai plus de problèmes d'argent / Je n'ai plus de problème d'argent / Non, je n'en ai plus / Je n'en ai plus", "G", "plus"],
-  ["Vous vous voyez toujours tous les étés ? → Non, …", "Non, nous ne nous voyons plus tous les étés / Non, on ne se voit plus tous les étés / Nous ne nous voyons plus tous les étés / On ne se voit plus tous les étés", "G", "plus"],
+  ["Je ne travaille plus chez L'Oréal", "I don't work at L'Oréal anymore", "E", "plusphrases"],
+  ["Il ne m'écoute plus", "He doesn't listen to me anymore", "E", "plusphrases"],
+  ["Je n'ai plus de problèmes d'argent", "I don't have money problems anymore", "E", "plusphrases"],
+  ["On ne se voit plus tous les étés", "We don't see each other every summer anymore", "E", "plusphrases"],
 
   // ── Rien (her ex. 5)
-  ["Tu vois quelque chose ? → Non, …", "Non, je ne vois rien / Je ne vois rien", "G", "rien"],
-  ["Tu as vu quelque chose ? → Non, …", "Non, je n'ai rien vu / Je n'ai rien vu", "G", "rien"],
-  ["Vous avez fait quelque chose hier ? → Non, …", "Non, nous n'avons rien fait hier / Non, on n'a rien fait hier / Non, je n'ai rien fait hier / Nous n'avons rien fait hier / On n'a rien fait hier / Je n'ai rien fait hier", "G", "rien"],
-  ["Tu te souviens de quelque chose ? → Non, …", "Non, je ne me souviens de rien / Je ne me souviens de rien", "G", "rien"],
+  ["Je ne vois rien", "I can't see anything", "E", "rienphrases"],
+  ["Je n'ai rien vu", "I didn't see anything", "E", "rienphrases"],
+  ["Je ne me souviens de rien", "I don't remember anything", "E", "rienphrases"],
 
-  // ── Personne (her ex. 8, from her English)
-  ["Tout le monde a compris → avec personne", "Personne n'a compris", "G", "personne"],
-  ["Quelqu'un a répondu → avec personne", "Personne n'a répondu", "G", "personne"],
-  ["J'ai vu quelqu'un là-bas → avec personne", "Je n'ai vu personne là-bas", "G", "personne"],
-  ["J'ai parlé à quelqu'un → avec personne", "Je n'ai parlé à personne", "G", "personne"],
-  ["Il y a quelqu'un au supermarché → avec personne", "Il n'y a personne au supermarché", "G", "personne"],
+  // ── Personne (her ex. 8)
+  ["Personne n'a compris", "Nobody understood", "E", "personnephrases"],
+  ["Je n'ai vu personne là-bas", "I didn't see anyone there", "E", "personnephrases"],
+  ["Je n'ai parlé à personne", "I didn't talk to anyone", "E", "personnephrases"],
+  ["Il n'y a personne au supermarché", "There's nobody at the supermarket", "E", "personnephrases"],
 
-  // ── Aucun (her ex. 9, from her English)
-  ["Il y a un problème → avec aucun", "Il n'y a aucun problème", "G", "aucun"],
-  ["J'ai une idée → avec aucun", "Je n'ai aucune idée", "G", "aucun"],
-  ["Un professeur a parlé → avec aucun", "Aucun professeur n'a parlé", "G", "aucun"],
-  ["Elle prend des médicaments → avec aucun", "Elle ne prend aucun médicament", "G", "aucun"],
-  ["Tu as vu des tortues ? → Non, …", "Non, je n'en ai vu aucune / Je n'en ai vu aucune", "G", "aucunen"],
-  ["Tu as lu un livre de Victor Hugo ? → Non, …", "Non, je n'en ai lu aucun / Je n'en ai lu aucun", "G", "aucunen"],
+  // ── Aucun, and en … aucun (her ex. 9)
+  ["Il n'y a aucun problème", "There's no problem at all", "E", "aucunphrases"],
+  ["Je n'ai aucune idée", "I have no idea", "E", "aucunphrases"],
+  ["Aucun professeur n'a parlé", "No teacher spoke", "E", "aucunphrases"],
+  ["Elle ne prend aucun médicament", "She doesn't take any medication (with aucun)", "E", "aucunphrases"],
+  ["Je n'en ai vu aucune", "I didn't see any (turtles, with aucun)", "E", "aucunphrases"],
 
-  // ── Un, du, des → de, but beaucoup de and assez de stay (her Remarque 2 and ex. 7)
-  ["du lait → Il n'y a plus ___ dans le frigo", "de lait", "G", "articles"],
-  ["des enfants → Ils n'ont jamais eu ___", "d'enfants", "G", "articles"],
-  ["un film d'horreur → Elle n'a jamais vu ___", "de film d'horreur / de films d'horreur", "G", "articles"],
-  ["assez de citron → Tu n'as pas mis ___", "assez de citron", "G", "articles"],
+  // ── Un, du, des → de, but assez de stays (her Remarque 2 and ex. 7)
+  ["Il n'y a plus de lait dans le frigo", "There's no more milk in the fridge", "E", "articlesphrases"],
+  ["Ils n'ont jamais eu d'enfants", "They never had children", "E", "articlesphrases"],
+  ["Elle n'a jamais vu de film d'horreur", "She's never seen a horror film", "E", "articlesphrases"],
+  ["Tu n'as pas mis assez de citron", "You didn't put in enough lemon (tu)", "E", "articlesphrases"],
 
   // ── Her sentences, both ways round (ex. 6, 7 and 10, and her lesson)
   ["Margaux ne travaille plus ici", "Margaux doesn't work here anymore / Margaux no longer works here / Margaux does not work here anymore / Margaux doesn't work here any more / Margaux doesn't work here any longer", "E", "phrases"],
@@ -298,24 +350,12 @@ export const LESSON = {
   source: "LFL METHOD by Laura Caufour",
   cards: CARDS,
   notes: NOTES,
+  alsoRight: ALSO_RIGHT,
+  exactPronouns: true,
+  exactFrench: true,
   // The order a student meets NEW cards in (reviews are FSRS's), as the
   // notes tabs run, her sentences last.
-  teachingOrder: ["pas", "infinitive", "jamais", "pasencore", "plus", "rien", "together", "personne", "aucun", "aucunen", "articles", "phrases"],
-  // The line shown above a grammar card saying what to type (see
-  // src/lib/cardInstruction.js).
-  instructions: {
-    pas: "Make this sentence negative",
-    infinitive: "Fill the gap with the verb given, made negative with the word given",
-    jamais: "Answer no in a full sentence, with jamais",
-    pasencore: "Answer no in a full sentence, with pas encore",
-    plus: "Answer no in a full sentence, with plus",
-    rien: "Answer no in a full sentence, with rien",
-    together: "Fill the gap with the words given, in the right order",
-    personne: "Make this sentence negative with personne",
-    aucun: "Make this sentence negative with aucun or aucune",
-    aucunen: "Answer no in a full sentence, with en and aucun or aucune",
-    articles: "Fill the gap with the words given, in the form that fits after the negative",
-  },
+  teachingOrder: ["pasphrases", "infinitivephrases", "jamaisphrases", "pasencorephrases", "plusphrases", "rienphrases", "togetherphrases", "personnephrases", "aucunphrases", "articlesphrases", "phrases"],
 };
 
 export default LESSON;
