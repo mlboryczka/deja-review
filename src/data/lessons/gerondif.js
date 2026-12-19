@@ -10,19 +10,20 @@
 //
 // Card shapes:
 //   "regarder → en ___" / "regardant / en regardant"      the -ant form, with or without en
-//   "lire → Elle s'est endormie ___ son livre" / "en lisant"   en + -ant in her sentence
-//   "ne pas essayer → C'est ___ qu'on est sûr d'échouer" / "en n'essayant pas"
-//   "se lever → Je les prends toujours ___" / "en me levant"
-//   "la voir → Il est tombé amoureux ___ …" / "en la voyant"
 //   "Elle parle toujours en dormant" / "She always talks in her sleep"   both ways round
 //
-// WHY THE GAPS ARE ARROW CARDS. Phrase cards are marked with typo tolerance,
-// which would forgive this lesson's mistakes: "en regarder", "en finisant",
-// "en ne essayant pas", "en se levant" for "en me levant". On an arrow card
-// the answer is marked exactly (accents aside), so each of those is wrong.
-// Every gap gives the verb as a cue in front of the arrow, never in
-// brackets: the panel's prompt cleaner takes out a bracket that repeats a
-// word of the answer.
+// THE SENTENCES (rebuilt 2026-12-19, owner: "Yes, replace the 22"). 22 cards
+// gave the verb and asked for the gap in a sentence ("lire → Elle s'est
+// endormie ___ son livre"). Each is now its whole sentence, asked both ways,
+// with one English translation on the card and the other right answers in
+// ALSO_RIGHT. The 12 -ant form cards stay: they ask for one verb form, like
+// "aller (présent) → je", and only they drill étant, ayant and sachant.
+// Section names end in "phrases" so the lesson test counts them as sentences.
+//
+// MARKING. `exactFrench`: French typed must be one of the listed answers,
+// apart from accents, capitals and punctuation. The usual tolerance passed
+// 51 of 93 wrong answers tried: "en lire", "en ne essayant pas", "en se
+// levant" for "en me levant". English typed keeps the usual tolerance.
 //
 // WHAT WAS SAMPLED, AND WHAT WAS LEFT:
 //   - Her table of -ant forms: one card per kind of form: regarder and
@@ -39,7 +40,7 @@
 //   - Ex. 1 asks for an English translation and whether the gérondif says
 //     "at the same time" or "how". The translation is the phrase cards; the
 //     label is not a card, since naming it is reciting a rule.
-//   - Ex. 2 and 3: gap cards from her sentences, sorted by what they test
+//   - Ex. 2 and 3: cards from her sentences, sorted by what they test
 //     (same time, how, negative, verbs with se, pronouns), and seven of her
 //     sentences as phrase cards.
 //   - Left out: ex. 3 nos. 2, 6 and 12, whose answers use réaliser for
@@ -90,6 +91,23 @@
 //     l'entendant), and a verb with se takes the person's me, te, se, nous
 //     or vous (en me réveillant, en t'habillant, en vous parlant).
 
+// Other right answers, counted without being shown on the card.
+export const ALSO_RIGHT = {
+  "Il est arrivé en courant parce qu'il était en retard": {en: ["He arrived running because he was late"]},
+  "Tu peux laisser la clé là-bas en partant ?": {fr: ["Est-ce que tu peux laisser la clé là-bas en partant ?", "Peux-tu laisser la clé là-bas en partant ?"]},
+  "Il est très dangereux de regarder son téléphone en conduisant": {fr: ["C'est très dangereux de regarder son téléphone en conduisant", "Il est très dangereux de regarder ton téléphone en conduisant", "C'est très dangereux de regarder ton téléphone en conduisant"]},
+  "Ferme la porte en sortant": {en: ["Close the door on your way out", "Shut the door when you go out"]},
+  "Elle est devenue riche en travaillant avec son père": {en: ["She became rich by working with her father"]},
+  "On a découvert ce petit restaurant en cherchant autre chose": {en: ["We discovered this little restaurant while looking for something else"], fr: ["Nous avons découvert ce petit restaurant en cherchant autre chose"]},
+  "C'est en ne faisant rien qu'on a laissé le problème empirer": {fr: ["C'est en ne faisant rien que nous avons laissé le problème empirer"]},
+  "Tu te brosses les dents en t'habillant ?": {en: ["Do you brush your teeth while you get dressed?"], fr: ["Est-ce que tu te brosses les dents en t'habillant ?", "Te brosses-tu les dents en t'habillant ?"]},
+  "Vous avez compris ça en vous parlant ?": {en: ["Did you understand that by talking to each other?"], fr: ["Est-ce que vous avez compris ça en vous parlant ?", "Vous avez compris cela en vous parlant ?", "Est-ce que vous avez compris cela en vous parlant ?"]},
+  "Il est tombé amoureux en la voyant pour la première fois": {en: ["He fell in love seeing her for the first time"]},
+  "Il a gagné un peu d'argent en les vendant": {en: ["He earned a bit of money by selling them", "He made a little money by selling them"]},
+  "Je l'ai vue en y allant": {en: ["I saw her while going there"]},
+  "J'ai sursauté en l'entendant ouvrir la porte": {en: ["I jumped when I heard her open the door"]},
+};
+
 export const CARDS = [
   // ── The -ant form, from her table
   ["regarder → en ___", "regardant / en regardant", "G", "forms"],
@@ -106,36 +124,36 @@ export const CARDS = [
   ["savoir → en ___", "sachant / en sachant", "G", "forms"],
 
   // ── At the same time (her ex. 1 and 2)
-  ["lire → Elle s'est endormie ___ son livre", "en lisant", "G", "same"],
-  ["courir → Il est arrivé ___ parce qu'il était en retard", "en courant", "G", "same"],
-  ["partir → Tu peux laisser la clé là-bas ___ ?", "en partant", "G", "same"],
-  ["conduire → Il est très dangereux de regarder son téléphone ___", "en conduisant", "G", "same"],
-  ["sortir → Ferme la porte ___", "en sortant", "G", "same"],
+  ["Elle s'est endormie en lisant son livre", "She fell asleep reading her book (with en)", "E", "samephrases"],
+  ["Il est arrivé en courant parce qu'il était en retard", "He came running because he was late (with en)", "E", "samephrases"],
+  ["Tu peux laisser la clé là-bas en partant ?", "Can you leave the key there when you leave? (tu, with en)", "E", "samephrases"],
+  ["Il est très dangereux de regarder son téléphone en conduisant", "It's very dangerous to look at your phone while driving (with en)", "E", "samephrases"],
+  ["Ferme la porte en sortant", "Close the door when you go out (tu, with en)", "E", "samephrases"],
 
   // ── How it's done (her ex. 1, 2 and 3)
-  ["travailler → Elle est devenue riche ___ avec son père", "en travaillant", "G", "how"],
-  ["vendre → L'entreprise gagne de l'argent ___ des données", "en vendant", "G", "how"],
-  ["chercher → On a découvert ce petit restaurant ___ autre chose", "en cherchant", "G", "how"],
+  ["Elle est devenue riche en travaillant avec son père", "She got rich by working with her father (with en)", "E", "howphrases"],
+  ["L'entreprise gagne de l'argent en vendant des données", "The company makes money by selling data (with en)", "E", "howphrases"],
+  ["On a découvert ce petit restaurant en cherchant autre chose", "We found this little restaurant while looking for something else (with en)", "E", "howphrases"],
 
   // ── Negative (her lesson and ex. 2)
-  ["ne pas essayer → C'est ___ qu'on est sûr d'échouer", "en n'essayant pas", "G", "negative"],
-  ["ne pas répondre → Tu ne vas pas arranger les choses ___ à leurs messages", "en ne répondant pas", "G", "negative"],
-  ["ne rien faire → C'est ___ qu'on a laissé le problème empirer", "en ne faisant rien", "G", "negative"],
+  ["C'est en n'essayant pas qu'on est sûr d'échouer", "It's by not trying that you're sure to fail (with en)", "E", "negativephrases"],
+  ["Tu ne vas pas arranger les choses en ne répondant pas à leurs messages", "You won't fix things by not answering their messages (tu, with en)", "E", "negativephrases"],
+  ["C'est en ne faisant rien qu'on a laissé le problème empirer", "It's by doing nothing that we let the problem get worse (with en)", "E", "negativephrases"],
 
   // ── Verbs with se (her ex. 2 and 3)
-  ["se lever → Je les prends toujours ___", "en me levant", "G", "reflexive"],
-  ["se réveiller → C'est la première chose à laquelle je pense ___", "en me réveillant", "G", "reflexive"],
-  ["s'habiller → Tu te brosses les dents ___ ?", "en t'habillant", "G", "reflexive"],
-  ["se parler → Vous avez compris ça ___ ?", "en vous parlant", "G", "reflexive"],
-  ["se concentrer → Il a été élu ___ sur les jeunes", "en se concentrant", "G", "reflexive"],
+  ["Je les prends toujours en me levant", "I always take them when I get up (the pills, with en)", "E", "reflexivephrases"],
+  ["C'est la première chose à laquelle je pense en me réveillant", "It's the first thing I think about when I wake up (with en)", "E", "reflexivephrases"],
+  ["Tu te brosses les dents en t'habillant ?", "Do you brush your teeth while getting dressed? (tu, with en)", "E", "reflexivephrases"],
+  ["Vous avez compris ça en vous parlant ?", "Did you figure that out by talking to each other? (with en)", "E", "reflexivephrases"],
+  ["Il a été élu en se concentrant sur les jeunes", "He was elected by focusing on young people (with en)", "E", "reflexivephrases"],
 
   // ── Pronouns (her ex. 3)
-  ["la voir → Il est tombé amoureux ___ pour la première fois", "en la voyant", "G", "pronouns"],
-  ["les vendre → Il a gagné un peu d'argent ___", "en les vendant", "G", "pronouns"],
-  ["y aller → Je l'ai vue ___", "en y allant", "G", "pronouns"],
-  ["en parler → C'est ___ que tu peux comprendre", "en en parlant", "G", "pronouns"],
-  ["l'entendre → J'ai sursauté ___ ouvrir la porte", "en l'entendant", "G", "pronouns"],
-  ["les voir → ___ partir ensemble, elle a pleuré", "en les voyant", "G", "pronouns"],
+  ["Il est tombé amoureux en la voyant pour la première fois", "He fell in love when he saw her for the first time (with en)", "E", "pronounsphrases"],
+  ["Il a gagné un peu d'argent en les vendant", "He made a bit of money by selling them (with en)", "E", "pronounsphrases"],
+  ["Je l'ai vue en y allant", "I saw her on my way there (with en)", "E", "pronounsphrases"],
+  ["C'est en en parlant que tu peux comprendre", "It's by talking about it that you can understand (with en)", "E", "pronounsphrases"],
+  ["J'ai sursauté en l'entendant ouvrir la porte", "I jumped when I heard him open the door (with en)", "E", "pronounsphrases"],
+  ["En les voyant partir ensemble, elle a pleuré", "Seeing them leave together, she cried (with en)", "E", "pronounsphrases"],
 
   // ── Her sentences, both ways round (ex. 1 and 2, with her key's English)
   ["Prends tes clés en sortant", "Take your keys when you leave / Take your keys as you leave / Take your keys on your way out / Take your keys when you go out (tu, with en)", "E", "sentences"],
@@ -239,22 +257,19 @@ export const LESSON = {
   subtitle: "En + -ant: doing two things at once, and how something happens",
   source: "LFL METHOD by Laura Caufour",
   cards: CARDS,
+  alsoRight: ALSO_RIGHT,
+  exactPronouns: true,
+  exactFrench: true,
   notes: NOTES,
   // The order a student meets NEW cards in (reviews are FSRS's): the -ant
   // form first, then each use the Use tab gives, then the negative, then
   // pronouns and verbs with se, then her sentences, as the notes tabs run.
-  teachingOrder: ["forms", "same", "how", "negative", "pronouns", "reflexive", "sentences"],
+  teachingOrder: ["forms", "samephrases", "howphrases", "negativephrases", "pronounsphrases", "reflexivephrases", "sentences"],
   // The line shown above a grammar card saying what to type (see
   // src/lib/cardInstruction.js). The sentences are two-way phrase cards and
-  // carry none. Every gap has the same line, so the line never says which
-  // part (ne, a pronoun, me or te) the answer needs.
+  // carry none.
   instructions: {
     forms: "Fill the gap with the verb's -ant form",
-    same: "Fill the gap with en and the verb given, ending in -ant",
-    how: "Fill the gap with en and the verb given, ending in -ant",
-    negative: "Fill the gap with en and the verb given, ending in -ant",
-    reflexive: "Fill the gap with en and the verb given, ending in -ant",
-    pronouns: "Fill the gap with en and the verb given, ending in -ant",
   },
 };
 

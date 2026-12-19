@@ -3100,6 +3100,10 @@ the same way.
   accents, capitals and punctuation, because the usual tolerance passed a
   wrong negative word, order or article ("Il ne m'écoute pas" for "… plus").
   A French typo is therefore wrong there too.
+- **Le gérondif was rebuilt the same way on 2026-12-19** (owner). 22 full
+  sentences replaced its 22 gap cards, and its French is marked exactly. Its
+  12 -ant form cards stay, because they ask for one verb form, as the verb
+  drills do.
 - In La négation, only the five sentences from her exercise 1 accept an
   answer without ne, as her sheet allows. The rest need ne.
 - Long French in the first column of a notes table doesn't wrap, and it
