@@ -217,7 +217,20 @@ const ck = checker();
 // and the retries lined up in it were dropped (2026-09-25, the owner's adverb
 // lesson). Each set is now kept in the browser for the day.
 {
-  const { browser, page } = await openApp();
+  // The set is dealt in a random order, and four of its cards are answered
+  // before Grammar is opened. "vivre → nous" is the only card Grammar holds,
+  // so it must not be one of the four, or Grammar is rightly empty (this
+  // failed GitHub's run of 2026-12-19).
+  const onlyGrammar = (await servedDeck()).find((r) => r.front === "vivre → nous").id;
+  const firstFour = (page) => page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.startsWith("study-place:"));
+    return JSON.parse(localStorage.getItem(key)).sets["all|all"].entries.slice(0, 4).map((e) => e.r);
+  });
+  let { browser, page } = await openApp();
+  for (let i = 0; i < 30 && (await firstFour(page)).includes(onlyGrammar); i++) {
+    await browser.close();
+    ({ browser, page } = await openApp());
+  }
   const tap = () => tapCard(page);
   const grade = async (label) => {
     await tap();
@@ -279,7 +292,9 @@ const ck = checker();
   await page.waitForTimeout(500);
 
   // A set kept from yesterday is not carried on: a new day starts a new set.
-  await page.evaluate(() => {
+  // Done as the next page starts, before the app: the page being left saves
+  // its place as it goes, which on a busy machine wrote over an earlier edit.
+  await page.addInitScript(() => {
     const key = Object.keys(localStorage).find((k) => k.startsWith("study-place:"));
     const place = JSON.parse(localStorage.getItem(key));
     for (const set of Object.values(place.sets)) set.day = "2000-01-01";
