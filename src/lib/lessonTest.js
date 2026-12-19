@@ -85,7 +85,6 @@ export const testsKeyOf = (course = "es") => (course === "fr" ? FR_TESTS_KEY : T
 export const PER_PART = 20;
 export const PASS_AT = LEARNED_AT;
 export const PASSED_TARGET = 0.8;
-const DAY_MS = 86400000;
 
 export const PARTS = Object.freeze([
   // Its id stays "words", as the results already kept have it; its name is
@@ -267,12 +266,8 @@ function sameText(a, b) {
 }
 export const repeats = (textsA, textsB) => textsA.some((a) => textsB.some((b) => sameText(a, b)));
 
-// A word list ("How do you say … in Spanish?"): its single words are the
-// flashcards' job, and only its phrases are Grammar's (owner, 2026-11-28).
-export const isWordList = (exercise, course = "es") => rulesOf(course).isWordList(exercise);
-// Notes in brackets aren't words to say: "I am (ser)" is two.
+// A text's words. Notes in brackets aren't words to say: "I am (ser)" is two.
 const wordCount = (s) => (ways(String(s ?? "").replace(/\([^)]*\)/g, " "))[0] || "").split(" ").filter(Boolean).length;
-export const isPhrase = (item) => wordCount(item?.prompt) >= 2 && wordCount(item?.answer) >= 2;
 
 // `n` picks spread over groups as spreadPick does, passing over anything that
 // repeats what is already in the test (`chosen`, a list of texts) or what this
@@ -301,19 +296,6 @@ export function pickFresh(groups, n, { textsOf, chosen = [], rng = Math.random, 
   if (count < n) for (const { e, gi } of shuffledIn(order.flatMap((g, gi) => g.map((e) => ({ e, gi }))), rng)) tryTake(e, gi);
   if (count < n) for (const { e, gi } of shuffledIn(cand.flatMap((g, gi) => g.map((e) => ({ e, gi }))), rng)) tryTake(e, gi, true);
   return cand.flatMap((g, gi) => [...picked[gi]].sort((a, b) => a.i - b.i).map((e) => e.value));
-}
-
-// `count` positions split into `n` runs, one from each, so the picks reach
-// from the first sentence to the last. With `textsOf` (position -> texts), a
-// position that repeats one already picked is passed over where another
-// can take its place (pickFresh).
-export function spreadIndexes(count, n, rng = Math.random, textsOf = null) {
-  if (count <= n) return Array.from({ length: count }, (_, i) => i);
-  const runs = Array.from({ length: n }, (_, r) => {
-    const from = Math.floor((r * count) / n), to = Math.floor(((r + 1) * count) / n);
-    return Array.from({ length: to - from }, (_, k) => from + k);
-  });
-  return textsOf ? pickFresh(runs, n, { textsOf, rng }) : spreadPick(runs, n, rng);
 }
 
 // One card as the test holds it: `k`, its row and way round ("12:fr"), and
@@ -346,52 +328,9 @@ export function allAsked(test) {
 //   dialogue    the lesson's dialogue (DIALOGUE_OF), or null
 //   dialogues   a French lesson's dialogues, in order (instead of `dialogue`)
 //   course      "es" or "fr": which rules sort the exercises (above)
-//   latest      key -> the latest answer kept for that item or sentence
-export function newTest({ lessonId, cards, sectionOf = () => "", sheets = [], dialogue = null, dialogues = null, testSheet = null, course = "es", latest = () => null, direction = "mix", now = Date.now(), rng = Math.random, design = "kind" }) {
+export function newTest({ lessonId, cards, sectionOf = () => "", sheets = [], dialogue = null, dialogues = null, testSheet = null, course = "es", direction = "mix", now = Date.now(), rng = Math.random }) {
   if (testSheet) return newTestBySentences({ lessonId, cards, testSheet, direction, now, rng });
-  if (design === "kind") return newTestByKind({ lessonId, cards, sectionOf, sheets, dialogue, dialogues, course, direction, now, rng });
-  // The dialogue first: its sentences are spread from start to end, and a
-  // short dialogue is asked in full, so the other parts make way for it.
-  // A line the dialogue says twice ("Muchas gracias") is asked once.
-  const ex = dialogue?.exercises?.[0];
-  const said = new Set();
-  const sentences = (ex?.items || [])
-    .map((item, i) => ({ k: `${dialogue.id}/${ex.n}/${i + 1}`, item }))
-    .filter((s) => !s.item.joined)
-    .filter((s) => { const line = plain(s.item.answer); if (said.has(line)) return false; said.add(line); return true; });
-  const pickedSentences = spreadIndexes(sentences.length, PER_PART, rng, (i) => itemTexts(sentences[i].item)).map((i) => sentences[i]);
-  const chosen = pickedSentences.map((s) => itemTexts(s.item));
-
-  const bySection = new Map();
-  for (const c of cards || []) {
-    const s = sectionOf(c) || "";
-    if (!bySection.has(s)) bySection.set(s, []);
-    bySection.get(s).push(c);
-  }
-  const pickedCards = pickFresh([...bySection.values()], PER_PART, { textsOf: cardTexts, chosen, rng, amongThemselves: false });
-  chosen.push(...pickedCards.map(cardTexts));
-  const wayFor = mixedWays(pickedCards, rng);
-
-  const sheetGroups = [];
-  for (const sheet of sheets) {
-    for (const exercise of sheet.exercises || []) {
-      if (needsTheText(exercise)) continue;
-      const wordList = isWordList(exercise);
-      const group = exercise.items
-        .map((item, i) => ({ k: `${sheet.id}/${exercise.n}/${i + 1}`, item }))
-        .filter((e) => !wordList || isPhrase(e.item));
-      if (group.length) sheetGroups.push(group);
-    }
-  }
-  const pickedItems = pickFresh(sheetGroups, PER_PART, { textsOf: (e) => itemTexts(e.item), chosen, rng }).map((e) => e.k);
-  return {
-    lesson: lessonId,
-    started: new Date(now).toISOString(),
-    direction,
-    cards: pickedCards.map((c) => cardEntry(c, wayFor(c))),
-    items: pickedItems.map((k) => ({ k })),
-    sentences: pickedSentences.map((s) => ({ k: s.k })),
-  };
+  return newTestByKind({ lessonId, cards, sectionOf, sheets, dialogue, dialogues, course, direction, now, rng });
 }
 
 // ── A test by kind of question (owner, 2026-11-28, "build it for lesson 1") ──

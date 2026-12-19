@@ -44,6 +44,14 @@ const isSeenSide = (side) => (side.fsrs_state ?? State.New) !== State.New;
 export const isSeen = (card) =>
   isSeenSide(sideOf(card, "fr")) || (isTwoWay(card) && isSeenSide(sideOf(card, "en")));
 
+// Whether the card is Mastered, as the owner's Users table counts it: every way
+// round it is asked, its last answer put the next one at least 21 days later.
+const MASTERED_DAYS = 21;
+const isMasteredSide = (side) =>
+  isSeenSide(side) && Date.parse(side.next_due_at ?? "") - Date.parse(side.last_review ?? "") >= MASTERED_DAYS * DAY_MS;
+export const isMastered = (card) =>
+  isMasteredSide(sideOf(card, "fr")) && (!isTwoWay(card) || isMasteredSide(sideOf(card, "en")));
+
 // The probability, 0 to 1, that the student would recall this now. Takes one
 // direction's state under the plain field names — sideOf(card, dir).
 // Never-seen cards are 0. A seen row with no usable stability (a legacy row

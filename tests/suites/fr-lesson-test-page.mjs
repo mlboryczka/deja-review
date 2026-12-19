@@ -19,7 +19,7 @@
 // studied French side up 30 days ago.
 
 import { checker } from "../check.mjs";
-import { openApp, pageOf } from "../harness.mjs";
+import { openApp, pageOf, cardsSaved } from "../harness.mjs";
 import lecon1 from "../../src/data/lessons/lecon1.js";
 import lecon8 from "../../src/data/lessons/lecon8.js";
 
@@ -44,7 +44,7 @@ const { browser, page } = await openApp({
   route: async (p) => {
     await p.evaluate((u) => localStorage.setItem(`course:${u}`, "fr"), USER);
     await p.route("**/rest/v1/user_cards*", (r) =>
-      r.request().method() === "GET" ? r.fulfill({ json: pageOf(r.request().url(), deck) }) : r.fulfill({ json: [] }));
+      r.request().method() === "GET" ? r.fulfill({ json: pageOf(r.request().url(), deck) }) : cardsSaved(r));
     await p.route("**/rest/v1/card_reviews*", (r) => {
       if (r.request().method() === "GET") return r.fulfill({ json: [] });
       const b = bodyOf(r);

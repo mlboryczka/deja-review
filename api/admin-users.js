@@ -7,17 +7,20 @@
 // card_reviews.answered_at (and es_card_reviews for Spanish), which holds one
 // row per answer. Falls back to last_sign_in_at for users who have never
 // answered a card. Deck, Studied and Mastered count French and Spanish
-// separately and leave out cards taken out of study. If any part cannot be
-// read the answer is an error, never short figures.
+// separately and leave out cards taken out of study. Studied and Mastered come
+// from each card's own schedule (src/lib/progress.js: isSeen, isMastered). They
+// came from a separate running tally (card_progress) until 2026-12-19, which
+// lost a card's count whenever the card's text was corrected. If any part cannot
+// be read the answer is an error, never short figures.
 
-import { createClient } from "@supabase/supabase-js";
 import { requireAdmin } from "./_lib/auth.js";
 import { allowIphoneApp } from "./_lib/cors.js";
 import { isArchived } from "../src/lib/archive.js";
+import { isSeen, isMastered } from "../src/lib/progress.js";
+import { CAT_DB_TO_UI } from "../src/lib/cardCategories.js";
 
 // PostgREST caps unbounded queries at 1000 rows by default. With multiple
-// active users, user_cards / card_progress / user_review_dates all exceed
-// that. Paginate via offset/limit instead of truncating silently.
+// active users, user_cards exceeds that. Paginate via offset/limit instead of truncating silently.
 async function fetchAllRows(baseUrl, headers, pageSize = 1000) {
   const out = [];
   let offset = 0;
@@ -77,40 +80,20 @@ export default async function handler(req, res) {
 
     // Deck, studied and mastered for one language. `prefix` is "" for French
     // and "es_" for Spanish. Cards taken out of study (archived) count in
-    // nothing, and progress rows whose card is gone or out of study are
-    // orphans. Both lists are read in a fixed order, so no row falls between
-    // two 1000-row pages or is counted twice.
+    // nothing. The list is read in a fixed order, so no row falls between two
+    // 1000-row pages or is counted twice.
+    const SCHEDULE = ["fsrs_state", "last_review", "next_due_at"];
+    const columns = ["user_id", "category", "source", ...SCHEDULE, ...SCHEDULE.map((c) => `en_${c}`)].join(",");
     const countLanguage = async (prefix) => {
       const stats = {};
-      const validIdsByUser = {};
-      // The two lists are read at the same time, and so are the two languages
-      // below: read one after another, the Users window waited on every
-      // student's cards four times over (code review, 2026-12-03).
-      const [deckRows, progRows] = await Promise.all([
-        fetchAllRows(
-          `${SUPABASE_URL}/rest/v1/${prefix}user_cards?select=user_id,front,source&order=user_id,front`,
-          sbHeaders
-        ),
-        fetchAllRows(
-          `${SUPABASE_URL}/rest/v1/${prefix}card_progress?select=user_id,card_id,score&order=user_id,card_id`,
-          sbHeaders
-        ),
-      ]);
-      for (const row of deckRows) {
+      const rows = await fetchAllRows(`${SUPABASE_URL}/rest/v1/${prefix}user_cards?select=${columns}&order=user_id,id`, sbHeaders);
+      for (const row of rows) {
         if (isArchived(row)) continue;
-        if (!stats[row.user_id]) stats[row.user_id] = { deck: 0, studied: 0, mastered: 0 };
-        stats[row.user_id].deck++;
-        if (!validIdsByUser[row.user_id]) validIdsByUser[row.user_id] = new Set();
-        // card_progress.card_id is the lowercased, trimmed front text.
-        validIdsByUser[row.user_id].add(String(row.front || "").toLowerCase().trim());
-      }
-      for (const row of progRows) {
-        const validIds = validIdsByUser[row.user_id];
-        if (!validIds) continue;
-        const cid = String(row.card_id || "").toLowerCase().trim();
-        if (!validIds.has(cid)) continue;
-        stats[row.user_id].studied++;
-        if (row.score >= 3) stats[row.user_id].mastered++;
+        row.cat = CAT_DB_TO_UI[row.category] || "vocab"; // as useUserDeck.js reads it
+        const s = (stats[row.user_id] ||= { deck: 0, studied: 0, mastered: 0 });
+        s.deck++;
+        if (isSeen(row)) s.studied++;
+        if (isMastered(row)) s.mastered++;
       }
       return stats;
     };

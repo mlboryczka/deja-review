@@ -12,7 +12,7 @@
 // The server is held back by the suite, so "before the server has answered"
 // is a fact and not a matter of timing.
 
-import { openApp, finish, checker, gotoStats, answerCard, pageOf } from "../harness.mjs";
+import { openApp, finish, checker, gotoStats, answerCard, pageOf, cardsSaved } from "../harness.mjs";
 
 const ck = checker();
 const USER = "00000000-0000-0000-0000-000000000001";
@@ -39,7 +39,7 @@ const shape = (r) => Object.fromEntries(["id", "card_id", "direction", "answered
 
 const { browser, page } = await openApp({
   route: async (p) => {
-    await p.route("**/rest/v1/user_cards*", (r) => (r.request().method() === "GET" ? r.fulfill({ json: pageOf(r.request().url(), deck) }) : r.fulfill({ json: [] })));
+    await p.route("**/rest/v1/user_cards*", (r) => (r.request().method() === "GET" ? r.fulfill({ json: pageOf(r.request().url(), deck) }) : cardsSaved(r)));
     await p.route("**/rest/v1/card_reviews*", async (r) => {
       const req = r.request();
       if (req.method() === "POST") {

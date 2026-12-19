@@ -1,16 +1,15 @@
 import { feedbackRequest } from "./lib/feedbackApi";
 import { useState, useEffect, useCallback, useMemo, useRef, useId, Fragment, Suspense } from "react";
 import { createPortal } from "react-dom";
-import { RAW } from "./data/cards"; // only used for the admin "seed demo deck" action
 import { lessonIdOf } from "./lib/lessonSource.js";
 import { catalogueFor } from "./data/lessons/byCourse";
 import { SPANISH_EXACT, ENGLISH_EXACT } from "./data/lessons/es/exactWords.js";
 import { withSameWords } from "./lib/spanishSameWords.js";
 import { sharedEnglish, asOneCard, askedOnce } from "./lib/sharedEnglish.js";
-import { accentCounts, OLD_ACCENTS } from "./lib/spanishAccents.js";
+import { matchAnswer, hasMeaningList, stripParens, isDrill } from "./lib/answerMatch.js";
 import { courseOf } from "./lib/course";
 import { reconcileLessons, ADOPTED_SOURCE } from "./lib/lessonSync";
-import { archivedSource, ARCHIVE_PREFIX } from "./lib/archive";
+import { archivedSource } from "./lib/archive";
 import { readPlace, writePlace, dropSets, packSet, unpackEntries } from "./lib/studyPlace";
 import { CHOICE_KEY, choicesOf, mergedOver, startedLessons, lessonsInCards, onCards, setKeyOf, dealScopeOf } from "./lib/lessonChoice";
 import { testsKeyOf, testsOf, masteredOf, withCardAnswer, PASSED_TARGET, partsOf, dailySwitches, withTestLeft, keptInDaily } from "./lib/lessonTest";
@@ -21,9 +20,8 @@ import LessonPanel, { LESSON_PANEL_WIDTH } from "./LessonPanel";
 import { hasLessonNotes, readyLessonNotes } from "./lib/lessonPdfs";
 import Tour from "./Tour";
 import { tourSteps, TOUR_LESSON } from "./lib/tourSteps";
-import { useProgress } from "./useProgress";
 import { cleanFrenchPrompt, dropFinalPeriod, firstAnswer, numberedMeanings, spokenAnswer, shownPrompt } from "./lib/cardText";
-import { drillAlternates, isConjugationDrill } from "./lib/cardInstruction";
+import { drillAlternates } from "./lib/cardInstruction";
 import { PANEL_ANIM_MS, PANEL_EASING } from "./lib/motion";
 import { classifyCard, CARD_TYPES, TYPE_LABEL, TYPE_COLOR } from "./lib/cardTypes";
 import { useUserDeck } from "./useUserDeck";
@@ -36,7 +34,7 @@ import ApiKeyModal from "./ApiKeyModal";
 import FsrsSettingsModal from "./FsrsSettingsModal";
 import { useFsrsSettings } from "./useFsrsSettings";
 import { keyHeaders, hasKey } from "./lib/anthropicKey";
-import { IN_IPHONE_APP, appHost } from "./lib/nativeApp";
+import { IN_IPHONE_APP } from "./lib/nativeApp";
 
 const SIDEBAR_WIDTH = 256;
 // The sidebar can be minimized to a rail of icons. Remembered per browser.
@@ -76,11 +74,7 @@ import {
   speakFrench,
   setSpeechLanguage,
   stopSpeaking,
-  WavRecorder,
-  assessPronunciation,
   TTS_AVAILABLE,
-  STT_AVAILABLE,
-  scoreColor,
 } from "./audio";
 import {
   logCorrection,
@@ -95,7 +89,7 @@ import { readHistoryCopy, writeHistoryCopy, keepAnswer, isOld } from "./lib/hist
 import { RememberedChart, StudyCalendar, ProgressByLesson, Bands, splitText } from "./StatsSections";
 import { buildSession, practiceSession, testSession, applyAnswer, placeRetry, withdrawRetry, countBuckets, countsAnswer, classNewPlaces, BLOCK_SIZE } from "./lib/sessionQueue";
 import { RE_QUEUE_OFFSET, State, settingsInUse, withTarget } from "./lib/spacedRepetition";
-import { sideOf, sideColumns, directionsOf, isTwoWay, itemKey, resetColumns } from "./lib/directions";
+import { sideOf, sideColumns, columnOf, directionsOf, isTwoWay, itemKey, resetColumns } from "./lib/directions";
 import { newReviewId, reviewRow, withoutExtras, missingColumn } from "./lib/reviewLog";
 import { dealRow, missingTable } from "./lib/dealLog";
 import { uploadResultText, yourClasses } from "./lib/uploadText";
@@ -113,7 +107,7 @@ import { uploadResultText, yourClasses } from "./lib/uploadText";
 const PodcastsPage = lazyPage(() => import("./PodcastsPage"));
 import { usePodcastFollows } from "./usePodcasts";
 import { podcastBySlug, podcastLang } from "./lib/podcastCatalogue";
-import { testAppModulesOpenTo, podcastsOpenTo, usesOwnersKeyOnTestApp } from "./lib/testApp";
+import { podcastsOpenTo, usesOwnersKeyOnTestApp } from "./lib/testApp";
 // The Spanish Exercises module (owner, 2026-10-24): the written exercises of
 // each Spanish lesson's sheet, answered and marked one item at a time. Its
 // pages are ExercisesPage's; the shell owns which one is showing.
@@ -157,18 +151,12 @@ const podcastsUser = (user) => podcastsOpenTo({ isOwner: isAdminUser(user) });
 // The Spanish module (2026-10-22), with Exercises and Dialogues: everyone
 // signed in since 2026-11-25 (lib/testApp.js), who switch between French and
 // Spanish with the flag in the top-right corner (LanguageFlag, below).
-const modulesUser = (user) => testAppModulesOpenTo({
-  isOwner: isAdminUser(user),
-  signedIn: !!user?.id,
-  host: appHost(),
-});
-export const hasLanguageChoice = (user) => modulesUser(user);
+export const hasLanguageChoice = (user) => !!user?.id;
 
 // ─── PODCASTS: WHERE THE OWNER WAS ───────────────────────────────────────
 // The sidebar's switch has two buttons, Flashcards and Podcasts (owner,
-// 2026-10-09). Since 2026-10-19 the owner sees it anywhere, and anyone signed
-// in on the test app; Podcasts stays owner-only on the students' app, so it has no switch, no Podcasts
-// pages and writes nothing new to this browser.
+// 2026-10-09). Podcasts is the owner's alone, on both apps (2026-11-25): nobody
+// else has its switch or its pages, and nothing of it is written to their browser.
 //
 // The page a reload opens has always been Cards: `mode` is never saved, only
 // the place inside the cards (lib/studyPlace.js). Podcasts is a module, not a
@@ -309,449 +297,12 @@ const sameTutorContext = (a, b) => {
 // Reads a card's text as it is (French cards have one answer to read).
 const sameText = (text) => text;
 
-// Feature flag: hides the pronunciation assessment UI (mic button + results
-// panel). Flipping it to `true` would not bring pronunciation scoring back:
-// the scoring backend (api/pronounce.js) was removed on 2026-09-08, and
-// assessPronunciation in audio.js now always returns an error.
-const PRONUNCIATION_ENABLED = false;
-
 // Cards are labelled by the three types in lib/cardTypes (grammar / word /
 // phrase), derived from the four storage categories plus the shape of the
 // French side. Storage stays 4-way. This is labelling only — it is
 // deliberately not a study filter (see the session effect for why).
 
 // ─── STORAGE ─────────────────────────────────────────────────────────────
-// (progress is now handled by the useProgress hook via Supabase)
-
-// ─── ANSWER MATCHING (fuzzy, gender-aware) ───────────────────────────────
-// Strip accents, lowercase, remove parentheticals and punctuation
-function normalize(s) {
-  return s.toLowerCase()
-    // Most keyboards have no œ or æ key: "une soeur" is how "une sœur" gets
-    // typed, and it was marked wrong (2 edits on a short word, limit 0).
-    .replace(/œ/g, "oe").replace(/æ/g, "ae")
-    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/\([^)]*\)/g, "")
-    // Curly quotes too: smart punctuation types ’, so "d’un air" and "d'un air" differ
-    // by a character the reader can't see.
-    // ¿ and ¡ open a Spanish question or exclamation (the Spanish module):
-    // "Cómo estás?" typed without them is the same answer.
-    // A leading elided l' ("l'eau", "l'IA") is the article l, so it may be
-    // left off like le and la (code check 2026-11-07, no. 15). The apostrophe
-    // is removed below, which made "l'eau" one word that never split.
-    .replace(/^\s*l['’](?=\S)/, "l ")
-    .replace(PUNCTUATION, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-// The punctuation a typed answer ignores, kept in one place for normalize and
-// keepAccents, which must split words the same way.
-const PUNCTUATION = /[.,!?;:""''«»’‘“”…¿¡]/g;
-// English particles are interchangeable / optional, but French articles carry gender
-const EN_PARTICLES = new Set(["to", "the", "a", "an"]);
-// Which leading words count as an article, by `articles` (see matchAnswer):
-// both languages' for French (d' is no article: "abord" is not "d'abord"); in the Spanish module only the
-// answer's own language, so a Spanish "le" (him, her) or "a" (to) is never
-// set aside as a French or English article.
-const ARTICLES = {
-  fr: /^(to |the |a |an |le |la |les |un |une |des |du |de |l )/i,
-  es: /^(el |la |los |las |un |una |unos |unas )/i,
-  en: /^(to |the |a |an )/i,
-};
-// Separate leading article from content
-// `graveA`: the text began with "à", which normalize() has made an "a": a
-// French preposition, never the English article (code check 2026-11-07, no.
-// 13), so "maison" is not "à la maison".
-const startsWithGraveA = (raw) => /^\s*à(\s|$)/i.test(String(raw || ""));
-function splitArticle(s, articles = "fr", graveA = false) {
-  const re = ARTICLES[articles];
-  const m = re && !(graveA && /^a /.test(s)) ? s.match(re) : null;
-  if (m) {
-    const article = m[0].trim().toLowerCase();
-    return { article, rest: s.slice(m[0].length).trim() };
-  }
-  return { article: "", rest: s };
-}
-// Check if typed article is compatible with answer article
-function articlesCompatible(tArt, aArt) {
-  if (!tArt) return true; // user omitted article — lenient
-  if (!aArt) return true; // answer has no article
-  if (tArt === aArt) return true; // exact match
-  // Both English → interchangeable (a/an/the/to)
-  if (EN_PARTICLES.has(tArt) && EN_PARTICLES.has(aArt)) return true;
-  // Any other pair is strict: French, and the Spanish module's el, los, las,
-  // una, unos and unas, carry gender (un ≠ une, le ≠ la, "la mano" is not "el mano").
-  return false;
-}
-// Damerau-Levenshtein edit distance (transpositions count as 1)
-function editDistance(a, b) {
-  if (a === b) return 0;
-  if (!a.length) return b.length;
-  if (!b.length) return a.length;
-  const dp = Array.from({length: a.length+1}, () => new Array(b.length+1).fill(0));
-  for (let i = 0; i <= a.length; i++) dp[i][0] = i;
-  for (let j = 0; j <= b.length; j++) dp[0][j] = j;
-  for (let i = 1; i <= a.length; i++) {
-    for (let j = 1; j <= b.length; j++) {
-      const cost = a[i-1] === b[j-1] ? 0 : 1;
-      dp[i][j] = Math.min(
-        dp[i-1][j] + 1,
-        dp[i][j-1] + 1,
-        dp[i-1][j-1] + cost
-      );
-      if (i > 1 && j > 1 && a[i-1] === b[j-2] && a[i-2] === b[j-1]) {
-        dp[i][j] = Math.min(dp[i][j], dp[i-2][j-2] + 1);
-      }
-    }
-  }
-  return dp[a.length][b.length];
-}
-// Remove every parenthetical, nested or unclosed: "je suis allé (I went
-// (passé)" never closes its outer group, and an unclosed group runs to the end.
-function stripParens(s) {
-  let out = String(s || "");
-  let prev;
-  do { prev = out; out = out.replace(/\([^()]*\)/g, " "); } while (out !== prev);
-  return out.replace(/\(.*$/, " ").replace(/\)/g, " ").replace(/\s+/g, " ").trim();
-}
-// Spanish answers are marked with the accents that change a verb's tense
-// (owner, 2026-10-22: "accents must be checked"; 2026-10-26: "the accents
-// shouldn't be a criteria for marking something incorrect, unless the word
-// NEEDS the accent (for instance to determine the proper tense)"): "habló"
-// is not "hablo", but "esta" is right for está, "tu" for tú and "ano" for
-// año (src/lib/spanishAccents.js). The match itself is made with
-// accents set aside, as before, so a typo elsewhere is still forgiven; then
-// every typed word that is a word of the answer but for an accent that
-// counts is a wrong answer. A word with a typo in it isn't judged for its
-// accents: the tolerance has already judged it. French answers are marked as
-// they always were, accents aside.
-function keepAccents(s) {
-  return String(s || "").toLowerCase().normalize("NFC")
-    .replace(/\([^)]*\)/g, "")
-    .replace(PUNCTUATION, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-const withoutAccents = (w) => w.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-const noTilde = (w) => w.replace(/ñ/g, "n");
-function accentsRight(typed, answer) {
-  const forms = new Map();
-  for (const w of keepAccents(answer).split(" ")) {
-    const k = withoutAccents(w);
-    if (!forms.has(k)) forms.set(k, new Set());
-    forms.get(k).add(w);
-  }
-  for (const w of keepAccents(typed).split(" ")) {
-    const fs = forms.get(withoutAccents(w));
-    if (!fs || fs.has(w)) continue;
-    // A missing ñ is no mistake even on a word whose accent counts: "bano"
-    // for baño (code check 2026-11-07, no. 19). Only the vowel's accent
-    // decides: "enseño" for enseñó is still the wrong tense.
-    if ([...fs].some((f) => noTilde(f) === noTilde(w))) continue;
-    if (OLD_ACCENTS.has(w) && fs.has(OLD_ACCENTS.get(w))) continue;
-    if (![...fs].some(accentCounts)) continue;
-    return false;
-  }
-  return true;
-}
-// The words of the answer that must be typed exactly (owner, 2026-10-25),
-// accents included where they change a verb's tense: those on `exactWords`,
-// a Map from each to the spellings that count as typing it
-// (src/data/lessons/es/exactWords.js: the Spanish lessons' irregular verb
-// forms, numbers and months), and any word with a figure in it. "right" when
-// each was typed, "accent" when one was typed but for an accent that counts,
-// and "missing" when one wasn't typed at all: "poní" for puse, "setenta" for
-// sesenta, "July" for June.
-// Each typed word that is another spelling of an exact word the answer has
-// becomes that word: "3" for three, "7th" for seventh (code check 2026-11-07,
-// no. 18). Without it the figure counted only where the typo tolerance
-// happened to cover the difference.
-function foldFigures(typed, answer, exactWords) {
-  const swap = new Map();
-  for (const w of keepAccents(answer).split(" ")) {
-    const ways = exactWords.get(w);
-    if (ways) for (const x of ways) if (x !== w) swap.set(x, w);
-  }
-  if (!swap.size) return typed;
-  return String(typed).split(/(\s+)/).map((part) => {
-    const k = keepAccents(part);
-    return swap.has(k) ? swap.get(k) : part;
-  }).join("");
-}
-function exactWordsTyped(typed, answer, exactWords) {
-  if (!exactWords) return "right";
-  const want = keepAccents(answer).split(" ").filter((w) => exactWords.has(w) || /\d/.test(w));
-  if (!want.length) return "right";
-  const words = keepAccents(typed).split(" ");
-  const asTyped = new Set(words);
-  // A number typed without its hyphen ("forty five") is the same words
-  // (code check 2026-11-07, no. 14); "forty four" still isn't forty-five.
-  const spaced = ` ${words.join(" ").replace(/-/g, " ")} `;
-  const bare = new Set(words.map(withoutAccents));
-  let accent = false, slip = false;
-  for (const w of want) {
-    const ways = exactWords.get(w) || [w];
-    if (ways.some((x) => asTyped.has(x) || (x.includes("-") && spaced.includes(` ${x.replace(/-/g, " ")} `)))) continue;
-    if (!ways.some((x) => bare.has(withoutAccents(x)))) {
-      if (words.some((t) => isSlipOf(t, w, exactWords))) { slip = true; continue; }
-      return "missing";
-    }
-    if (accentCounts(w)) accent = true;
-  }
-  return accent ? "accent" : slip ? "slip" : "right";
-}
-
-// A misspelling of an exact word, not another form of it (owner,
-// 2026-11-29: "ayer buqué" for "ayer busqué" is "literally a misspelling").
-// It is close enough, like a slip anywhere else in the sentence, when it is
-// one letter missing, extra, wrong or swapped with its neighbour, and:
-//  - it is not a word of its own on the list: "setenta" for sesenta, "julio"
-//    for junio, "pude" for puede stay wrong;
-//  - the last two letters, which carry the person and the tense, are the
-//    answer's: "pusa" for puse is not a slip;
-//  - it is not the irregular part undone, the mistake the card is there to
-//    catch: "quero" for quiero (ie), "pedió" for pidió and "dormió" for
-//    durmió (stem vowel), "llegé" for llegué (the u after g), "leió" for
-//    leyó, "empezé" for empecé, "conoco" for conozco, "salo" for salgo.
-// Words of three letters or fewer are always exact ("soy", "fui", "he").
-const UNDONE_SWAPS = new Set(["i>e", "e>i", "o>u", "u>o", "y>i", "i>y", "c>z", "z>c", "g>j", "j>g"]);
-function isSlipOf(t, w, exactWords) {
-  if (!t || w.length < 4 || exactWords.has(t)) return false;
-  if (editDistance(t, w) !== 1) return false;
-  if (t.slice(-2) !== w.slice(-2)) return false;
-  if (t.length === w.length - 1) {
-    // Every place a letter of w could have been dropped to give t.
-    for (let i = 0; i < w.length; i++) {
-      if (w.slice(0, i) + w.slice(i + 1) !== t) continue;
-      const c = w[i], next = w[i + 1] || "", prev = w[i - 1] || "";
-      if (c === "i" && /[eé]/.test(next)) return false;
-      if (c === "u" && prev === "g" && /[eéií]/.test(next)) return false;
-      if (c === "g" && /[oa]/.test(next)) return false;
-      if (c === "z" && next === "c") return false;
-      if (c === "y") return false;
-    }
-    return true;
-  }
-  if (t.length === w.length) {
-    const at = [...w].findIndex((c, i) => c !== t[i]);
-    const swapped = t[at] === w[at + 1] && t[at + 1] === w[at];
-    if (!swapped && UNDONE_SWAPS.has(`${withoutAccents(w[at])}>${withoutAccents(t[at])}`)) return false;
-    return true;
-  }
-  return true;
-}
-
-// The pronouns of a lesson whose cards are about pronouns (a lesson with
-// `exactPronouns`, such as Les pronoms; owner, 2026-12-15) must be the
-// answer's, all of them and in its order. The typo tolerance passed "Je les
-// connais bien" for "Je la connais bien": 268 of 293 wrong-pronoun answers
-// tried. A slip in any other word is still close enough.
-const PRONOUNS = {
-  fr: new Set("je tu il elle on nous vous ils elles me te se le la l les lui leur y en ca cela moi toi eux".split(" ")),
-  en: new Set("i you he she it we they me him her us them".split(" ")),
-};
-// "J'en ai" and "je en ai" have the same pronouns; which of le and la an l'
-// stands for is the card's own question, so l' is kept apart from both.
-const ELIDED = { j: "je", m: "me", t: "te", s: "se" };
-function pronounsOf(text, lang, answer = "") {
-  const words = (x) => withoutAccents(keepPunctuated(x)).split(/[^a-z0-9']+/).filter(Boolean);
-  // "jen parle" typed for "j'en parle": its apostrophe is forgiven, as ever.
-  const whole = new Map(words(answer).filter((w) => w.includes("'")).map((w) => [w.replace(/'/g, ""), w]));
-  return words(text)
-    .flatMap((w) => (whole.get(w) ?? w).split("'"))
-    .map((w) => (lang === "fr" ? ELIDED[w] ?? w : w))
-    .filter((w) => PRONOUNS[lang].has(w));
-}
-const keepPunctuated = (x) => (stripParens(x) || "").toLowerCase().replace(/[\u2018\u2019\u02bc`]/g, "'");
-const pronounsRight = (typed, answer, lang) =>
-  pronounsOf(typed, lang, answer).join(" ") === pronounsOf(answer, lang).join(" ");
-
-// Match typed answer against correct answer, handling alternatives and fuzz.
-//
-// `exact` turns the fuzz off: the typed answer must equal one of the
-// alternatives once case, accents, punctuation and parentheses are set aside.
-// It is for French-answered grammar drills, where the typo tolerance accepted
-// exactly the mistakes being drilled — "je vend" for je vends, "il dois" for
-// il doit, "que j'aie" for que j'aille, chères and chèrement for cher,
-// évidamment for évidemment — and a "Close enough" counts as remembered.
-//
-// `meanings`: the answer is a list of English meanings, so every part
-// between commas or semicolons is an answer on its own, however long. "ça
-// sert à rien" = "that serves no purpose, that's useless" refused "that's
-// useless" (the owner, 2026-10-09) because "that serves no purpose" is four
-// words. Only when the side shown is a few words with no comma (see
-// hasMeaningList): "Quand il pleut, je reste à la maison" = "When it rains, I
-// stay at home" is one sentence, and "I stay at home" isn't the answer. The
-// whole answer, all its meanings typed, is right as well.
-//
-// `articles` says which leading words are articles, which may be left off
-// and must have the right gender: "fr", the French app's (French and English
-// together); in the Spanish module "en" for an English answer, "es" for a
-// Spanish word card, and "none" for a Spanish phrase, where a leading le, la
-// or lo is a pronoun, so a wrong one isn't called a wrong article. (The
-// tolerance below still lets a slightly shorter answer through, as on French
-// phrase cards; the lessons test pronouns on exact cards.)
-//
-// `accents`: the answer is Spanish, and its accents that change a verb's
-// tense are checked (see accentsRight). A match that is right but for such an
-// accent ("hablo" for habló) is { match: false, wrongAccent: true }.
-//
-// `exactWords`: words the tolerance must not touch, on a Spanish card the
-// irregular verb forms, numbers and months (see exactWordsTyped). A near miss
-// is still a match, but only with each of them typed as the answer has it:
-// "Ayer puse la computadora en la sla" is close enough, "Ayer poní la
-// computadora en la sala" is wrong, and "Ayer pusé…" is right, its accent
-// changing no tense.
-//
-// `pronouns`: "fr" or "en", the language typed, on a card of a lesson about
-// pronouns. A near miss must have the answer's pronouns (see pronounsRight).
-// Whether the English for a shown word or phrase may be a list of meanings,
-// each right on its own. Only for a word or short phrase without a comma: a
-// sentence's English is one answer, so "If I were you" alone isn't right for
-// "Yo en tu lugar no le diría nada" = "If I were you, I wouldn't tell him
-// anything" (code check 2026-11-07, no. 3), and "Quand il pleut, je reste à
-// la maison" isn't answered by "I stay at home".
-function hasMeaningList(shown) {
-  const text = String(shown || "").trim();
-  return !!text && text.split(/\s+/).length <= 4 && !/[,;→]/.test(text);
-}
-
-// "LA" (or "L.A.") typed for an answer that says Los Ángeles is Los Ángeles
-// (feedback #59, the owner, 2026-10-30: "LA always means los angeles"). It
-// is spelled as the answer spells it, so the Spanish accent is never what
-// makes it wrong. Only in capitals: a lower-case "la" is the Spanish article.
-function spellOutLA(typed, answers) {
-  const name = answers.map((a) => String(a || "").match(/Los [ÁA]ngeles/i)?.[0]).find(Boolean);
-  return name ? String(typed).replace(/(^|[^\p{L}])L\.? ?A\.?(?!\p{L})/gu, `$1${name}`) : typed;
-}
-
-function matchAnswer(typed, correct, extraAlts = [], { exact = false, meanings = false, articles = "fr", accents = false, exactWords = null, pronouns = null } = {}) {
-  typed = spellOutLA(typed, [correct, ...extraAlts]);
-  const t = normalize(typed);
-  if (!t) return { match: false };
-
-  // Build list of valid answers: the correct one plus any alternates, plus
-  // slash-separated synonyms like "mémoriser / retenir" or "un vendeur / une vendeuse"
-  const sources = [correct, ...extraAlts];
-  const alternatives = [];
-  for (const src of sources) {
-    // Split on / , ; | to get individual acceptable answers — BUT only if
-    // every resulting piece is short enough to be a word-level alternative
-    // (gendered forms, short synonyms, glosses). Long phrases with commas
-    // like "i wrote correctly except for trahison, which should be betrayal"
-    // must not decompose into standalone clauses, or a user typing the rest
-    // of the sentence right with one wrong word still matches a clause as a
-    // substring. Slashes are always split (they're always synonym markers).
-    //
-    // Parentheticals go BEFORE the split. "seul (only; sole)" used to split on
-    // the semicolon inside its own gloss into "seul (only" and "sole)", neither
-    // of which normalize() could clean, so typing "seul" was marked wrong.
-    const slashParts = (stripParens(src) || src).split(/\//).map(s => s.trim()).filter(Boolean);
-    for (const sp of slashParts) {
-      const subParts = sp.split(/[,;|]/).map(s => s.trim()).filter(Boolean);
-      const tooLong = !meanings && subParts.some(
-        p => p.split(/\s+/).filter(Boolean).length >= 4 || p.length >= 20
-      );
-      if (tooLong) {
-        alternatives.push(sp);
-      } else {
-        // The whole answer is right too, and tried first, so typing all of
-        // it is an exact match, not a "Close enough" against one of its parts.
-        if (subParts.length > 1) alternatives.push(sp);
-        for (const ap of subParts) alternatives.push(ap);
-      }
-    }
-  }
-
-  if (exact) {
-    // Only "/" separates answers here. The comma/semicolon split above is for
-    // glosses, and in an exact answer a comma is part of it: "Oui, j'y vais"
-    // split into "Oui" and "j'y vais" would accept "oui" and refuse the whole.
-    const pool = sources.flatMap((src) => { const x = stripParens(src) || src; return [x, ...x.split("/")]; });
-    const hits = pool.filter((alt) => normalize(alt) && normalize(alt) === t);
-    if (!hits.length) return { match: false };
-    if (!accents || hits.some((alt) => accentsRight(typed, alt))) return { match: true };
-    return { match: false, wrongAccent: true };
-  }
-
-  // An answer right but for its accents, kept while the other answers are
-  // tried: one of them may be right with them.
-  let accentMiss = false;
-  // Likewise an answer right but for its article's gender: "une enfant" is
-  // the wrong article for "un enfant", but right once accepted as an
-  // alternate, so every alternative is tried before saying so (code check
-  // 2026-11-07, no. 1).
-  let articleMiss = false;
-  // A near match on one answer is kept while the rest are tried, so one
-  // typed exactly wins: "muchas" is right, not close enough, for "mucho /
-  // mucha / muchos / muchas" (feedback #65, the owner, 2026-11-18).
-  let closeHit = null;
-
-  for (const alt of alternatives) {
-    const a = normalize(alt);
-    if (!a) continue;
-    // A figure typed for a number word ("3" for three) is that word.
-    const typedHere = exactWords ? foldFigures(typed, alt, exactWords) : typed;
-    const tt = normalize(typedHere);
-    // Split article off both sides
-    const typedSplit = splitArticle(tt, articles, startsWithGraveA(typed));
-    const answerSplit = splitArticle(a, articles, startsWithGraveA(alt));
-    // Enforce French gender on articles
-    if (!articlesCompatible(typedSplit.article, answerSplit.article)) {
-      // Record that the article was wrong specifically, so we can feedback
-      // "wrong article" instead of just "wrong"
-      if (normalize(typedSplit.rest) === normalize(answerSplit.rest)) articleMiss = true;
-      continue;
-    }
-    const tRest = typedSplit.rest;
-    const aRest = answerSplit.rest;
-    // Exact match
-    if (tRest === aRest) {
-      if (accents && !accentsRight(typedHere, alt)) { accentMiss = true; continue; }
-      return { match: true };
-    }
-    // Every match below forgives something, but never in one of exactWords:
-    // one typed wrong fails this answer, one wrong only in its accents is
-    // wrong for them.
-    const exactAre = pronouns && !pronounsRight(typedHere, alt, pronouns) ? "missing"
-      : exactWordsTyped(typedHere, alt, exactWords);
-    // Substring match (user typed part of a longer answer)
-    if ((aRest.includes(tRest) && tRest.length >= Math.max(4, aRest.length - 3)) ||
-        (tRest.includes(aRest) && aRest.length >= 4)) {
-      if (exactAre === "missing") continue;
-      if (exactAre === "accent" || (accents && !accentsRight(typedHere, alt))) { accentMiss = true; continue; }
-      { closeHit ??= { match: true, close: true }; continue; }
-    }
-    // Token-set overlap: only accepts word-order changes, not wrong/missing words.
-    // Previous 0.8 threshold let "betrayal" pass for "trahison" in long phrases.
-    const tTokens = new Set(tRest.split(/\s+/).filter(x => x.length >= 2));
-    const aTokens = new Set(aRest.split(/\s+/).filter(x => x.length >= 2));
-    if (tTokens.size >= 2 && aTokens.size >= 2) {
-      let shared = 0;
-      for (const tok of tTokens) if (aTokens.has(tok)) shared++;
-      if (shared === tTokens.size && shared === aTokens.size) {
-        if (exactAre === "missing") continue;
-        if (exactAre === "accent" || (accents && !accentsRight(typedHere, alt))) { accentMiss = true; continue; }
-        { closeHit ??= { match: true, close: true }; continue; }
-      }
-    }
-    // Fuzzy: edit distance within threshold
-    const dist = editDistance(tRest, aRest);
-    const longest = Math.max(tRest.length, aRest.length);
-    const threshold = longest <= 4 ? 0 : longest <= 8 ? 1 : longest <= 14 ? 2 : 3;
-    if (dist <= threshold) {
-      if (exactAre === "missing") continue;
-      if (exactAre === "accent" || (accents && !accentsRight(typedHere, alt))) { accentMiss = true; continue; }
-      if (dist === 0) return { match: true };
-      closeHit ??= { match: true, close: true };
-      continue;
-    }
-  }
-  if (closeHit) return closeHit;
-  if (articleMiss) return { match: false, wrongArticle: true };
-  return accentMiss ? { match: false, wrongAccent: true } : { match: false };
-}
-
 // Flip or type, kept on this browser.
 const STUDY_MODE_KEY = "study-mode";
 // Auto-speak and the number of cards in a set, kept on this browser like the
@@ -811,7 +362,7 @@ function typedGotIt(typeResult) {
   // It used to be, which meant the banner said "✗ Wrong article" and the
   // scheduler was then told you knew the card and pushed it further out. The
   // matcher is deliberately strict about French gender — `articlesCompatible`
-  // refuses le/la and un/une outright — and grading it as a hit threw away the
+  // (lib/answerMatch.js) refuses le/la and un/une outright — and grading it as a hit threw away the
   // one distinction it was being strict about, quietly teaching the wrong
   // gender. If you disagree on a given card, the "should have been accepted"
   // link is still right there.
@@ -846,8 +397,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   const { LESSONS, LESSON_GROUPS, LESSON_STAGES, lessonById, lessonRank, cardInstructionFor, lessonBackFor, lessonAlsoRight, exactPronouns, exactFrench } = catalogueFor(course.id);
   // The browser voice reads this course's language.
   setSpeechLanguage(course.speech);
-  const { progress, loaded: progressLoaded, updateCard, resetAll: resetAllProgress } = useProgress(user, { table: tbl("card_progress"), store: storeId });
-  const { cards: userCards, archived: archivedCards, loaded: deckLoaded, missing: deckMissing, reload: reloadDeck, patch: patchDeckCard, patchAll: patchAllDeckCards, add: addDeckCard, drop: dropDeckCard, freshSeq: deckFreshSeq, fetchedAt: deckFetchedAt, loadFailed: deckLoadFailed } = useUserDeck(user, { table: tbl("user_cards"), store: storeId });
+  const { cards: userCards, archived: archivedCards, loaded, missing: deckMissing, reload: reloadDeck, patch: patchDeckCard, forget: forgetDeckAnswer, patchAll: patchAllDeckCards, add: addDeckCard, drop: dropDeckCard, freshSeq: deckFreshSeq, fetchedAt: deckFetchedAt, loadFailed: deckLoadFailed } = useUserDeck(user, { table: tbl("user_cards"), store: storeId });
   // The linked cahier, read again when the app opens: a class taught after
   // the last visit is already cards by the time the student studies. In
   // Spanish, the caderno (2026-11-02), in tables of its own.
@@ -861,7 +411,6 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     arrivedRef.current = cahier.arrived;
     reloadDeck();
   }, [cahier.arrived, reloadDeck]);
-  const loaded = progressLoaded && deckLoaded;
   const [deck, setDeck] = useState([]);
   // How the set is made up, counted from the set as it now is. It was counted
   // once, when the set was dealt, and never again, though each retry pushes a
@@ -932,12 +481,12 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // The same for Exercises, in Spanish.
   const exPlaceRef = useRef(undefined);
   if (exPlaceRef.current === undefined) {
-    exPlaceRef.current = modulesUser(user) ? readExercisesPlace(user?.id, course.id) : null;
+    exPlaceRef.current = hasLanguageChoice(user) ? readExercisesPlace(user?.id, course.id) : null;
   }
   // And for Dialogues.
   const dgPlaceRef = useRef(undefined);
   if (dgPlaceRef.current === undefined) {
-    dgPlaceRef.current = modulesUser(user) ? readDialoguesPlace(user?.id, course.id) : null;
+    dgPlaceRef.current = hasLanguageChoice(user) ? readDialoguesPlace(user?.id, course.id) : null;
   }
   // The page: study | lessons | stats | podcasts. "study" is Cards and also
   // the inside of a lesson (lessonFilter). "podcasts" is the whole Podcasts
@@ -1293,7 +842,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // since 2026-12-08 (owner: "add the podcast module to the spanish app"):
   // each lists its own language's podcasts (src/lib/podcastCatalogue.js) and
   // keeps its own place.
-  const hasModules = modulesUser(user);
+  const hasModules = hasLanguageChoice(user);
   const hasPodcasts = podcastsUser(user);
   // Whether Podcasts is showing. Owner only: `mode` can only become
   // "podcasts" through goPodcasts or the owner's saved place, both of which
@@ -1502,29 +1051,14 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   }, [user?.id, course.id]);
 
   // ── AUDIO STATE ─────────────────────────────────────────────────────
-  // Pronunciation states: 'idle' | 'recording' | 'processing' | 'result' | 'error'
   const [autoSpeak, setAutoSpeak] = useState(() => {
     try { return localStorage.getItem(AUTO_SPEAK_KEY) === "on"; } catch { return false; }
   });
   useEffect(() => {
     try { localStorage.setItem(AUTO_SPEAK_KEY, autoSpeak ? "on" : "off"); } catch { /* storage blocked */ }
   }, [autoSpeak]);
-  const [recState, setRecState] = useState("idle");
-  const [pronResult, setPronResult] = useState(null);
-  const [pronError, setPronError] = useState("");
-  const recorderRef = useRef(null);
-  const recordingTimerRef = useRef(null);
-
-  // Cancel any in-flight speech and recording when component unmounts
-  useEffect(() => {
-    return () => {
-      stopSpeaking();
-      if (recorderRef.current && recorderRef.current.recording) {
-        recorderRef.current.stop().catch(() => {});
-      }
-      if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
-    };
-  }, []);
+  // Cancel any in-flight speech when the component unmounts
+  useEffect(() => stopSpeaking, []);
 
   // Build flashcard deck — rebuilds when filters or user's card list changes,
   // NOT on every answer and NOT when switching between study/stats/feedback
@@ -1563,16 +1097,16 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   const lessonTestsRef = useRef(lessonTests);
   lessonTestsRef.current = lessonTests;
   const sessionTests = JSON.stringify(testsOf(user, course.id));
-  const testSavesRef = useRef(0);
   useEffect(() => {
-    if (testSavesRef.current > 0) return;
+    if (unsavedRef.current.has("tests")) return;
     setLessonTests(JSON.parse(sessionTests));
   }, [sessionTests]);
   // Saved over the account's copy as it is at that moment, lesson by lesson
   // (lib/lessonChoice.js mergedOver): only the lessons this page has changed
   // are written, so a test passed on another computer in the meantime stays.
   // One save at a time, and a save overtaken by a later one is skipped: the
-  // later one writes everything this page has changed.
+  // later one writes everything this page has changed. A save that fails is
+  // tried again and counted in the "not saved yet" notice, as an answer's is.
   const testsTouchedRef = useRef(new Set());
   const testSaveSeqRef = useRef(0);
   const testSaveChainRef = useRef(Promise.resolve());
@@ -1583,27 +1117,23 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     for (const id of new Set([...Object.keys(was), ...Object.keys(next)])) if (was[id] !== next[id]) testsTouchedRef.current.add(id);
     lessonTestsRef.current = next;
     setLessonTests(next);
-    testSavesRef.current += 1;
     const seq = ++testSaveSeqRef.current;
-    testSaveChainRef.current = testSaveChainRef.current
-      .then(async () => {
-        if (seq !== testSaveSeqRef.current) return;
-        // If the account can't be read, this page's copy is saved, as before.
-        const mine = lessonTestsRef.current;
-        const ids = [...testsTouchedRef.current];
-        let out = mine;
-        try {
-          const { data } = await supabase.auth.getUser();
-          if (data?.user) out = mergedOver(testsOf(data.user, course.id), mine, ids);
-        } catch { /* this page's copy */ }
-        const { error } = await supabase.auth.updateUser({ data: { [testsKeyOf(course.id)]: out } });
-        if (error) { console.error("Saving the lesson test failed:", error); return; }
-        // Saved: these lessons are the account's now, unless changed again
-        // meanwhile. A later save leaves them as the account has them then.
-        for (const id of ids) if (lessonTestsRef.current[id] === mine[id]) testsTouchedRef.current.delete(id);
-      })
-      .catch((e) => console.error("Saving the lesson test failed:", e))
-      .finally(() => { testSavesRef.current -= 1; });
+    save("tests", "tests", () => (testSaveChainRef.current = testSaveChainRef.current.then(async () => {
+      if (seq !== testSaveSeqRef.current) return { error: null };
+      // If the account can't be read, this page's copy is saved, as before.
+      const mine = lessonTestsRef.current;
+      const ids = [...testsTouchedRef.current];
+      let out = mine;
+      try {
+        const { data } = await supabase.auth.getUser();
+        if (data?.user) out = mergedOver(testsOf(data.user, course.id), mine, ids);
+      } catch { /* this page's copy */ }
+      const { error } = await supabase.auth.updateUser({ data: { [testsKeyOf(course.id)]: out } });
+      // Saved: these lessons are the account's now, unless changed again
+      // meanwhile. A later save leaves them as the account has them then.
+      if (!error) for (const id of ids) if (lessonTestsRef.current[id] === mine[id]) testsTouchedRef.current.delete(id);
+      return { error };
+    }).catch((error) => ({ error }))));
   }, [course.id]);
   saveTestsRef.current = saveLessonTests;
   // Leaving a lesson's test page for anywhere else ends the test under way
@@ -1655,7 +1185,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
         if (choiceSavesRef.current === 0) setLessonChoices(choicesOf(data.user));
         // And the lesson tests, unless one is being saved: another computer,
         // or a correction to a result, may have changed them since.
-        if (testSavesRef.current === 0) setLessonTests(testsOf(data.user, course.id));
+        if (!unsavedRef.current.has("tests")) setLessonTests(testsOf(data.user, course.id));
         setAccountTourSeen(!!data.user.user_metadata?.tour_shown);
       })
       .catch(() => { /* the session's copy stands */ })
@@ -1898,7 +1428,6 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
       if (prevSig !== null && deckSig === prevSig && deck.length > 0) {
         placeRef.current.sets[prevSig] = packSet({
           deck, idx, stats, done: sessionDone, answers: blockAnswersRef.current, blockStart: blockStartRef.current,
-          face: { seen: answerSeen, key: card ? itemKey(card) : null, typeResult, typed: typeResult ? typedAnswer : "", accepted: disputeAccepted },
           day: dealtDayRef.current, dir: dirRef.current, seq: dealtSeqRef.current, switches: dealtSwitchRef.current,
           size: dealtSizeRef.current,
         });
@@ -2219,9 +1748,11 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     return () => { live = false; };
   }, [mode, spanish, user?.id]);
   const lastElsewhereCheckRef = useRef(0);
-  const checkElsewhere = useCallback(async () => {
+  const checkElsewhere = useCallback(async (backToTab) => {
     if (!user?.id) return;
-    if (Date.now() - lastElsewhereCheckRef.current < 15000) return;
+    // Coming back to this tab always looks; a click into the window doesn't
+    // look again within 15 seconds.
+    if (!backToTab && Date.now() - lastElsewhereCheckRef.current < 15000) return;
     lastElsewhereCheckRef.current = Date.now();
     // No fetch has landed yet (the first read failed): read the deck again
     // rather than study on from the browser's old copy.
@@ -2241,10 +1772,10 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     reloadDeck();
   }, [user?.id, deckFetchedAt, reloadDeck]);
   useEffect(() => {
-    const onReturn = () => {
+    const onReturn = (e) => {
       if (document.visibilityState !== "visible") return;
       if (dealtDayRef.current && dealtDayRef.current !== localISODate()) setRecheck((n) => n + 1);
-      checkElsewhere();
+      checkElsewhere(e.type === "visibilitychange");
     };
     document.addEventListener("visibilitychange", onReturn);
     window.addEventListener("focus", onReturn);
@@ -2418,8 +1949,8 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   const typedRecalled = typedGotIt(typeResult) || disputeAccepted;
 
   // Keep the set on screen, and which set it is, as it changes: every answer,
-  // every card, the checkpoint, and whether the answer on screen has been seen.
-  // See lib/studyPlace.js; the deck-build effect brings it back.
+  // every card and the checkpoint. See lib/studyPlace.js; the deck-build effect
+  // brings it back.
   //
   // Written to storage a moment later rather than on every change, so turning
   // or grading a card never waits on it — and at once when the page is hidden
@@ -2437,7 +1968,6 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     if (!user?.id || !deckSig || deckSig !== filterSigRef.current || deck.length === 0) return;
     const set = packSet({
       deck, idx, stats, done: sessionDone, answers: blockAnswersRef.current, blockStart: blockStartRef.current,
-      face: { seen: answerSeen, key: card ? itemKey(card) : null, typeResult, typed: typeResult ? typedAnswer : "", accepted: disputeAccepted },
       day: dealtDayRef.current, dir, seq: dealtSeqRef.current, switches: dealtSwitchRef.current,
       size: dealtSizeRef.current,
     });
@@ -2447,7 +1977,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     clearTimeout(placeTimerRef.current);
     placeTimerRef.current = setTimeout(flushPlace, 400);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, deckSig, deck, idx, stats, sessionDone, answerSeen, typeResult, disputeAccepted, dir, lessonFilter, typeFilter, scope]);
+  }, [user?.id, deckSig, deck, idx, stats, sessionDone, dir, lessonFilter, typeFilter, scope]);
   useEffect(() => {
     const onHide = () => { if (document.visibilityState === "hidden") flushPlace(); };
     window.addEventListener("pagehide", flushPlace);
@@ -2579,82 +2109,6 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     if (card) speakAloud(sayAnswer(spokenSide(card)));
   }, [card, sayAnswer, speakAloud]);
 
-  // Speak any specific text (used for "tap a word to hear it")
-  const speakText = speakAloud;
-
-  // ── PRONUNCIATION RECORDING ─────────────────────────────────────────
-  const startRecording = async () => {
-    if (!STT_AVAILABLE || !card) return;
-    stopSpeaking(); // don't let TTS bleed into the mic
-    setPronResult(null);
-    setPronError("");
-    try {
-      const recorder = new WavRecorder();
-      await recorder.start();
-      recorderRef.current = recorder;
-      setRecState("recording");
-      // Auto-stop after 10 seconds to prevent runaway recordings
-      recordingTimerRef.current = setTimeout(() => {
-        if (recorderRef.current && recorderRef.current.recording) {
-          stopRecording();
-        }
-      }, 10000);
-    } catch (e) {
-      console.error("Recording failed to start:", e);
-      setPronError(e.message || "Could not access microphone");
-      setRecState("error");
-    }
-  };
-
-  const stopRecording = async () => {
-    if (!recorderRef.current || !recorderRef.current.recording) return;
-    if (recordingTimerRef.current) {
-      clearTimeout(recordingTimerRef.current);
-      recordingTimerRef.current = null;
-    }
-    setRecState("processing");
-    try {
-      const blob = await recorderRef.current.stop();
-      recorderRef.current = null;
-      if (!blob) {
-        setPronError("Recording was empty. Try holding the mic button while speaking.");
-        setRecState("error");
-        return;
-      }
-      // For production-style grammar cards (front contains "→", e.g.
-      // "vivre (présent) → il/elle"), the back holds the answer the user
-      // is supposed to say ("il vit"). For everything else (vocab,
-      // expressions), the front IS the French word being practiced.
-      const refText = card.f.includes("→") ? card.b : card.f;
-      const result = await assessPronunciation(blob, refText);
-      if (result.error) {
-        setPronError(result.error);
-        setRecState("error");
-      } else {
-        setPronResult(result);
-        setRecState("result");
-      }
-    } catch (e) {
-      console.error("Assessment failed:", e);
-      setPronError(e.message || "Assessment failed");
-      setRecState("error");
-    }
-  };
-
-  const cancelRecording = () => {
-    if (recordingTimerRef.current) {
-      clearTimeout(recordingTimerRef.current);
-      recordingTimerRef.current = null;
-    }
-    if (recorderRef.current && recorderRef.current.recording) {
-      recorderRef.current.stop().catch(() => {});
-      recorderRef.current = null;
-    }
-    setRecState("idle");
-    setPronResult(null);
-    setPronError("");
-  };
-
   // Auto-focus study input when entering type mode, advancing cards, or
   // flipping back to the front. When a type result is shown, blur focus so
   // keyboard shortcuts (Space, arrows) reach the window handler instead of
@@ -2675,14 +2129,12 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   }, [typeMode, idx, typeResult, mode, flipped]);
 
 
-  // Answer handling: update progress + spaced-repetition state.
+  // Answer handling.
   //
   // Two parallel updates per answer:
-  //   1. card_progress (legacy score/seen/got) — read only by the admin users
-  //      page's Studied and Mastered columns (api/admin-users.js). The Stats
-  //      page does not read it.
-  //   2. user_cards spaced-rep fields (box, next_due_at, lapses) — drives
-  //      session selection on the next deck build.
+  //   1. the card's schedule (user_cards) — drives session selection on the
+  //      next deck build.
+  //   2. the record of the answer (card_reviews), which Stats reads.
   //
   // Wrong answers also re-queue the card later in the same session so the
   // user gets another shot before the session ends.
@@ -2742,6 +2194,41 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     const entry = { answer, send, failed: false };
     unsavedRef.current.set(key, entry);
     attemptSave(key, entry);
+  };
+  // A card's new schedule, saved only over one this page knows: the one the
+  // answer was worked out from, or one this page saved since (a retry, a
+  // corrected grade). With the app open twice, a card answered in one window
+  // was answered again in the other from its old schedule, and the second save
+  // replaced the first. Now the later answer is kept as practice, as a second
+  // answer to a card on one day is, and the deck is read again.
+  const schedulesHereRef = useRef(new Map()); // card and way round -> Set of last_review
+  const saveSchedule = (c, dir, sr, reviewId) => {
+    const key = `${c.row_id}:${dir}`;
+    const col = columnOf("last_review", dir);
+    const known = schedulesHereRef.current.get(key) || new Set();
+    schedulesHereRef.current.set(key, known.add(c[col] ?? null).add(sr[col]));
+    const over = [...known];
+    const times = over.filter(Boolean).map((t) => `"${t}"`).join(",");
+    const same = [`${col}.in.(${times})`, over.includes(null) && `${col}.is.null`].filter(Boolean).join(",");
+    save(`card:${key}`, reviewId, async () => {
+      const { data, error } = await supabase.from(tbl("user_cards")).update(sr).eq("id", c.row_id).or(same).select("id");
+      // Nothing matched: answered elsewhere, unless this page has saved a
+      // newer answer to the card meanwhile.
+      if (!error && !data?.length && known.size === over.length) answeredElsewhere(key, c.row_id, dir, reviewId);
+      return { error };
+    });
+  };
+  const answeredElsewhere = (key, rowId, dir, reviewId) => {
+    schedulesHereRef.current.delete(key);
+    forgetDeckAnswer(rowId);
+    const kept = answersHereRef.current.get(reviewId);
+    if (kept) {
+      const row = reviewRow({ id: reviewId, userId: user.id, cardId: rowId, dir, got: kept.correct, before: null, after: null, at: kept.answered_at });
+      save(`review:${reviewId}`, reviewId, () => saveReviewRow(row));
+      keepAnswerHere(row);
+    }
+    for (const [slot, a] of blockAnswersRef.current) if (a.reviewId === reviewId) blockAnswersRef.current.set(slot, { ...a, before: null });
+    reloadDeck();
   };
   // Leaving with answers unsaved asks first.
   useEffect(() => {
@@ -2803,6 +2290,30 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     }
   };
 
+  // ── Asking Claude about a typed answer ──
+  // Every request about one goes through these two, so the card, the drill
+  // rule and the student's key are sent the same way from Cards and from a
+  // lesson's test (four copies had come to differ: a disputed tutor card was
+  // told to Claude as answered in English).
+  const askReview = async (body) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    const res = await fetch("/api/review-answer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}`, ...keyHeaders(user?.id) },
+      body: JSON.stringify({ ...body, ...(spanish ? { course: "es" } : {}) }),
+    });
+    return { ok: res.ok, status: res.status, data: await res.json().catch(() => null) };
+  };
+  const aboutAnswer = (c, dir, typed) => ({
+    card_id: c.id, direction: dir, french: c.f, english: c.b,
+    user_answer: typed, expected_answer: dir === "fr" ? c.b : c.f,
+    drill: isDrill(c, dir),
+  });
+  // The language an answer is typed in: English for the French side of a card,
+  // but a drill shown that way wants French back ("regarder (impératif) → tu"
+  // answers "regarde"). The input used to read "Type English…" on those.
+  const answerLang = (c) => (!c || (c.shownDir !== "en" && !isDrill(c, c.shownDir)) ? "English" : course.language);
+
   // ── A lesson's test: its flashcards (lib/lessonTest.js) ──
   // Asked on the test page itself, marked as Cards marks them
   // (markTypedAnswer), and kept as practice, as the test's rules say: the
@@ -2814,9 +2325,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
       // The question as the review of an answer quotes it (shownPrompt).
       ...facesOf({ ...c, shownDir: dir }),
       instruction: dir === "fr" ? cardInstructionFor(c) : null,
-      // As answerLang says on Cards (defined further down, past the page's
-      // own return): a drill's answer is in the course's language.
-      lang: dir === "en" || String(c.f || "").includes("→") ? course.language : "English",
+      lang: answerLang({ ...c, shownDir: dir }),
     }),
     mark: (c, dir, typed) => {
       const result = markTypedAnswer({ ...c, shownDir: dir }, typed);
@@ -2828,21 +2337,8 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     // Resolves to the server's reply ({ verdict, reasoning, kept }), or throws
     // with a plain sentence.
     dispute: async (c, dir, typed, force = false) => {
-      const { data: { session } } = await supabase.auth.getSession();
-      const res = await fetch("/api/review-answer", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}`, ...keyHeaders(user?.id) },
-        body: JSON.stringify({
-          card_id: c.id, direction: dir, french: c.f, english: c.b,
-          user_answer: typed, expected_answer: dir === "fr" ? c.b : c.f,
-          ...(force ? { force: true } : { drill: dir === "fr" && String(c.f || "").includes("→") && (isConjugationDrill(c.f) || !!lessonIdOf(c)) }),
-          ...(spanish ? { course: "es" } : {}),
-        }),
-      });
-      const text = await res.text();
-      let data = null;
-      try { data = JSON.parse(text); } catch { data = null; }
-      if (!res.ok) throw new Error(data?.error || `The server answered ${res.status}. Try again.`);
+      const { ok, status, data } = await askReview({ ...aboutAnswer(c, dir, typed), ...(force ? { force: true } : {}) });
+      if (!ok) throw new Error(data?.error || `The server answered ${status}. Try again.`);
       const verdict = force ? "accept" : data?.verdict;
       if (verdict === "accept") {
         const key = `${c.id}:${dir}`;
@@ -2882,8 +2378,6 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     // Until those last answers are read, or if they can't be, the answer is
     // practice, as every test answer was before.
     record: (lessonId, c, dir, got) => {
-      const prev = progress[c.id] || { score:0, seen:0, got:0 };
-      updateCard(c.id, { score: Math.max(0, Math.min(5, prev.score + (got?1:-1))), seen: prev.seen + 1, got: prev.got + (got?1:0) });
       if (c.row_id != null && user?.id) {
         const at = Date.now();
         const card = { ...c, shownDir: dir };
@@ -2913,7 +2407,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
           before = sideColumns(sideOf(asSeen, dir), dir);
           setDeck((prevDeck) => prevDeck.map((x) => (x.row_id === card.row_id ? { ...x, ...sr } : x)));
           patchDeckCard(card.row_id, sr);
-          save(`card:${itemKey(card)}`, reviewId, () => supabase.from(tbl("user_cards")).update(sr).eq("id", card.row_id));
+          saveSchedule(card, dir, sr, reviewId);
         }
         const row = reviewRow({
           id: reviewId, userId: user.id, cardId: c.row_id, dir, got, before, after: before ? sr : null, at,
@@ -2946,20 +2440,6 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     // kept 42px from the card on every card after — on a short window, the
     // difference between a card that fits and one whose contents overlap.
     if (cahier.arrived) cahier.dismissArrived();
-    const prev = progress[card.id] || { score:0, seen:0, got:0 };
-    const newProg = {
-      score: Math.max(0, Math.min(5, prev.score + (got?1:-1))),
-      seen: prev.seen + 1,
-      got: prev.got + (got?1:0),
-    };
-    // NOT awaited. updateCard writes local state synchronously and only the
-    // Supabase upsert is async, so awaiting it held the whole advance —
-    // including setIdx below — behind a network round trip. The card sat
-    // there for exactly as long as the write took. The other two writes in
-    // this function were already fire-and-forget; this one was the outlier.
-    // updateCard logs its own failures and never throws.
-    updateCard(card.id, newProg);
-
     // Spaced-repetition update — the FIRST answer of the day, and since
     // 2026-10-14 the retry after a miss counted today (countsAnswer, and
     // nextCard in lib/spacedRepetition.js for FSRS's same-day rule). Anything
@@ -3017,7 +2497,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
       // And the deck the next block is built from — see patch() in useUserDeck.
       patchDeckCard(card.row_id, sr);
       if (card.row_id != null) {
-        save(`card:${itemKey(card)}`, reviewId, () => supabase.from(tbl("user_cards")).update(sr).eq("id", card.row_id));
+        saveSchedule(card, cardDir, sr, reviewId);
       }
     }
     // The first answer inside a lesson switches it on for Cards: the class has
@@ -3133,15 +2613,9 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   const markTypedAnswer = (card, typedAnswer) => {
     const correctText = card.shownDir === "fr" ? card.b : card.f;
     const altKey = `${card.id}:${card.shownDir}`;
-    // A French-answered drill ("vivre → je", "relatif → adverbe") is marked
-    // exactly; see matchAnswer. An "il/elle" drill takes either pronoun, and
-    // a subjunctive is right with or without its que.
-    // Only a real drill or a lesson card: a leftover rule card with an arrow
-    // ("si + imparfait → conditionnel") has English prose for an answer.
-    // The tutor's grammar cards too ("Il pleut. → bien que"), which have a
-    // French answer by design (code check 2026-11-07, no. 12).
-    const drill = card.shownDir === "fr" && String(card.f || "").includes("→") &&
-      (isConjugationDrill(card.f) || !!lessonIdOf(card) || card.source === "tutor-chat");
+    // A drill is marked exactly (isDrill, matchAnswer). An "il/elle" drill takes
+    // either pronoun, and a subjunctive is right with or without its que.
+    const drill = isDrill(card, card.shownDir);
     const extraAlts = [
       // The student's own accepted answers, less any the owner marked wrong,
       // plus every answer the owner accepted for this card.
@@ -3423,36 +2897,9 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     setFeedbackState("submitting");
     setFeedbackErrMsg("");
     setFeedbackVerdict(null);
-    const correctText = card.shownDir === "fr" ? card.b : card.f;
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const res = await fetch("/api/review-answer", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session?.access_token}`,
-          ...keyHeaders(user?.id),
-        },
-        body: JSON.stringify({
-          card_id: card.id,
-          direction: card.shownDir,
-          french: card.f,
-          english: card.b,
-          user_answer: typedAnswer,
-          expected_answer: correctText,
-          // A drill is answered in French or Spanish, so Claude isn't told
-          // its answer is English. The same rule as submitTyped's.
-          drill: card.shownDir === "fr" && String(card.f || "").includes("→") &&
-            (isConjugationDrill(card.f) || !!lessonIdOf(card)),
-          // Spanish cards are judged as Spanish, and an accepted answer is
-          // kept with the Spanish deck (api/review-answer.js).
-          ...(spanish ? { course: "es" } : {}),
-        }),
-      });
-      const responseText = await res.text();
-      let data;
-      try { data = JSON.parse(responseText); } catch { data = null; }
-      if (res.ok && data?.verdict === "accept") {
+      const { ok, status, data } = await askReview(aboutAnswer(card, card.shownDir, typed));
+      if (ok && data?.verdict === "accept") {
         // Update local alternates so the matcher accepts it from now on. Done
         // even if the student has moved on: the server has saved it anyway.
         setAlternates(prev => ({
@@ -3461,8 +2908,8 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
         }));
       }
       if (disputeRef.current !== ticket) return;
-      if (!res.ok) {
-        setFeedbackErrMsg(data?.error || `HTTP ${res.status}`);
+      if (!ok) {
+        setFeedbackErrMsg(data?.error || `HTTP ${status}`);
         setFeedbackState("error");
         return;
       }
@@ -3486,33 +2933,20 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     setCardWhy({ step: "asking" });
     const failed = "Couldn’t get the reason. Try again.";
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const res = await fetch("/api/review-answer", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session?.access_token}`,
-          ...keyHeaders(user?.id),
+      const { ok, data } = await askReview({
+        why: {
+          direction: card.shownDir,
+          french: card.f,
+          english: card.b,
+          expected: card.shownDir === "fr" ? card.b : withOthers(card).f,
+          typed: typedAnswer.trim(),
+          result: typeResult,
+          drill: isDrill(card, card.shownDir),
+          ...(spanish ? { course: "es" } : {}),
         },
-        body: JSON.stringify({
-          why: {
-            direction: card.shownDir,
-            french: card.f,
-            english: card.b,
-            expected: card.shownDir === "fr" ? card.b : withOthers(card).f,
-            typed: typedAnswer.trim(),
-            result: typeResult,
-            // As submitFeedback says it: a drill is answered in French or Spanish.
-            drill: card.shownDir === "fr" && String(card.f || "").includes("→") &&
-              (isConjugationDrill(card.f) || !!lessonIdOf(card)),
-            ...(spanish ? { course: "es" } : {}),
-          },
-        }),
       });
-      let data = null;
-      try { data = JSON.parse(await res.text()); } catch { data = null; }
       if (whyRef.current !== ticket) return;
-      if (!res.ok || !data?.reason) setCardWhy({ step: "error", message: data?.error || failed });
+      if (!ok || !data?.reason) setCardWhy({ step: "error", message: data?.error || failed });
       else setCardWhy({ step: "shown", reason: data.reason });
     } catch (e) {
       console.error("Why failed:", e);
@@ -3529,31 +2963,12 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     const typed = typedAnswer;
     setFeedbackState("submitting");
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const res = await fetch("/api/review-answer", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session?.access_token}`,
-          ...keyHeaders(user?.id),
-        },
-        body: JSON.stringify({
-          card_id: card.id,
-          direction: card.shownDir,
-          french: card.f,
-          english: card.b,
-          user_answer: typedAnswer,
-          expected_answer: card.shownDir === "fr" ? card.b : card.f,
-          // The server honours this now: it records the alternate without a
-          // model call instead of re-running the review it just lost.
-          force: true,
-          ...(spanish ? { course: "es" } : {}),
-        }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
+      // The server records the alternate without a model call instead of
+      // re-running the review it just lost.
+      const { ok, status, data } = await askReview({ ...aboutAnswer(card, card.shownDir, typed), force: true });
+      if (!ok) {
         if (disputeRef.current !== ticket) return;
-        setFeedbackErrMsg(data?.error || `HTTP ${res.status}`);
+        setFeedbackErrMsg(data?.error || `HTTP ${status}`);
         setFeedbackState("error");
         return;
       }
@@ -3571,9 +2986,8 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     }
   };
 
-  // Every card back to not yet seen, both ways round, the legacy tally, and
-  // the streak. Until 2026-09-14 this cleared only that tally (card_progress):
-  // every card kept its FSRS schedule, so the button reset nothing a student
+  // Every card back to not yet seen, both ways round, and the streak. Until
+  // 2026-09-14 this cleared only an old tally of scores: every card kept its FSRS schedule, so the button reset nothing a student
   // could see. The owner decided the same day that the streak goes too. The
   // record of past answers (card_reviews) is history, and stays.
   const resetAll = async () => {
@@ -3589,6 +3003,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     }
     // An answer still waiting to be saved would put its schedule back.
     for (const k of [...unsavedRef.current.keys()]) if (k.startsWith("card:")) unsavedRef.current.delete(k);
+    schedulesHereRef.current.clear();
     countFailed();
     patchAllDeckCards(reset);
     // The kept sets hold answers that no longer apply.
@@ -3596,7 +3011,6 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     pendingPlaceRef.current = null;
     placeRef.current.sets = {};
     dropSets(storeId);
-    await resetAllProgress();
     // The streak. Asked to return what it deleted: a delete that row security
     // refuses reports success and removes nothing, and the streak would
     // quietly survive the reset.
@@ -3636,7 +3050,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // someone to show the Welcome page.
   const [lessonSyncDone, setLessonSyncDone] = useState(false);
   useEffect(() => {
-    if (!user || !deckLoaded || !deckFreshSeq || lessonsSynced.current) return;
+    if (!user || !loaded || !deckFreshSeq || lessonsSynced.current) return;
     lessonsSynced.current = true;
     (async () => {
       try {
@@ -3769,7 +3183,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, deckLoaded, deckFreshSeq]);
+  }, [user, loaded, deckFreshSeq]);
 
   // addLesson() lived here: it copied a lesson's cards into the deck for an
   // "Add" button that no longer exists, because the sync above puts every
@@ -3777,13 +3191,14 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
 
   // ── SEED DEMO DECK (admin only) ─────────────────────────────────────
   // Bulk-inserts RAW into user_cards for the current user. Preserves
-  // categories (vocab/expr/gram/pron → V/E/G/P) and dates so Matt's existing
-  // card_progress rows continue to match via the lowercased-front id.
+  // categories (vocab/expr/gram/pron → V/E/G/P) and dates.
   const seedDemoDeck = async () => {
     if (!user) return;
     setSeeding(true);
     setSeedError("");
     try {
+      // Loaded only now: 70 KB that no one else needs.
+      const { RAW } = await import("./data/cards");
       // Build rows from RAW, deduped by lowercased front (matches old buildDeck)
       const seen = new Map();
       for (const [f, b, cat, dates] of RAW) {
@@ -4676,8 +4091,25 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     notesBeside: roomToReflow(LESSON_PANEL_WIDTH),
     tourLessonOn: lessonsOn.has(TOUR_LESSON),
   };
+  // Answers not saved yet, or cards that couldn't be read. Beside the card's
+  // count while a card is on screen, and at the foot of every other page.
+  const saveNotices = (deckLoadFailed || unsavedCount > 0) && (
+    <>
+      {deckLoadFailed && (
+        <span style={S.unsavedNotice} data-deck-unread role="status">
+          Couldn't read your cards just now — trying again
+        </span>
+      )}
+      {unsavedCount > 0 && (
+        <span style={S.unsavedNotice} data-unsaved role="status">
+          {unsavedCount === 1 ? "1 answer not saved yet" : `${unsavedCount} answers not saved yet`} — retrying
+        </span>
+      )}
+    </>
+  );
   const modals = (
     <>
+      {saveNotices && !(mode === "study" && card) && <div style={S.saveNotices}>{saveNotices}</div>}
       <LessonPanel
         open={showLessonPanel}
         onClose={() => setShowLessonPanel(false)}
@@ -5370,22 +4802,6 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // Grammar cards are only ever shown French side.
   const instruction = card && card.shownDir === "fr" ? cardInstructionFor(card) : null;
 
-  // Which language the typed answer is supposed to be in.
-  //
-  // Not the same question as which side is showing. A vocab card shown
-  // French-side wants English back, but a drill shown French-side wants
-  // FRENCH back: "regarder (impératif) → tu" answers "regarde". The input
-  // used to read "Type English…" on every one of those, which is a plain
-  // instruction to type the wrong language.
-  //
-  // The arrow is the test, the same marker classifyCard treats as definitive
-  // for a conjugation drill.
-  const answerLang = (c) =>
-    !c ? "English"
-      : c.shownDir === "en" ? course.language
-      : String(c.f || "").includes("→") ? course.language
-      : "English";
-
   // The card face is the same affordance as the "Show answer" button, so in
   // type mode tapping it has to run giveUpTyped. A bare flip() would turn the
   // card over while leaving typeResult null — the answer visible, but the app
@@ -5562,16 +4978,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                 <div style={S.subToolbarRight}>
                   {/* Where you are in the block. Gone at the checkpoint, where
                       the last card's position means nothing. */}
-                  {deckLoadFailed && (
-                    <span style={S.unsavedNotice} data-deck-unread role="status">
-                      Couldn't read your cards just now — trying again
-                    </span>
-                  )}
-                  {unsavedCount > 0 && (
-                    <span style={S.unsavedNotice} data-unsaved role="status">
-                      {unsavedCount === 1 ? "1 answer not saved yet" : `${unsavedCount} answers not saved yet`} — retrying
-                    </span>
-                  )}
+                  {saveNotices}
                   {!sessionDone && <span style={S.counter}>
                     {`Card ${idx+1} of ${deck.length}`}
                     {card._retry && (
@@ -5668,15 +5075,6 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                         >
                           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /></svg>
                         </button>
-                        {STT_AVAILABLE && PRONUNCIATION_ENABLED && (
-                          <button
-                            style={recState === "recording" ? {...S.cardAudioBtn, ...S.cardAudioMicActive} : {...S.cardAudioBtn, ...S.cardAudioMic}}
-                            onClick={(e) => { e.stopPropagation(); if (recState === "recording") stopRecording(); else startRecording(); }}
-                            title="Record yourself speaking"
-                          >
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><line x1="12" x2="12" y1="19" y2="22" /></svg>
-                          </button>
-                        )}
                       </div>
                     )}
                     {noVoice && card.shownDir === "fr" && <div style={S.cardVoiceNote} data-no-voice>This browser has no {course.language} voice, so it can&rsquo;t read the card aloud.</div>}
@@ -5740,20 +5138,6 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
               {reviewMark && !typeResult && (
                 <div style={S.reviewMarkUnder} data-review-mark role="status">{reviewMark}</div>
               )}
-              {/* Pronunciation panel — appears below card when recording or showing results */}
-              {PRONUNCIATION_ENABLED && (recState !== "idle") && (
-                <PronunciationPanel
-                  recState={recState}
-                  result={pronResult}
-                  error={pronError}
-                  referenceText={card.f.includes("→") ? card.b : card.f}
-                  onCancel={cancelRecording}
-                  onRetry={() => { setRecState("idle"); setPronResult(null); setPronError(""); setTimeout(startRecording, 100); }}
-                  onSpeakWord={speakText}
-                  onDismiss={() => { setRecState("idle"); setPronResult(null); setPronError(""); }}
-                />
-              )}
-
               {effectiveTypeMode ? (
                 typeResult ? (
                   <div style={S.typeFeedback}>
@@ -6810,100 +6194,6 @@ function ShortcutsTooltip() {
   );
 }
 
-// ─── PRONUNCIATION PANEL ─────────────────────────────────────────────────
-function PronunciationPanel({ recState, result, error, referenceText, onCancel, onRetry, onSpeakWord, onDismiss }) {
-  if (recState === "recording") {
-    return (
-      <div style={S.pronPanel}>
-        <div style={S.pronRecordingRow}>
-          <div style={S.pronRecordingDot} />
-          <span>Listening… speak the French clearly</span>
-          <button style={S.pronStopBtn} onClick={onCancel}>Cancel</button>
-        </div>
-      </div>
-    );
-  }
-  if (recState === "processing") {
-    return (
-      <div style={S.pronPanel}>
-        <div style={S.pronProcessing}>
-          <div style={S.spinner} />
-          <span>Analyzing your pronunciation…</span>
-        </div>
-      </div>
-    );
-  }
-  if (recState === "error") {
-    return (
-      <div style={S.pronPanel}>
-        <div style={S.pronError}>
-          <span>✗ {error || "Something went wrong"}</span>
-          <div style={{display:"flex", gap:8}}>
-            <button style={S.pronRetryBtn} onClick={onRetry}>Try again</button>
-            <button style={S.pronDismissBtn} onClick={onDismiss}>Dismiss</button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-  if (recState === "result" && result) {
-    return (
-      <div style={S.pronPanel}>
-        <div style={S.pronHeader}>
-          <div style={S.pronScoreBlock}>
-            <div style={{...S.pronScoreBig, color: scoreColor(result.pronunciation)}}>
-              {result.pronunciation ?? "—"}
-            </div>
-            <div style={S.pronScoreLabel}>Overall</div>
-          </div>
-          <div style={S.pronSubScores}>
-            <ScoreCell label="Accuracy" value={result.accuracy} />
-            <ScoreCell label="Fluency" value={result.fluency} />
-            <ScoreCell label="Complete" value={result.completeness} />
-          </div>
-        </div>
-        {result.words && result.words.length > 0 && (
-          <div style={S.pronWordRow}>
-            {result.words.map((w, i) => (
-              <button
-                key={i}
-                style={{
-                  ...S.pronWordChip,
-                  background: scoreColor(w.accuracy),
-                  opacity: w.errorType === "Omission" ? 0.4 : 1,
-                }}
-                onClick={() => onSpeakWord(w.word)}
-                title={`${w.word} — ${w.accuracy ?? "—"}/100 · tap to hear`}
-              >
-                {w.word}
-              </button>
-            ))}
-          </div>
-        )}
-        {result.transcribed && result.transcribed !== referenceText && (
-          <div style={S.pronTranscribed}>
-            Heard: <em>"{result.transcribed}"</em>
-          </div>
-        )}
-        <div style={S.pronBtnRow}>
-          <button style={S.pronRetryBtn} onClick={onRetry}>Try again</button>
-          <button style={S.pronDismissBtn} onClick={onDismiss}>Done</button>
-        </div>
-      </div>
-    );
-  }
-  return null;
-}
-
-function ScoreCell({ label, value }) {
-  return (
-    <div style={S.scoreCell}>
-      <div style={{...S.scoreCellNum, color: scoreColor(value)}}>{value ?? "—"}</div>
-      <div style={S.scoreCellLabel}>{label}</div>
-    </div>
-  );
-}
-
 const S = {
   loading: { textAlign:"center", padding:60, color:T.color.onSurfaceVariant, fontFamily:T.font.sans },
 
@@ -7123,8 +6413,6 @@ const S = {
   cardAudio: { display:"flex", gap:14, marginTop:20, justifyContent:"center" },
   cardVoiceNote: { marginTop:10, fontSize:13, opacity:0.75, textAlign:"center" },
   cardAudioBtn: { width:52, height:52, display:"flex", alignItems:"center", justifyContent:"center", border:"none", borderRadius:"50%", background:T.color.surfaceLow, cursor:"pointer", fontSize:20, color:T.color.primary, transition:"background-color 0.15s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.15s cubic-bezier(0.22, 1, 0.36, 1)" },
-  cardAudioMic: { background:T.color.surfaceLow, color:T.color.secondary },
-  cardAudioMicActive: { background:T.color.secondary, color:T.color.onSecondary, animation:"pulse 1.2s infinite" },
   // The pencil, the flag and the ⓘ are matching 30px circles 14px in from the
   // card's edges, so the pencil and the flag share a centre line.
   cardActionsFloat: { position:"absolute", top:14, right:14, display:"flex", gap:6 },
@@ -7135,6 +6423,7 @@ const S = {
   // The button itself is a borderless flex column. The colored 80×80
   // box wraps the SVG, and the uppercase label sits below it.
   // ── Rectangular action buttons: AGAIN / GOT IT ─────────────────────
+  saveNotices: { position:"fixed", left:"50%", bottom:`calc(16px + env(safe-area-inset-bottom))`, transform:"translateX(-50%)", zIndex:30, padding:"9px 6px 9px 18px", background:T.color.surfaceLowest, borderRadius:T.radius.xl, boxShadow:"0 4px 18px rgba(3,22,50,0.16)" },
   unsavedNotice: { fontSize:11, fontFamily:T.font.sans, fontWeight:600, color:T.color.secondary, whiteSpace:"nowrap", marginRight:12 },
   // In the error red: the answer was right but now counts as a miss.
   // Where a verdict shows under the card, in its colours, and no taller than
@@ -7406,29 +6695,6 @@ const S = {
   giveUpBtn: { padding:"6px 14px", background:"transparent", border:"none", cursor:"pointer", fontSize:11, color:T.color.onSurfaceVariant, fontFamily:T.font.sans, fontWeight:600, letterSpacing:"0.02em", textDecoration:"underline" },
   typeInput: { flex:1, maxWidth:280, padding:"11px 15px", border:"none", background:T.color.surfaceLowest, borderRadius:T.radius.lg, fontSize:16, fontFamily:T.font.serif, outline:"none", color:T.color.primary, boxShadow:T.shadow.focus },
   typeSubmit: { padding:"11px 22px", border:"none", borderRadius:T.radius.md, background:T.gradient.ink, color:T.color.onPrimary, fontSize:14, fontWeight:600, cursor:"pointer", fontFamily:T.font.sans, letterSpacing:"0.01em" },
-  // Audio: speak/mic toolbar inside the card
-  // Pronunciation result panel below the card
-  pronPanel: { marginTop:16, marginBottom:16, padding:"20px 22px", background:T.color.surfaceLowest, border:"none", borderRadius:T.radius.xl, fontFamily:T.font.sans, boxShadow:T.shadow.card },
-  pronRecordingRow: { display:"flex", alignItems:"center", gap:14, fontSize:14, color:T.color.secondary, fontWeight:500 },
-  pronRecordingDot: { width:14, height:14, borderRadius:"50%", background:T.color.secondary, animation:"pulse 1s infinite", flexShrink:0 },
-  pronStopBtn: { marginLeft:"auto", background:T.color.secondary, color:T.color.onSecondary, border:"none", borderRadius:T.radius.md, padding:"8px 16px", fontSize:12, cursor:"pointer", fontFamily:T.font.sans, fontWeight:600 },
-  pronProcessing: { display:"flex", alignItems:"center", gap:14, color:T.color.onSurfaceVariant, fontSize:14 },
-  spinner: { width:18, height:18, border:`2px solid ${T.color.surfaceHigh}`, borderTopColor:T.color.secondary, borderRadius:"50%", animation:"spin 0.8s linear infinite" },
-  pronError: { display:"flex", flexDirection:"column", gap:14, color:T.color.secondary, fontSize:13 },
-  pronHeader: { display:"flex", alignItems:"center", gap:24, marginBottom:18 },
-  pronScoreBlock: { display:"flex", flexDirection:"column", alignItems:"center", minWidth:72 },
-  pronScoreBig: { fontVariantNumeric:"tabular-nums", fontSize:48, fontWeight:600, lineHeight:1, fontFamily:T.font.serif, letterSpacing:"-0.03em" },
-  pronScoreLabel: { fontSize:9, color:T.color.onSurfaceVariant, marginTop:4, fontWeight:600 },
-  pronSubScores: { display:"flex", gap:18, flex:1, flexWrap:"wrap" },
-  scoreCell: { display:"flex", flexDirection:"column", alignItems:"center", minWidth:56 },
-  scoreCellNum: { fontVariantNumeric:"tabular-nums", fontSize:24, fontWeight:600, fontFamily:T.font.serif, lineHeight:1, letterSpacing:"-0.02em" },
-  scoreCellLabel: { fontSize:9, color:T.color.onSurfaceVariant, marginTop:4, fontWeight:600 },
-  pronWordRow: { display:"flex", gap:8, flexWrap:"wrap", marginBottom:14 },
-  pronWordChip: { color:T.color.onPrimary, border:"none", borderRadius:T.radius.md, padding:"8px 14px", fontSize:14, cursor:"pointer", fontFamily:T.font.serif },
-  pronTranscribed: { fontSize:12, color:T.color.onSurfaceVariant, marginBottom:14, fontStyle: "normal" },
-  pronBtnRow: { display:"flex", gap:10 },
-  pronRetryBtn: { padding:"8px 20px", background:T.color.surfaceHigh, border:"none", color:T.color.primary, borderRadius:T.radius.md, cursor:"pointer", fontSize:13, fontFamily:T.font.sans, fontWeight:600 },
-  pronDismissBtn: { padding:"8px 20px", background:"transparent", border:"none", color:T.color.onSurfaceVariant, borderRadius:T.radius.md, cursor:"pointer", fontSize:13, fontFamily:T.font.sans, fontWeight:500 },
   // Typing feedback
   // One 420px column under the card in type mode — the width of Again and Got
   // It — so the result banner and the link rows share both edges, and Continue

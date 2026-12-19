@@ -116,7 +116,7 @@ export const followsState = (userId) => followsRead.get(userId) || "unknown";
 
 // ── Followed podcasts ─────────────────────────────────────────────────────
 // The sidebar lists these under "My podcasts", so FlashcardApp loads them
-// (enabled for the owner anywhere and for anyone signed in on the test app). Only
+// (for the owner alone). Only
 // podcasts the app's catalogue knows are kept (src/lib/podcastCatalogue.js):
 // a follow of one taken out of the catalogue would have no name and no feed.
 // Oldest first, so a podcast added from a Spotify link joins the end of the

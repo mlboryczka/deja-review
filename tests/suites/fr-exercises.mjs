@@ -121,6 +121,8 @@ console.log("\nThe key's marking, in French");
   const accentItem = { prompt: "x ___", gaps: [[accented]] };
   ck("an accent that makes another form of the verb is Wrong", markByKey(accentItem, [accented.replace(/é$/, "e")])?.verdict === "wrong", `${accented}`);
   const typo = { prompt: "x", answer: "La maison est grande" };
+  ck("a dropped plural x or s is left to Claude (2026-12-19)",
+     !markByKey({ prompt: "x", answer: "Les bateaux sont grands." }, "les bateau sont grands") && !markByKey({ prompt: "x", answer: "J'ai deux chats." }, "j'ai deux chat"));
   ck("a typo in a word that isn't a verb is Almost", markByKey(typo, "la maisn est grande")?.verdict === "almost");
   ck("the wrong gender on an article is Wrong, and Why? says so (owner, 2026-11-28)",
      markByKey(typo, "le maison est grande")?.verdict === "wrong" && keyReason(typo, "le maison est grande") === '"le" is masculine, but "maison" is feminine, so it\'s "La".');

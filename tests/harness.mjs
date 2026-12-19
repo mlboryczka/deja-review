@@ -136,6 +136,23 @@ export function firstBlockItems(rows, direction = "mix") {
   return out;
 }
 
+// The answer to a write to the cards: a change (PATCH) gives back the row it
+// changed, as the database does, and anything else nothing. The app saves a
+// schedule only over one it knows, and takes "no row changed" to mean the card
+// was answered in another window.
+export const cardsSaved = (r) => r.fulfill({
+  status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" },
+  body: r.request().method() === "PATCH" ? '[{"id":1}]' : "[]",
+});
+// Whether that condition (the request's `or`) lets a write reach `row`.
+export function scheduleStands(url, row) {
+  const or = new URL(url).searchParams.get("or");
+  const m = /(\w*last_review)\.in\.\(([^)]*)\)/.exec(or || "");
+  if (!m) return true;
+  if (row[m[1]] == null) return or.includes(`${m[1]}.is.null`);
+  return m[2].split(",").some((t) => Date.parse(t.replace(/"/g, "")) === Date.parse(row[m[1]]));
+}
+
 // user_cards columns the live table declares NOT NULL (read off its schema on
 // 2026-09-14). A write setting one to null is refused by Postgres, the whole
 // statement with it — which the mock never did, so a reset that sent

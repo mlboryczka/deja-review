@@ -13,7 +13,7 @@
 // on two cards is asked once.
 
 import { checker } from "../check.mjs";
-import { openApp, pageOf, enableTypeMode } from "../harness.mjs";
+import { openApp, pageOf, enableTypeMode, cardsSaved } from "../harness.mjs";
 
 const ck = checker();
 const DAY = 86400000, now = Date.now();
@@ -39,7 +39,7 @@ const { browser, page } = await openApp({
       const q = r.request();
       if (q.method() === "GET") return r.fulfill({ json: pageOf(q.url(), deck) });
       if (q.method() === "PATCH") saved.push({ id: Number(new URL(q.url()).searchParams.get("id")?.replace("eq.", "")), body: q.postDataJSON() });
-      return r.fulfill({ json: [] });
+      return cardsSaved(r);
     });
   },
 });
@@ -86,7 +86,7 @@ const fr = await openApp({
   ready: "[data-type-filter]",
   route: async (p) => {
     await p.evaluate((u) => localStorage.setItem(`course:${u}`, "fr"), USER);
-    await p.route("**/rest/v1/user_cards*", (r) => (r.request().method() === "GET" ? r.fulfill({ json: pageOf(r.request().url(), frDeck) }) : r.fulfill({ json: [] })));
+    await p.route("**/rest/v1/user_cards*", (r) => (r.request().method() === "GET" ? r.fulfill({ json: pageOf(r.request().url(), frDeck) }) : cardsSaved(r)));
   },
 });
 try {

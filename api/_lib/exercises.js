@@ -255,7 +255,7 @@ export async function handleExerciseRequest({ body, user, store, apiKey, ask = a
   if (body?.action === "dispute") return handleDispute({ body, user, store, apiKey, review, isOwner });
   if (body?.action !== "answer") return reply(400, { error: "Unknown request.", code: "bad_request" });
   const C = courseOf(body.course);
-  const { isAnswered, markByKey, typedText, matchesAccepted, keyAnswer } = C.marking;
+  const { isAnswered, settled, typedText, matchesAccepted } = C.marking;
   const found = findItem(C.exercises, body.key) || findItem(C.dialogues, body.key);
   if (!found) return reply(400, { error: "That exercise isn’t in the app any more. Reload the page.", code: "no_item" });
   const { lesson, exercise, item } = found;
@@ -270,12 +270,10 @@ export async function handleExerciseRequest({ body, user, store, apiKey, ask = a
   // wrong for every student is wrong unless the key itself takes it
   // (src/lib/answerDecisions.js).
   const decided = await decidedLines(store, body.key);
-  const keyed = markByKey(item, typed);
-  const byKey = matchesAccepted([...itemAccepted(await acceptedLines(store, user, body.key), decided, body.key)], line)
-    ? { verdict: "right" }
-    : itemRejected(decided, body.key, line) && keyed?.verdict !== "right"
-      ? { verdict: "wrong", correct: keyed?.correct || keyAnswer(item) }
-      : keyed;
+  const byKey = settled(item, typed, {
+    accepted: matchesAccepted([...itemAccepted(await acceptedLines(store, user, body.key), decided, body.key)], line),
+    rejected: itemRejected(decided, body.key, line),
+  });
   if (byKey) {
     answer = { verdict: byKey.verdict, note: "", correct: byKey.correct || "", markedBy: "key" };
   } else {

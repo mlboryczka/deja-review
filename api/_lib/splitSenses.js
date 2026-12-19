@@ -1,7 +1,7 @@
 // Shared code, not a route. This was POST /api/split-senses; nothing in the
 // app called it any more, so it moved here (2026-10-06) to stop counting
 // toward the Hobby plan's 12 routes. scripts/fix-multi-sense.mjs imports the
-// prompt, tool and model from it. The handler below is kept as it was.
+// prompt, tool and model from it; its handler went on 2026-12-19.
 //
 // Decides which cards are secretly two cards.
 //
@@ -11,29 +11,16 @@
 // is no single right answer, so FSRS has nothing to schedule on.
 //
 // scripts/fix-multi-sense.mjs shortlists candidates with lib/multiSense (cheap,
-// local, over-selects) and sends them here in batches (the prompt and tool
-// only: the handler below has no caller since the profile-menu window was
-// removed, 2026-09-08). Claude is asked to make
+// local, over-selects) and sends them to Claude in batches. Claude is asked to make
 // the actual call — split or keep — because getting the FRONT right for each
 // sense is the part that needs judgement: the noun keeps its article ("les
 // frais"), the adjective doesn't ("frais"), a verb goes to the infinitive.
 //
 // Nothing is written here. The script performs the writes
 // (scripts/lib/multiSenseWrites.mjs).
-//
-// Request body (JSON):
-//   { cards: [{ row_id, front, back, category }, ...] }   // max 25
-// Response:
-//   { results: [{ row_id, action: "split" | "keep", reason, cards: [...] }] }
-
-import Anthropic from "@anthropic-ai/sdk";
-import { requireUser } from "./auth.js";
-import { requireAnthropicKey } from "./anthropicKey.js";
 
 export const MODEL = "claude-opus-5";
 export const MAX_CARDS = 25;
-
-export const config = { api: { bodyParser: { sizeLimit: "1mb" } } };
 
 export const SYSTEM_PROMPT = `You are auditing a French flashcard deck built from a learner's class notebook. Each card has a French front and an English back.
 
@@ -116,96 +103,3 @@ export const REPORT_TOOL = {
     required: ["results"],
   },
 };
-
-export default async function handler(req, res) {
-  if (req.method !== "POST") {
-    return res.status(405).json({ error: "Method not allowed" });
-  }
-  // A verified session, and a key of their own to spend. The JWT used to
-  // be decoded rather than verified, and the deploy owner's key paid for
-  // every caller.
-  const user = await requireUser(req, res);
-  if (!user) return;
-  const apiKey = requireAnthropicKey(req, res, user);
-  if (!apiKey) return;
-
-  let body = req.body;
-  if (typeof body === "string") {
-    try { body = JSON.parse(body); } catch { body = null; }
-  }
-  const cards = Array.isArray(body?.cards) ? body.cards.slice(0, MAX_CARDS) : [];
-  if (cards.length === 0) {
-    return res.status(400).json({ error: "No cards given" });
-  }
-
-  const payload = cards.map((c) => ({
-    row_id: String(c.row_id),
-    front: String(c.front || "").slice(0, 300),
-    back: String(c.back || "").slice(0, 300),
-    category: String(c.category || "vocab"),
-  }));
-
-  try {
-    const client = new Anthropic({ apiKey });
-    const msg = await client.messages.create({
-      model: MODEL,
-      max_tokens: 4000,
-      system: SYSTEM_PROMPT,
-      tools: [REPORT_TOOL],
-      tool_choice: { type: "tool", name: "report_splits" },
-      messages: [
-        {
-          role: "user",
-          content:
-            "Audit these cards:\n\n" +
-            JSON.stringify(payload, null, 2),
-        },
-      ],
-    });
-
-    const call = msg.content.find(
-      (b) => b.type === "tool_use" && b.name === "report_splits"
-    );
-    const raw = Array.isArray(call?.input?.results) ? call.input.results : [];
-
-    // Trust nothing: keep only proposals that name a card we sent, actually
-    // produce 2+ cards, and give every card a distinct non-empty front. A
-    // malformed split would otherwise become a broken row in the deck.
-    const byId = new Map(payload.map((c) => [c.row_id, c]));
-    const results = [];
-    for (const r of raw) {
-      const original = byId.get(String(r?.row_id));
-      if (!original) continue;
-      const proposed = (Array.isArray(r?.cards) ? r.cards : [])
-        .map((c) => ({
-          front: String(c?.front || "").trim(),
-          back: String(c?.back || "").trim(),
-          category: ["vocab", "expr", "gram", "pron"].includes(c?.category)
-            ? c.category
-            : original.category,
-        }))
-        .filter((c) => c.front && c.back);
-      const fronts = new Set(proposed.map((c) => c.front.toLowerCase()));
-      const valid =
-        r?.action === "split" && proposed.length >= 2 && fronts.size === proposed.length;
-      results.push({
-        row_id: original.row_id,
-        original,
-        action: valid ? "split" : "keep",
-        reason: String(r?.reason || "").slice(0, 240),
-        cards: valid ? proposed : [],
-      });
-    }
-
-    return res.status(200).json({ results });
-  } catch (err) {
-    console.error("split-senses failed:", err);
-    const status = err?.status === 429 || err?.status === 529 ? 503 : 500;
-    return res.status(status).json({
-      error:
-        status === 503
-          ? "Claude is busy — try that batch again in a moment."
-          : "Couldn't audit those cards.",
-    });
-  }
-}

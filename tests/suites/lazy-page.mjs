@@ -4,7 +4,7 @@
 // going blank (src/lib/lazyPage.js).
 
 import { checker } from "../check.mjs";
-import { openApp, pageOf } from "../harness.mjs";
+import { openApp, pageOf, cardsSaved } from "../harness.mjs";
 import leccion1 from "../../src/data/lessons/es/leccion1.js";
 
 const ck = checker();
@@ -21,7 +21,7 @@ const { browser, page } = await openApp({
   route: async (p) => {
     await p.evaluate((u) => { localStorage.setItem(`course:${u}`, "es"); sessionStorage.removeItem("reloaded-for-update"); }, USER);
     await p.route("**/rest/v1/es_user_cards*", (r) =>
-      r.request().method() === "GET" ? r.fulfill({ json: pageOf(r.request().url(), deck) }) : r.fulfill({ json: [] }));
+      r.request().method() === "GET" ? r.fulfill({ json: pageOf(r.request().url(), deck) }) : cardsSaved(r));
     // The test page's file, refused until the app has reloaded: what a tab from
     // before a release gets, in the background download as well as on opening.
     await p.route("**/LessonTestPage.jsx*", (r) => { if (!old) return r.continue(); refused++; return r.abort(); });

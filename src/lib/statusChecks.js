@@ -1452,14 +1452,12 @@ export function runStatusChecks({
     checkNothingBack(cards, ctx),
   ].map((r) => ({ ...r, details: r.details.slice(0, examples), more: Math.max(0, r.details.length - examples) }));
   const counted = idx.rows.filter((r) => r.counted && inWindow(r)).length;
-  const week = idx.rows.filter((r) => ms(r.answered_at) >= now - 7 * DAY);
   return {
     checkedAt: new Date(now).toISOString(),
     from,
     ok: results.every((r) => r.status !== "fail"),
     failing: results.filter((r) => r.status === "fail").length,
     answers: counted,
-    week: { answers: week.length, right: week.filter((r) => r.correct).length },
     results,
   };
 }

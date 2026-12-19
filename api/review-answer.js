@@ -38,10 +38,9 @@ import { createClient } from "@supabase/supabase-js";
 import { requireUser, isAdmin, adminEmail } from "./_lib/auth.js";
 import { requireAnthropicKey, resolveAnthropicKey } from "./_lib/anthropicKey.js";
 import { handleFeedbackRequest, supabaseFeedbackStore } from "./_lib/feedbackReview.js";
-import { askClaude, isDrillCard, verdictRow, handleAnswerChecks, supabaseAnswerStore } from "./_lib/answerChecks.js";
+import { MAX_ANSWER_CHARS, askClaude, isDrillCard, verdictRow, handleAnswerChecks, supabaseAnswerStore } from "./_lib/answerChecks.js";
 import { handleExerciseRequest, supabaseExerciseStore } from "./_lib/exercises.js";
 import { askWhy } from "./_lib/cardWhy.js";
-import { testAppModulesOpenTo } from "../src/lib/testApp.js";
 import { allowIphoneApp } from "./_lib/cors.js";
 import { claudeError } from "./_lib/podcasts.js";
 import { decisionFor, decisionRow, saveDecision, DECIDED_RIGHT, DECIDED_WRONG } from "../src/lib/answerDecisions.js";
@@ -113,6 +112,9 @@ export default async function handler(req, res) {
 
   if (!user_answer || !expected_answer) {
     return res.status(400).json({ error: "Missing required fields" });
+  }
+  if (typeof user_answer !== "string" || user_answer.length > MAX_ANSWER_CHARS) {
+    return res.status(400).json({ error: "That answer is too long to look at." });
   }
 
   // The owner's decided answers count for every student (owner, 2026-11-29:
@@ -251,13 +253,9 @@ async function answerChecks(req, res, user) {
   }
 }
 
-// The Spanish Exercises (2026-10-24): the same people as the Spanish module,
-// the owner and anyone signed in on the test app (src/lib/testApp.js). The
-// key that pays is worked out only if Claude has to mark the answer.
+// Exercises and Dialogues, for anyone signed in. The key that pays is worked out
+// only if Claude has to mark the answer.
 async function exercises(req, res, user) {
-  if (!testAppModulesOpenTo({ isOwner: isAdmin(user), signedIn: true, host: req.headers.host })) {
-    return res.status(403).json({ error: "Exercises aren’t open on this app.", code: "forbidden" });
-  }
   const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env;
   const db = SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY
     ? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } })

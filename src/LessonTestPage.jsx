@@ -29,7 +29,8 @@ import { T } from "./theme";
 import { DIALOGUE_PREFIX } from "./lib/dialogueRounds.js";
 import { PER_PART, newTest, scoreTest, toAsk, needed, withoutTextItems, allAsked, partsOf, inSection, BY_KIND, attemptsOf, withAttemptStarted, withFinish, endingLine, sectionPools, sentencesInto, sentencesInstruction, sentenceNote, missedCards, introBySentences } from "./lib/lessonTest.js";
 import { useExerciseAnswers, testAnswer, TestExerciseItems, setExercisesPack } from "./ExercisesPage";
-import { useDialogueRows, testSentenceAnswer, latestSentenceAnswer, TestSentences, setDialoguesPack } from "./DialoguesPage";
+import { useDialogueRows, testSentenceAnswer, TestSentences, setDialoguesPack } from "./DialoguesPage";
+import { isSendingEnter } from "./answerItem";
 import MasteredBadge from "./MasteredBadge";
 
 const LINE = "rgba(3,22,50,0.07)";
@@ -148,7 +149,6 @@ export default function LessonTestPage({ side, user, lesson, tests, saveTests, c
       dialogues: side.dialoguesOf(lesson.id),
       testSheet: testSheet,
       course: side.course,
-      latest: (k) => (String(k).startsWith(DIALOGUE_PREFIX) ? latestSentenceAnswer(dgStore, k) : exStore.latest[k] || null),
       direction,
     });
     // Each attempt is kept, so Stats can count its answers (lib/lessonTest.js,
@@ -479,7 +479,7 @@ function TestCards({ lessonId, test, cards, testCards, entries = test.cards, dea
               style={S.cardInput}
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); check(); } }}
+              onKeyDown={(e) => { if (isSendingEnter(e)) { e.preventDefault(); check(); } }}
               onFocus={() => setGoing(true)}
               placeholder={`Type ${p.lang}…`}
               autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}

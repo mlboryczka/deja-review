@@ -115,7 +115,7 @@ export async function fitUser({ admin, userId, timeZone, now = Date.now(), optim
 
   const reviews = await readAll(() => admin
     .from(T.reviews)
-    .select("card_id, direction, answered_at, correct, counted, state_before, stability_before, difficulty_before, last_review_before")
+    .select("card_id, direction, answered_at, correct, counted, state_before, stability_before, difficulty_before, last_review_before, time_zone")
     .eq("user_id", userId)
     .eq("counted", true)
     .order("answered_at", { ascending: true })

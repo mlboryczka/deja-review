@@ -530,7 +530,7 @@ console.log("\n  a miss changed to right takes its retry back out");
   const dealt = rows.map((r) => ({ ...r, shownDir: "fr", flippable: true, _bucket: "review" }));
   const kept = JSON.parse(JSON.stringify(packSet({
     deck: placeRetry(dealt, 0, { ...dealt[0], _rid: "r1" }, 20), idx: 1, stats: {}, done: false,
-    answers: new Map(), face: null, day: "2026-09-27", dir: "mix",
+    answers: new Map(), day: "2026-09-27", dir: "mix",
   })));
   const { entries } = unpackEntries(kept, rows);
   const retry = entries.find((c) => c._retry);
@@ -542,7 +542,7 @@ console.log("\n  a miss changed to right takes its retry back out");
   ck("a set kept before this still loads, whole", unpackEntries(older, rows).entries.length === 6);
   const grown = JSON.parse(JSON.stringify(packSet({
     deck: placeRetry(dealt, 0, { ...dealt[0], _rid: "r2" }, 20, 50), idx: 1, stats: {}, done: false,
-    answers: new Map(), face: null, day: "2026-10-27", dir: "mix",
+    answers: new Map(), day: "2026-10-27", dir: "mix",
   })));
   const back2 = unpackEntries(grown, rows).entries;
   ck("a retry added to a set with room is kept as added, across a reload",
@@ -587,7 +587,7 @@ console.log("\n  going through a lesson again");
   const missed = placeRetry(again.queue, 0, { ...again.queue[0], _rid: "p1" }, 20, 50);
   const retry = missed.find((c) => c._retry);
   ck("its retry is practice too", retry?._bucket === "practice" && missed.length === 31);
-  const kept = JSON.parse(JSON.stringify(packSet({ deck: missed, idx: 1, stats: {}, done: false, answers: new Map(), face: null, day: "2026-10-27", dir: "mix" })));
+  const kept = JSON.parse(JSON.stringify(packSet({ deck: missed, idx: 1, stats: {}, done: false, answers: new Map(), day: "2026-10-27", dir: "mix" })));
   const { entries } = unpackEntries(kept, studied);
   ck("a kept set comes back as practice, its retry with it",
      entries.length === 31 && entries.every((c) => c._bucket === "practice") && entries.some((c) => c._retry));

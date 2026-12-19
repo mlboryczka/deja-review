@@ -44,9 +44,14 @@
 // against every card the student has, archived, removed and lesson cards
 // included, with near look-alikes put to Claude (src/lib/cardMatch.js).
 //
-// The Anthropic key is the deploy owner's, not the student's: a class is a few
-// hundred words and this runs unattended, including from the daily check,
-// where no student is present to pay for it.
+// Who pays for reading a class: the student, with their own Claude key, as for
+// everything else they ask Claude (owner, 2026-12-19: "we set this up so that
+// it requires each person to provide their own claude key"). Until then the
+// server's key paid for every linked doc. Fetching the doc and checking it for
+// new classes is free, so that happens without a key; a new class then waits,
+// and the student is told to connect their account. The daily check reads the
+// owner's own docs only (api/cahier-daily.js): a student's key stays in their
+// browser, so nothing can read their notes while they are away.
 
 import { docIdFrom } from "../src/lib/docId.js";
 import Anthropic from "@anthropic-ai/sdk";
@@ -67,9 +72,20 @@ import {
 } from "./parse-cahier.js";
 import { allowIphoneApp } from "./_lib/cors.js";
 import { claudeProblem } from "./_lib/claudeProblem.js";
+import { resolveAnthropicKey } from "./_lib/anthropicKey.js";
+import { claudeError } from "./_lib/podcasts.js";
 const isClaudeFailure = (e) => !!claudeProblem(e) || e instanceof Anthropic.APIError;
 // The one line a linked notebook shows when a class couldn't be read.
 export const CLASS_NOT_READ = "A class couldn't be read just now. It will be tried again.";
+// What the student sees when a class couldn't be read. On their own key, what
+// went wrong in words they can act on (a wrong key, no credit); on the server's,
+// nothing about that account.
+const notRead = (e, payer) => (payer === "user" ? claudeError(e, "read this class").json.error : CLASS_NOT_READ);
+// A new class, and no Claude account to read it with.
+export const CONNECT_TO_READ = "Your notes have a class that isn't cards yet. Connect your own Claude account to turn it into cards: add an Anthropic API key in your profile menu.";
+// The longest doc the app reads, the same as an uploaded one's
+// (parse-cahier.js).
+const MAX_DOC_CHARS = 500_000;
 
 export const config = { maxDuration: 300 };
 
@@ -91,16 +107,9 @@ export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
   }
-  const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY } = process.env;
+  const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env;
   if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
     return res.status(500).json({ error: "Server misconfigured" });
-  }
-  // Said plainly, because the student can do nothing about it and the person
-  // who can needs to know which setting is missing.
-  if (!ANTHROPIC_API_KEY) {
-    return res.status(500).json({
-      error: "This app has no Anthropic key set on the server (ANTHROPIC_API_KEY), so it can't read your cahier. Ask whoever runs it to add one.",
-    });
   }
   const user = await requireUser(req, res);
   if (!user) return;
@@ -129,26 +138,35 @@ export default async function handler(req, res) {
     }
   }
 
+  // No key is no error yet: the doc may hold nothing new (syncUser).
+  const paying = resolveAnthropicKey(req, user);
+  if (paying.code === "bad_key") return res.status(paying.status).json({ error: paying.error, code: paying.code });
+
   try {
     const result = await syncUser({
       admin,
-      apiKey: ANTHROPIC_API_KEY,
+      apiKey: paying.key || null,
+      payer: paying.payer,
       userId: user.id,
       url: req.body?.url,
       limit: req.body?.limit,
       force: req.body?.force,
       course: req.body?.course === "es" ? "es" : "fr",
     });
-    return res.status(result.ok ? 200 : 400).json(result);
+    return res.status(result.ok ? 200 : result.code === "byok_required" ? 402 : 400).json(result);
   } catch (err) {
     console.error("[cahier-sync] failed:", err);
-    return res.status(500).json({ error: isClaudeFailure(err) ? CLASS_NOT_READ : err.message });
+    return res.status(500).json({ error: isClaudeFailure(err) ? notRead(err, paying.payer) : err.message });
   }
 }
 
 // How long into a run the question about near look-alikes may still be
 // asked, so the run can save inside the function's five minutes.
 const QUESTION_TIME_MS = 240 * 1000;
+// Reading the classes stops this long before that, so the question and the
+// save still have their turn. A call to Claude had no limit of its own, and
+// one that hung took the whole run with it, unsaved.
+const READING_STOPS_BEFORE_MS = 30 * 1000;
 
 // What differs between the French cahier and the Spanish caderno: the tables,
 // how a class's date is written, and what Claude is asked.
@@ -157,14 +175,16 @@ const READERS = {
   es: { slice: (text, now) => sliceCaderno(text, { now }), extract: extractCadernoCards, cards: cadernoCardsFromExtracted, noDates: "No class dates found in that doc. Each class should start with a line like '27 de octubre'." },
 };
 
-// The whole sync for one student. Exported so the daily check can call it for
-// every linked doc without going back through HTTP.
+// The whole sync for one student. Exported so the daily check can call it
+// without going back through HTTP.
 //
+// `apiKey` reads the new classes, and null means there is none to read them
+// with; `payer` is whose it is, "user" or "server" (api/_lib/anthropicKey.js).
 // `ask` replaces Claude's same-or-different question; only tests pass it.
 // `deadline` (a time in ms) is when the question must stop; the daily check
 // passes its own, shared by every student it reads.
 // `course` "es" reads the Spanish caderno into the Spanish deck.
-export async function syncUser({ admin, apiKey, userId, url, limit, force = false, now = new Date(), ask = null, deadline = null, course = "fr" }) {
+export async function syncUser({ admin, apiKey, payer = "server", userId, url, limit, force = false, now = new Date(), ask = null, deadline = null, course = "fr" }) {
   const questionsUntil = deadline ?? Date.now() + QUESTION_TIME_MS;
   const take = Math.min(Math.max(1, Number(limit) || DEFAULT_LIMIT), MAX_LIMIT);
   const tables = notesTables(course);
@@ -211,6 +231,12 @@ export async function syncUser({ admin, apiKey, userId, url, limit, force = fals
   } catch (e) {
     await updateLink(admin, userId, { last_checked_at: now.toISOString(), last_error: e.message }, tables);
     return { ok: false, linked: true, error: e.message };
+  }
+
+  if (rawText.length > MAX_DOC_CHARS) {
+    const message = "That doc is too long to read (over 500,000 characters). Link a shorter one, such as this year's notes.";
+    await updateLink(admin, userId, { last_checked_at: now.toISOString(), last_error: message }, tables);
+    return { ok: false, linked: true, error: message };
   }
 
   const blocks = reader.slice(rawText, now);
@@ -268,16 +294,19 @@ export async function syncUser({ admin, apiKey, userId, url, limit, force = fals
       };
     }
 
+    if (!apiKey) {
+      await updateLink(admin, userId, { last_checked_at: now.toISOString(), last_error: CONNECT_TO_READ }, tables);
+      return { ok: false, linked: true, error: CONNECT_TO_READ, code: "byok_required", remaining: unread.length };
+    }
+
     const anthropic = new Anthropic({ apiKey });
+    const signal = AbortSignal.timeout(Math.max(1000, questionsUntil - READING_STOPS_BEFORE_MS - Date.now()));
     const errors = [];
     const raw = [];
     const results = await Promise.all(
       batch.map((p) =>
-        reader.extract(anthropic, { date: p.date, text: p.text, newLines: p.partial ? p.newLines : null })
-          // The linked doc is read on the server's own Claude account, so what the
-          // student sees says only that the class will be tried again: nothing
-          // about that account's limits or credit. The real error is in the log.
-          .catch((e) => { console.error("class read failed:", e); return { error: CLASS_NOT_READ }; })
+        reader.extract(anthropic, { date: p.date, text: p.text, newLines: p.partial ? p.newLines : null }, { signal })
+          .catch((e) => { console.error("class read failed:", e); return { error: notRead(e, payer) }; })
       )
     );
     const parsed = [];
@@ -337,7 +366,7 @@ export async function syncUser({ admin, apiKey, userId, url, limit, force = fals
     // Said on the link as well, where the student can see it. A save that
     // failed used to leave no trace: on the live database the French link's
     // every save failed from 2026-10-07, and nothing said so for a month.
-    await updateLink(admin, userId, { last_checked_at: now.toISOString(), last_error: isClaudeFailure(e) ? CLASS_NOT_READ : e.message }, tables).catch(() => {});
+    await updateLink(admin, userId, { last_checked_at: now.toISOString(), last_error: isClaudeFailure(e) ? notRead(e, payer) : e.message }, tables).catch(() => {});
     throw e;
   } finally {
     await releaseReading(admin, userId, reading.runId, course);

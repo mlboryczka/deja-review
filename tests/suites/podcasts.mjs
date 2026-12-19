@@ -42,10 +42,11 @@
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { openApp, finish, checker, servedDeck, pageOf, sessionCounter, cardBox, settled, APP } from "../harness.mjs";
+import { openApp, finish, checker, servedDeck, pageOf, sessionCounter, cardBox, settled, APP, cardsSaved } from "../harness.mjs";
 import leccion1 from "../../src/data/lessons/es/leccion1.js";
 import { LISTEN_LEAD_S, LISTEN_TAIL_S, listenWindow, passageState, isAnswered, episodeStatus, episodeProgress, latestAnswers, transcriptSections } from "../../src/lib/podcastProgress.js";
 import { PODCASTS, podcastBySlug } from "../../src/lib/podcastCatalogue.js";
+import { nextStop } from "../../src/lib/podcastSync.js";
 
 const ck = checker();
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -62,6 +63,14 @@ const UID = "00000000-0000-0000-0000-000000000001";
 console.log("\n  the rules, without a browser");
 {
   const w = listenWindow({ start: 40, end: 52 }, 600);
+  {
+    // Two questions of one story and no word times: both stop as it ends.
+    const stops = [{ key: "a", t: 60 }, { key: "b", t: 60 }, { key: "c", t: 90 }];
+    const one = nextStop(stops, 59.8, 60.1, new Set());
+    const two = nextStop(stops, one.resumeAt, 60.2, new Set(["a"]));
+    ck("two questions with the same stop come up one after the other", one.key === "a" && one.resumeAt < 60 && two.key === "b" && two.resumeAt === 60.2, JSON.stringify([one, two]));
+    ck("  and neither twice", nextStop(stops, two.resumeAt, 61, new Set(["a", "b"])) === null && nextStop(stops, 89.9, 90.1, new Set(["a", "b"])).key === "c");
+  }
   ck("Listen starts LISTEN_LEAD_S before the passage and stops LISTEN_TAIL_S after it", w.from === 40 - LISTEN_LEAD_S && w.to === 52 + LISTEN_TAIL_S, JSON.stringify(w));
   const edge = listenWindow({ start: 1, end: 598 }, 599);
   ck("and never before the start of the recording or past its end", edge.from === 0 && edge.to === 599, JSON.stringify(edge));
@@ -1053,7 +1062,7 @@ console.log("\n  the Spanish app: ¡Cuéntame!");
       return r.continue();
     });
     await p.route("**/rest/v1/es_user_cards*", (r) =>
-      r.request().method() === "GET" ? r.fulfill({ json: pageOf(r.request().url(), esDeck) }) : r.fulfill({ json: [] }));
+      r.request().method() === "GET" ? r.fulfill({ json: pageOf(r.request().url(), esDeck) }) : cardsSaved(r));
   };
   const { browser: b3, page: p3 } = await openApp({ app: ADMIN_APP, route, ready: "[data-module]" });
   const mods = await p3.$$eval("[data-module-switch] [data-module]", (els) => els.map((e) => e.dataset.module));

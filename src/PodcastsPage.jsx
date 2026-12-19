@@ -3,7 +3,7 @@ import { supabase } from "./supabase";
 import { T } from "./theme";
 import { podcastBySlug, podcastTimed, MAX_TYPED as MAX_ANSWER_CHARS, NOT_SET_UP as MISSING_TEXT } from "./lib/podcastCatalogue";
 import { podcastCall, PodcastError } from "./lib/podcastApi";
-import { checkTiming, sentencesOf, sentenceAt, passageTimes } from "./lib/podcastSync";
+import { checkTiming, sentencesOf, sentenceAt, passageTimes, nextStop } from "./lib/podcastSync";
 import { BYOK_REQUIRED, BAD_KEY } from "./lib/anthropicKey";
 import { cardIndex } from "./lib/sameCard";
 import { PODCAST_TRANSCRIPT_MAX } from "./lib/deckContext";
@@ -41,10 +41,9 @@ import {
 //     same-card rule. It never touches a card the student has, its schedule
 //     or the set they are in (owner rule: updates never reset progress), and a
 //     card they removed stays removed.
-//   • Since 2026-10-19 open to the owner anywhere and to anyone signed in on
-//     the test app; on the students' app the owner only. Every server action
-//     refuses anyone else, and the switch to reach this page follows the same
-//     rule (src/lib/testApp.js, testAppModulesOpenTo).
+//   • The owner's alone, on both apps (2026-11-25). Every server action refuses
+//     anyone else, and the switch to reach this page follows the same rule
+//     (src/lib/testApp.js, podcastsOpenTo).
 //
 // Added 2026-10-21 (owner: "answer the questions as he goes through the
 // podcast", and sync the transcript "only if you can accurately sync"):
@@ -82,9 +81,10 @@ import {
 
 // How often to ask again while another request is writing an episode's
 // questions (the server answers 202), and for how long before giving up and
-// offering "Try again". Writing them takes up to a minute.
+// offering "Try again". Writing them usually takes about a minute; the server
+// lets it run longer, so the page waits three.
 const PREPARE_POLL_MS = 4000;
-const PREPARE_MAX_MS = 2 * 60 * 1000;
+const PREPARE_MAX_MS = 3 * 60 * 1000;
 // How long a first open may take before the page says the questions are
 // being written: an episode whose questions already exist answers well within
 // it, so it never flashes the message.
@@ -343,6 +343,7 @@ export default function PodcastsPage({
         podcast={podcastBySlug(v.podcast)}
         episodes={eps.episodes.filter((e) => e.podcast === v.podcast)}
         loading={eps.loading}
+        error={eps.error}
         latest={latest}
         onOpen={(e) => openEpisode(e, "podcast")}
       />
@@ -444,12 +445,12 @@ function EpisodesView({ follows, slugs, episodes, loading, error, latest, onOpen
   );
 }
 
-function PodcastView({ podcast, episodes, loading, latest, onOpen }) {
+function PodcastView({ podcast, episodes, loading, error, latest, onOpen }) {
   return (
     <>
       <h1 style={S.h1}>{podcast.name}</h1>
       <div style={S.byline}>{podcast.by}</div>
-      {!episodes.length && !loading && <p style={S.empty}>No episodes to show yet.</p>}
+      {!episodes.length && !loading && <p style={S.empty}>{error || "No episodes to show yet."}</p>}
       <div data-podcast-episodes={podcast.slug}>
         {episodes.map((e) => (
           <EpisodeRow key={e.id} episode={e} latest={latest} onOpen={onOpen} />
@@ -751,9 +752,6 @@ function EpisodeView({
       const n = syncRef.current ? sentenceAt(syncRef.current.sentences, a.currentTime) : -1;
       setNowSentence((prev) => (prev === n ? prev : n));
     };
-    // A question is due when the recording plays past its stop: a jump (the
-    // bar, a time chip, Listen) passes nothing.
-    const due = (from, to) => stopsRef.current.find((s) => s.t > from && s.t <= to && !stoppedOnce.current.has(s.key));
     const onTime = () => {
       const t = a.currentTime;
       const prev = lastTime.current;
@@ -762,11 +760,13 @@ function EpisodeView({
         a.pause();
         quiet();
       } else if (stopAt.current == null && stopOnRef.current && !a.paused && prev != null && t > prev && t - prev < 2) {
-        const hit = due(prev, t);
+        // A question is due when the recording plays past its stop: a jump (the
+        // bar, a time chip, Listen) passes nothing.
+        const hit = nextStop(stopsRef.current, prev, t, stoppedOnce.current);
         if (hit) {
           a.pause();
           quiet();
-          stopHereRef.current?.(hit.key, t);
+          stopHereRef.current?.(hit.key, hit.resumeAt);
         }
       }
       where();

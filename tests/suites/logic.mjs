@@ -450,12 +450,10 @@ console.log("\n  The Spanish tutor");
      /1\. "Yo ___ mucho con mis amigos\. \(caminar\)" — they answered "Yo \[camina\] mucho con mis amigos\. \(caminar\)", which was marked wrong\. The correct answer: "Yo camino/.test(sent), sent);
   ck("and that item 2 is not answered and not to be given away",
      /2\. "Mis papás ___ cerca de Nueva York\. \(vivir\)" — NOT answered yet, so do not give its answer away\./.test(sent), sent);
-  // "Ask the tutor" under a missed answer (owner, 2026-11-07): the tutor is
-  // told which item it was pressed under, and the reason "Why?" shows.
+  // The tutor is told the reason "Why?" shows under a miss.
   const asking = {
     ...exercise,
     focus: 1,
-    asked: 1,
     last: 2,
     items: [
       { ...exercise.items[0], why: "With yo, caminar ends in -o." },
@@ -463,19 +461,11 @@ console.log("\n  The Spanish tutor");
     ],
   };
   const askedCtx = buildTutorContext({ question: "why?", cards: ES, exercise: asking, course: "es" });
-  ck("the item Ask the tutor was pressed under goes with the exercise",
-     askedCtx?.exercise?.asked === 1 && askedCtx.exercise.focus === 1, JSON.stringify({ asked: askedCtx?.exercise?.asked, focus: askedCtx?.exercise?.focus }));
-  ck("an item that isn't in the exercise isn't named as asked",
-     !("asked" in buildTutorContext({ question: "why?", cards: ES, exercise: { ...asking, asked: 99 }, course: "es" }).exercise));
   ck("the reason goes with a miss, and not with a right answer",
      askedCtx.exercise.items[0].why === "With yo, caminar ends in -o." && !("why" in askedCtx.exercise.items[1]), JSON.stringify(askedCtx.exercise.items));
   const askedSent = text(buildRequestMessages({ course: "es", messages: [{ role: "user", content: "why?" }], context: askedCtx }).at(-1));
-  ck("the tutor is told which item they asked from, even when another was answered later",
-     /They pressed "Ask the tutor" under item 1, so that is the item they are asking about/.test(askedSent) && /The item they answered last is 2\./.test(askedSent), askedSent);
   ck("and the reason the app shows for it",
      /The reason the app shows when they press Why\?: "With yo, caminar ends in -o\."/.test(askedSent) && !/Should not go/.test(askedSent), askedSent);
-  ck("and its rule says what \"this one\" then means",
-     /If you are told they pressed "Ask the tutor" under an item, "this one" with no number means that item\./.test(es.system));
   ck("and where the cursor is, and which item was answered last",
      /The cursor is on item 2\./.test(sent) && /The item they answered last is 1\./.test(sent), sent);
 }
@@ -613,24 +603,12 @@ console.log("\n  lessons — every released card still matches its lesson");
   }
 }
 
-// The typed-answer matcher, lifted from FlashcardApp.jsx as the lesson
-// checker lifts it: the Spanish module's articles and punctuation, and French
-// marked as before (2026-10-22).
+// The typed-answer matcher (src/lib/answerMatch.js): the Spanish module's
+// articles and punctuation, and French marked as before (2026-10-22).
 console.log("\n  marking — Spanish articles and ¿ ¡, French unchanged");
 {
-  const { default: fs } = await import("node:fs");
-  const { default: os } = await import("node:os");
-  const { default: path } = await import("node:path");
   const app = readFileSync(new URL("../../src/FlashcardApp.jsx", import.meta.url), "utf8");
-  const start = app.indexOf("function normalize(s)");
-  const mStart = app.indexOf("function matchAnswer(");
-  const end = app.indexOf("\n}\n", mStart) + 3;
-  const file = path.join(os.tmpdir(), `logic-matcher-${process.pid}.mjs`);
-  // The one import the matcher needs: which Spanish accents count.
-  const accents = new URL("../../src/lib/spanishAccents.js", import.meta.url).href;
-  fs.writeFileSync(file, `import { accentCounts, OLD_ACCENTS } from ${JSON.stringify(accents)};\n` + app.slice(start, end) + "\nexport { matchAnswer, hasMeaningList };\n");
-  const { matchAnswer, hasMeaningList } = await import(`file://${file}?t=${Date.now()}`);
-  fs.unlinkSync(file);
+  const { matchAnswer, hasMeaningList, isDrill } = await import("../../src/lib/answerMatch.js");
   const ok = (typed, answer, opts) => matchAnswer(typed, answer, [], opts).match === true;
   ck("a Spanish question typed without ¿ is right", ok("Como estas?", "¿Cómo estás?", { articles: "none" }));
   ck("a Spanish word card's article may be left off", ok("mano", "la mano", { articles: "es" }));
@@ -804,7 +782,15 @@ console.log("\n  marking — Spanish articles and ¿ ¡, French unchanged");
   ck("a tutor grammar card is marked exactly: bien qu'il pleut is not bien qu'il pleuve",
      matchAnswer("bien qu'il pleut", "bien qu'il pleuve", [], { exact: true }).match === false &&
      ok("bien qu'il pleuve", "bien qu'il pleuve", { exact: true }) &&
-     /card\.source === "tutor-chat"/.test(app));
+     isDrill({ f: "Il pleut. → bien que", source: "tutor-chat" }, "fr") === true);
+  // The audit of 2026-12-17: the marking and the dispute each had their own
+  // drill rule, so a disputed tutor card was told to Claude as English.
+  ck("a leftover rule card with an arrow is no drill, nor is a drill shown English side up",
+     isDrill({ f: "si + imparfait → conditionnel", source: "cahier-upload" }, "fr") === false &&
+     isDrill({ f: "vivre → je (présent)", source: "lesson:present" }, "fr") === true &&
+     isDrill({ f: "vivre → je (présent)", source: "lesson:present" }, "en") === false);
+  ck("the app asks Claude about an answer in one place only, with that one rule",
+     (app.match(/fetch\("\/api\/review-answer"/g) || []).length === 1 && !/source === "tutor-chat" *\)/.test(app) && /drill: isDrill\(/.test(app));
   // No. 13: à is not the English "a".
   ck("à la maison is not right as maison, nor à droite as droite",
      !ok("maison", "à la maison") && matchAnswer("droite", "à droite").close === true &&
@@ -1346,7 +1332,7 @@ console.log("\n  archive — out of circulation, recoverable");
      Object.keys(choicesOf(null)).length === 0);
 }
 
-// The tutor on Podcasts (built owner-only on 2026-10-09; the test app's users have it too since 2026-10-19). There is no card on screen
+// The tutor on Podcasts (the owner's alone). There is no card on screen
 // there: the tutor is told the RFI episode, its transcript and the passage
 // being answered, and until the passage is answered it must not translate or
 // summarise it, because that is the exercise.

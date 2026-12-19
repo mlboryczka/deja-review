@@ -13,7 +13,7 @@ import { MARK_SYSTEM } from "../../api/_lib/podcastQuestions.js";
 const ck = checker();
 const read = (f) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
 const dlg = read("src/DialoguesPage.jsx"), exs = read("src/ExercisesPage.jsx"), pod = read("src/PodcastsPage.jsx");
-const srv = read("api/_lib/podcasts.js"), flash = read("src/FlashcardApp.jsx"), prog = read("src/useProgress.js");
+const srv = read("api/_lib/podcasts.js"), flash = read("src/FlashcardApp.jsx");
 
 // 45: where a finished round ended does not move when an answer is re-marked.
 const day = "2026-11-07T10:00:00";
@@ -35,7 +35,7 @@ const accepted = underWay.map((r) => (r.index === 2 ? { ...r, verdict: "right" }
 ck("45 a miss accepted before it came back does not come back", roundsOf(4, accepted, "2026-11-07").finished.length === 1);
 
 // 46: the hint is kept with the typed answer on both pages.
-ck("46 Dialogues keeps the hint beside the draft and puts it back when marking fails", /hintsKept\.get\(draftKey\)/.test(dlg) && /if \(hintSent\) hintsKept\.set\(draftKey, hintSent\)/.test(dlg) && /hints: hintSent/.test(dlg));
+ck("46 Dialogues keeps the hint beside the draft and puts it back when marking fails", /hintsKept\.get\(draftKey\)/.test(dlg) && /if \(hints\) hintsKept\.set\(draftKey, hints\)/.test(dlg));
 ck("46 Exercises starts the box from the kept hint", /hintsKept\.get\(draftKey\)/.test(exs));
 
 // 47: the Ask the tutor plumbing is gone from both pages.
@@ -70,10 +70,6 @@ ck("76 the first meeting shows as a new card", dayOf("2026-10-05").fresh === 1);
 ck("76 the word met again after the reset shows as a new card", dayOf("2026-10-27").fresh === 1 && dayOf("2026-10-27").reviews === 0);
 const gain = h.rememberedAt(Date.parse(D("2026-11-03"))).all;
 ck("76 the old English answers no longer count for the other way", gain < 0.001, String(gain));
-
-// 77: tallies.
-ck("77 a failed load keeps the tallies and tries again", /if \(!cached\) setProgress\(\{\}\)/.test(prog) && /setAttempt\(\(n\) => n \+ 1\)/.test(prog));
-ck("77 nothing is saved until the tallies are known", /userId && !talliesKnown\.current\) return/.test(prog));
 
 // 78: the chart's side.
 ck("78 the step is never under 1", niceStep(0) === 1 && niceStep(1.8) === 1 && niceStep(2) === 1 && niceStep(40) >= 10);

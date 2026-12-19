@@ -82,6 +82,7 @@ const server = http.createServer((req, res) => {
   for (const [k, v] of url.searchParams) {
     if (["select", "order", "offset", "limit"].includes(k)) continue;
     if (v.startsWith("eq.")) rows = rows.filter((r) => String(r[k]) === v.slice(3));
+    else if (v.startsWith("gt.")) rows = rows.filter((r) => String(r[k]) > v.slice(3));
     else if (v === "is.null") rows = rows.filter((r) => r[k] == null);
   }
   const order = url.searchParams.get("order");

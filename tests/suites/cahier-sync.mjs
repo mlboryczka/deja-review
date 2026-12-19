@@ -25,6 +25,8 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-key";
 // after the class it came from, so a card can be traced back to its class.
 let claudeCalls = 0;
 let claudeFails = false;
+let claudeSays = null; // a refusal to send back: { status, message }
+let claudeHangs = false; // true: the request is never answered
 // When set, the stand-in answers with exactly these cards instead — for
 // replaying what the real model does with a class's grammar section.
 let claudeReply = null;
@@ -39,6 +41,8 @@ const claude = createServer((req, res) => {
   let body = "";
   req.on("data", (c) => (body += c));
   req.on("end", () => {
+    if (claudeHangs) return;
+    if (claudeSays) { res.writeHead(claudeSays.status, { "content-type": "application/json" }); return res.end(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: claudeSays.message } })); }
     if (claudeFails) { res.writeHead(500, { "content-type": "application/json" }); return res.end('{"error":"nope"}'); }
     const json = JSON.parse(body || "{}");
     if (String(json.system || "").includes("keep one flashcard for each thing they learn")) {
@@ -168,7 +172,7 @@ function fakeAdmin(tables) {
   };
 }
 
-const { syncUser } = await import("../../api/cahier-sync.js");
+const { syncUser, CLASS_NOT_READ } = await import("../../api/cahier-sync.js");
 const USER = "student-1";
 const URL_1 = "https://docs.google.com/document/d/DOC1/edit?tab=t.0";
 // The endpoint catches whatever syncUser throws and answers 500, so a check
@@ -388,6 +392,54 @@ console.log("\n  when the doc can't be read, it says so");
      !(("2026-09-22") in (link(admin).classes || {})), JSON.stringify(Object.keys(link(admin).classes || {})));
   const retry = await run(admin);
   ck("which picks it up", retry.ok && JSON.stringify(retry.newClasses) === '["2026-09-22"]', JSON.stringify(retry.newClasses));
+}
+
+console.log("\n  each student's notes are read with their own key (owner, 2026-12-19)");
+{
+  const admin = fakeAdmin({ user_cards: [], cahier_links: [] });
+  doc.text = cahier([[21, "septembre", "a"]]);
+  await run(admin, { url: URL_1 });
+  claudeCalls = 0;
+  const quiet = await run(admin, { apiKey: null });
+  ck("with no key and nothing new, nothing is said", quiet.ok && claudeCalls === 0 && !link(admin).last_error, JSON.stringify(quiet));
+  doc.text = cahier([[22, "septembre", "b"], [21, "septembre", "a"]]);
+  const none = await run(admin, { apiKey: null });
+  ck("with no key and a new class, Claude isn't called and the student is asked to connect their own account",
+     !none.ok && none.code === "byok_required" && claudeCalls === 0 && /Connect your own Claude account/.test(none.error), JSON.stringify(none));
+  ck("the reason is kept for the app to show", link(admin).last_error === none.error, link(admin).last_error);
+  claudeSays = { status: 400, message: "Your credit balance is too low to access the Anthropic API." };
+  const theirs = await run(admin, { payer: "user" });
+  ck("a student's own key out of credit says so", /credit/i.test(theirs.error) && /credit/i.test(link(admin).last_error), theirs.error);
+  const owners = await run(admin, { payer: "server" });
+  claudeSays = null;
+  ck("the server's key out of credit says nothing about that account", owners.error === CLASS_NOT_READ && link(admin).last_error === CLASS_NOT_READ, owners.error);
+  const after = await run(admin, { payer: "user" });
+  ck("the class is read once the key works, and the message goes", after.ok && after.newClasses.join() === "2026-09-22" && !link(admin).last_error, JSON.stringify(after));
+
+  doc.text = cahier([[23, "septembre", "c"]]) + "x".repeat(500_000);
+  claudeCalls = 0;
+  const long = await run(admin);
+  ck("a doc over 500,000 characters is refused before Claude is called", !long.ok && /too long/.test(long.error) && claudeCalls === 0, long.error);
+
+  doc.text = cahier([[23, "septembre", "c"], [22, "septembre", "b"], [21, "septembre", "a"]]);
+  claudeHangs = true;
+  const began = Date.now();
+  const hung = await run(admin, { deadline: Date.now() + 31_000 });
+  claudeHangs = false;
+  claude.closeAllConnections();
+  ck("a read that hangs is stopped in time to save", !hung.ok && Date.now() - began < 10_000 && !("2026-09-23" in link(admin).classes), `${Date.now() - began} ms, ${JSON.stringify(hung)}`);
+}
+
+console.log("\n  the daily run reads the owner's doc and no student's (2026-12-19)");
+{
+  const { readLinked } = await import("../../api/cahier-daily.js");
+  doc.text = cahier([[25, "septembre", "quotidien"]]);
+  const row = (user_id) => ({ user_id, doc_id: "DOC1", doc_url: URL_1, classes: {} });
+  const admin = fakeAdmin({ user_cards: [], cahier_links: [row("the-owner"), row(USER)] });
+  claudeCalls = 0;
+  const r = await readLinked(admin, { course: "fr", table: "cahier_links", apiKey: "sk-test", started: Date.now(), ownerId: "the-owner" });
+  ck("one doc read, the owner's, on the server's key", r.results.length === 1 && r.results[0].userId === "the-owner" && r.results[0].ok && claudeCalls === 1, JSON.stringify(r));
+  ck("the student's deck and link are untouched", deck(admin).every((c) => c.user_id === "the-owner") && !admin.tables.cahier_links[1].last_checked_at, JSON.stringify(admin.tables.cahier_links[1]));
 }
 
 console.log("\n  two checks at once don't pay twice");

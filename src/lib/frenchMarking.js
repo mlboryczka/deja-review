@@ -32,6 +32,7 @@
 
 import { makeMarking, determinerReason } from "./exerciseMarking.js";
 import { VERB_FORMS, ACCENT_FORMS } from "../data/exercises/fr/verbForms.js";
+import { NEAR_WORDS } from "../data/exercises/fr/nearWords.js";
 
 const low = (w) => String(w ?? "").normalize("NFC").toLowerCase();
 
@@ -94,6 +95,7 @@ const EITHER_GENDER = /(iste|aire|eve|egue|ulte|ade|enfant|guide|juge|ministre)s
 export const FRENCH_RULES = {
   accentSlip,
   verbForms: VERB_FORMS,
+  nearWords: NEAR_WORDS,
   determiners: FR_DETERMINERS,
   determinerWhy: determinerReason({ determiners: FR_DETERMINERS, notNouns: FR_NOT_NOUNS, verbForms: VERB_FORMS, special: frSpecial }),
   genderEnding,

@@ -32,7 +32,7 @@
 // tells it the episode: a lesson's page hands it up (onTutorContext). Under a
 // miss, "My answer should be accepted" replaced "Ask the tutor" (owner,
 // 2026-11-07: "the same ... button as we have for the flashcards"):
-// useAnswerDispute.js. An accepted answer shows as Right, counts as right, and
+// useAnswerDispute.js, shown by answerItem.jsx. An accepted answer shows as Right, counts as right, and
 // is right from then on (es_exercise_disputes, migration_027).
 //
 // "Lesson notes" (2026-11-01) opens the lesson's notes beside the exercises,
@@ -47,11 +47,9 @@ import { supabase } from "./supabase";
 import { T } from "./theme";
 import { stageIds } from "./data/lessons/es/stages.js";
 import { aboutTheText, lessonTextOf, itemKey, kindOf, hintText, hintLevels, findItem, countsAsRight } from "./lib/exerciseMarking.js";
-import { lineRejected } from "./lib/answerDecisions.js";
-import { markAnswer, loadAnswers, loadAccepted } from "./lib/exerciseApi.js";
+import { loadAnswers, loadAccepted } from "./lib/exerciseApi.js";
 import { readAnswersCopy, writeAnswersCopy, keptAnswer } from "./lib/answersCopy.js";
-import { useAnswerDispute, acceptedLine } from "./useAnswerDispute";
-import { VerdictMark, VERDICT_INK, MARKED_STYLE as M } from "./VerdictMark";
+import { MarkedAnswer, checkAnswer, isSendingEnter, LINK } from "./answerItem";
 import { BYOK_REQUIRED, BAD_KEY } from "./lib/anthropicKey";
 import { startOfLocalDay } from "./lib/studyDay";
 import MasteredBadge from "./MasteredBadge";
@@ -63,13 +61,10 @@ import MasteredBadge from "./MasteredBadge";
 // course and user (storeFor), so nothing of one course shows in the other.
 let P = null;
 const isAnswered = (...a) => P.marking.isAnswered(...a);
-const markByKey = (...a) => P.marking.markByKey(...a);
-const typedText = (...a) => P.marking.typedText(...a);
 const keyAnswer = (...a) => P.marking.keyAnswer(...a);
 const keyReason = (...a) => P.marking.keyReason(...a);
 const markedNow = (...a) => P.marking.markedNow(...a);
 const acceptedNow = (...a) => P.marking.acceptedNow(...a);
-const isAccepted = (...a) => P.marking.isAccepted(...a);
 
 // ── The answers, kept per user for as long as the page is open ───────────
 // Outside React, so a mark still on its way lands when it comes back, even if
@@ -669,8 +664,6 @@ const emptyTyped = (item) => {
 // needs the personal a (code check 2026-11-07, no. 44).
 const gapWidth = (items) => `${Math.max(9, Math.min(24, Math.max(0, ...items.flatMap((it) => (Array.isArray(it.gaps) ? it.gaps.flat() : [])).map((s) => String(s).length)) + 2))}ch`;
 
-let ticketSeq = 0;
-
 // `noHint`: no Hint button, in a lesson test (lib/lessonTest.js). `inTest`:
 // the number sits on the line of the sentence's first words, as it should
 // (owner, 2026-11-28: "fix the janky element alignments"), not above them.
@@ -707,45 +700,25 @@ function Item({ user, item, itemKeyValue: key, number, answer, store, focusNext,
     if (!isAnswered(item, typed)) return;
     setProblem(null);
     setHint(0);
-    const hints = hint;
-    const ticket = ++ticketSeq;
-    const now = new Date().toISOString();
-    const line = typedText(item, typed);
-    // An answer accepted before is right, as the key's own are.
-    // One the owner marked wrong for every student is wrong unless the key
-    // itself takes it, as the server will say.
-    const keyed = markByKey(item, typed);
-    const byKey = isAccepted(store.accepted, key, line) ? { verdict: "right" }
-      : keyed && keyed.verdict !== "right" && lineRejected(store.accepted, key, line) ? { ...keyed, verdict: "wrong" } : keyed;
-    // The key's verdict is shown at once; Claude's is waited for.
-    store.record(byKey
-      ? { key, typed: line, verdict: byKey.verdict, markedBy: "key", note: "", correct: byKey.correct || "", answeredAt: now, ticket }
-      : { key, typed: line, pending: true, answeredAt: now, ticket });
-    const sent = typed;
-    drafts.delete(draftKey);
-    setTypedState(emptyTyped(item));
-    focusNext(key);
-    try {
-      const { answer: a, saved, missing } = await markAnswer({ key, typed: sent, hints, course: P.course }, { supabase, user });
-      if (missing) { store.missing = true; }
-      store.record({ ...a, answeredAt: a.answeredAt || now, ticket, unsaved: !saved && !missing });
-    } catch (e) {
-      if (byKey) {
-        store.record({ key, typed: line, verdict: byKey.verdict, markedBy: "key", note: "", correct: byKey.correct || "", answeredAt: now, ticket, unsaved: true, unsavedWhy: e?.message || "" });
-      } else {
-        // Nothing was marked: the answer goes back in the box to try again,
-        // with the hint as it was.
-        store.forget(key, ticket);
+    const hints = hint, sent = typed;
+    await checkAnswer({
+      pack: P, item, key, typed, hints, store, user,
+      onSent: () => {
+        drafts.delete(draftKey);
+        setTypedState(emptyTyped(item));
+        focusNext(key);
+      },
+      onBack: (why) => {
         setHint(hints);
         drafts.set(draftKey, sent);
         setTypedState(sent);
-        setProblem({ message: e?.message || "Couldn’t mark that. Try again.", code: e?.code || "" });
-      }
-    }
+        setProblem(why);
+      },
+    });
   };
 
   const onEnter = (e) => {
-    if (e.key !== "Enter" || e.shiftKey) return;
+    if (!isSendingEnter(e)) return;
     if (item.long && !(e.metaKey || e.ctrlKey)) return;
     e.preventDefault();
     if (kind === "gaps") {
@@ -916,8 +889,6 @@ function TypedLine({ text }) {
 
 function Marked({ item, answer, user, store }) {
   const kind = kindOf(item);
-  const [why, setWhy] = useState(false);
-  const dispute = useAnswerDispute({ user, answer, course: P.course, onAccepted: (line, how) => store.accept(answer.key, line, how) });
   if (answer.pending) {
     return (
       <>
@@ -927,7 +898,6 @@ function Marked({ item, answer, user, store }) {
       </>
     );
   }
-  const v = answer.verdict;
   // The verdict alone, and under a miss one line, the answer corrected (owner,
   // 2026-10-25: "get rid of the description after the right/wrong tag", "only
   // need corrected, not the answer. change to correct:"). The two used to
@@ -943,37 +913,12 @@ function Marked({ item, answer, user, store }) {
   // Since 2026-11-07 (owner, from a mockup: VerdictMark.jsx) the verdict is a
   // mark before the answer, in its colour, and the correct answer is in
   // italics with no "Correct:" before it.
-  const correct = v === "right" ? "" : answer.correct || keyAnswer(item);
-  const reason = missReason(item, answer);
-  const showWhy = v !== "right" && !!reason && !why;
-  const showDispute = v !== "right" && (!dispute.state || dispute.state.step === "error");
-  const reviewing = dispute.state?.step === "reviewing";
+  const correct = answer.correct || keyAnswer(item);
   return (
     <>
       {kind !== "gaps" && <div style={S.prompt}><Rich text={item.prompt} /></div>}
-      <div style={{ ...M.answer, color: VERDICT_INK[v] }} data-ex-typed data-ex-verdict={v}><VerdictMark verdict={v} /><span><TypedLine text={answer.typed} /></span></div>
-      {correct && <div style={M.correct} data-ex-correct><Rich text={correct} /></div>}
-      {(showWhy || showDispute || reviewing) && (
-        <div style={M.links}>
-          {showWhy && <button type="button" style={S.link} onClick={() => setWhy(true)} data-ex-why>Why?</button>}
-          {showDispute && <button type="button" style={S.link} onClick={() => dispute.send()} data-ex-dispute>My answer should be accepted</button>}
-          {reviewing && <span style={M.reviewing}>Reviewing your answer…</span>}
-        </div>
-      )}
-      {why && reason && (
-        <div style={M.says} data-ex-reason><b>Why:</b> {reason}</div>
-      )}
-      {dispute.state?.step === "declined" && (
-        <div style={M.says} data-ex-dispute-reason>
-          {dispute.state.reasoning}{" "}
-          {!dispute.state.decided && <button type="button" style={S.link} onClick={() => dispute.send(true)} data-ex-accept-anyway>Accept anyway</button>}
-        </div>
-      )}
-      {(dispute.state?.step === "accepted" || answer.accepted) && (
-        <div style={M.quiet} data-ex-accepted>{acceptedLine(dispute.state, answer)}</div>
-      )}
-      {dispute.state?.step === "error" && <div style={M.error} role="alert">{dispute.state.message}</div>}
-      {answer.unsaved && <div style={M.quiet}>This answer was marked but not saved, so it won’t be here next time.{answer.unsavedWhy ? ` ${answer.unsavedWhy}` : ""}</div>}
+      <MarkedAnswer name="ex" answer={answer} typed={<TypedLine text={answer.typed} />} correct={correct && <Rich text={correct} />}
+        reason={missReason(item, answer)} course={P.course} user={user} store={store} />
     </>
   );
 }
@@ -983,9 +928,6 @@ function Marked({ item, answer, user, store }) {
 // headings, verdict colours and buttons.
 const LINE = "rgba(3,22,50,0.07)";
 const OK_INK = "#2f6f5e";
-
-// A small underlined button that reads as a link: "Hint", "Why?".
-const LINK = { padding: 0, border: "none", background: "transparent", fontFamily: T.font.sans, fontSize: 12, fontWeight: 600, color: T.color.onSurfaceVariant, cursor: "pointer", textDecoration: "underline", textDecorationColor: "rgba(3,22,50,0.25)", textUnderlineOffset: 2 };
 
 const S = {
   scroll: { flex: 1, minHeight: 0, overflowY: "auto", boxSizing: "border-box" },
@@ -1059,6 +1001,5 @@ const S = {
   // The blanks' words in bold, in the colour of the rest of the answer.
   typedGap: { fontWeight: 600 },
   checking: { marginTop: 8, fontSize: 13, color: T.color.onSurfaceVariant, fontStyle: "normal" },
-  link: LINK,
   again: { marginTop: 12, padding: "8px 14px", borderWidth: 1, borderStyle: "solid", borderColor: "rgba(3,22,50,0.15)", borderRadius: T.radius.md, background: "transparent", color: T.color.primary, fontFamily: T.font.sans, fontWeight: 600, fontSize: 12, cursor: "pointer" },
 };

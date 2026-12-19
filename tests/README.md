@@ -53,7 +53,7 @@ resize they wait for the page to stop moving.
 
 ## Suites
 
-There are 78 suites, and `npm test` runs all of them. The first list below
+There are 79 suites, and `npm test` runs all of them. The first list below
 holds the suites that run without a browser. The second holds the suites that
 drive the app in a browser.
 
@@ -97,7 +97,9 @@ suite needs and sends nothing outside the machine.
   saves a correction as the signed-in admin, which is the owner's account.
 - `auth` tests the guard on every endpoint that spends money. An endpoint is
   an address on the app's server that the app calls. Without a verified
-  session, no request goes to Anthropic.
+  session, no request goes to Anthropic. A signed-in student is refused the
+  pages that are the owner's alone, and an answer over 300 characters isn't
+  sent to Claude.
 - `dates` tests which day a review counts towards. The student's day runs from
   4am to 4am, including the night the clocks go back. The suite also tests
   whether a card has already had today's review. It checks that FSRS counts
@@ -188,6 +190,12 @@ suite needs and sends nothing outside the machine.
   - A backlog of classes is worked through newest first.
   - When the doc can't be read, the app says why.
   - A second check moments after the first is skipped.
+  - A student's notes are read with the student's own key. With no key and a
+    new class, Claude isn't called and the student is asked to connect their
+    own account. What goes wrong with the server's key is never shown.
+  - A doc over 500,000 characters is refused, and a read that hangs is stopped
+    in time to save.
+  - The daily run reads the owner's doc and no student's.
   - The daily check refuses any caller other than Vercel's cron, the schedule
     on which Vercel, the app's host, runs it.
 
@@ -841,6 +849,11 @@ suite needs and sends nothing outside the machine.
     `exercise_disputes`. A request with no course is treated as Spanish.
   - The Spanish marking still marks as before. `src/lib/exerciseMarking.js`
     builds the marking for both languages.
+- `near-words` tests that the two lists of words one letter apart are what
+  the lessons give today (2026-12-19). A word that is one letter away from
+  another word of the course, such as "buen" beside "bien", may be the wrong
+  word and not a slip, so the answer key leaves it to Claude. If this suite
+  fails after a lesson changes, run `node scripts/near-words.mjs`.
 - `fr-lesson-test` tests a French lesson's test, and French Stats by part
   (2026-12-01). The owner asked for French and Spanish with "the same
   components at the same level of completion, same evaluation frameworks".
@@ -990,6 +1003,8 @@ page or a hook by reading its source for the rule that the fix put there.
   - A grade can be corrected with Previous card.
   - The suite checks Escape, and tapping the card with an answer typed.
   - A failed save is shown and tried again.
+  - A card that another window answered first keeps that answer's schedule.
+    The second answer is kept as practice.
   - Each answer is saved to the way round it was shown, and it is kept as a
     record. The suite uses two words, one asked each way, because a word is
     asked one way a day.
@@ -1362,6 +1377,7 @@ The second group writes files in the repository and touches no database.
 
 | Script | What it does |
 |---|---|
+| `near-words.mjs` | It writes `src/data/lessons/es/nearWords.js` and `src/data/exercises/fr/nearWords.js`. For every word of the exercises' and dialogues' answers, they list the course's other words one letter away. Run it again when the lessons, the exercises or the dialogues change, or the `near-words` suite fails. |
 | `release-lesson-cards.mjs` | It records new lesson cards in `tests/released-lesson-cards.json`. Run it after adding lesson cards, or the `logic` suite fails. |
 | `es-dialogues.mjs` | It writes `src/data/exercises/es/dialogueTexts.js`: each Spanish lesson's text with the sheet's own English, sentence by sentence, for the Dialogues module. It reads the lesson sheets' HTML, which is kept outside the repository, by default in the main checkout's `.claude/spanish-lessons/source`. It stops when the two sides of a line don't come out with the same number of sentences. |
 | `es-exercise-texts.mjs` | It writes `src/data/exercises/es/texts.js`: each Spanish lesson's text, for the tutor and for Claude when it marks a question about the text. It reads the same lesson sheets. |

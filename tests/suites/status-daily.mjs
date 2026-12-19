@@ -73,9 +73,13 @@ const server = http.createServer((req, res) => {
     const user = (url.searchParams.get("user_id") || "").replace(/^eq\./, "");
     let rows = tables[m[1]].filter((r) => r.user_id === user);
     if (url.searchParams.get("order") === "id.asc") rows = [...rows].sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1));
+    const after = url.searchParams.get("id");
+    if (after) rows = rows.filter((r) => String(r.id) > after.replace(/^gt\./, ""));
     const offset = Number(url.searchParams.get("offset") || 0);
     const limit = Number(url.searchParams.get("limit") || rows.length);
-    return send(200, rows.slice(offset, offset + limit));
+    const page = rows.slice(offset, offset + limit);
+    if (m[1] === "card_reviews") state.afterPage?.(page);
+    return send(200, page);
   });
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
@@ -86,7 +90,7 @@ const traced = (...a) => fetch(...a).catch((e) => {
 });
 const db = createClient(`http://127.0.0.1:${server.address().port}`, KEY, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: traced } });
 
-const { checkEveryone, saveReports, latestReports, checkAndKeep, STATUS_SCHEDULE } = await import("../../api/_lib/statusDaily.js");
+const { checkEveryone, loadStudent, saveReports, latestReports, checkAndKeep, STATUS_SCHEDULE } = await import("../../api/_lib/statusDaily.js");
 
 console.log("\n  every student, each on their own record");
 // The simulated students follow today's rules from their first day.
@@ -109,6 +113,20 @@ const fsrs = bad?.report?.results?.find((r) => r.id === "fsrs");
 ck("the answer nine days off fails its check, for that student only", bad?.ok === false && fsrs?.status === "fail" && bad.failing >= 1,
    fsrs?.summary);
 ck("and the report names the card", (fsrs?.details || []).some((d) => /comes back in \d+ days, where FSRS says/.test(d)), fsrs?.details?.[0]);
+
+console.log("\n  answers saved while the record is being read (2026-12-19)");
+{
+  // Read by position, a row added on a page already read pushes the last row
+  // of it onto the next, where it is read again.
+  ck("  (the record is longer than one page)", rec.answers.length > 1000, String(rec.answers.length));
+  const added = { ...rec.answers[0], id: "00000000-0000-0000-0000-000000000000" };
+  state.afterPage = (page) => { if (page.length) { rec.answers.push(added); state.afterPage = null; } };
+  const r = await loadStudent(db, { id: USER_ID, email: "typical@example.com" });
+  rec.answers.splice(rec.answers.indexOf(added), 1);
+  const ids = r.answers.map((a) => a.id);
+  ck("no answer is read twice", new Set(ids).size === ids.length, `${ids.length - new Set(ids).size} twice`);
+  ck("and none that was there is missed", rec.answers.every((a) => ids.includes(a.id)), `${ids.length} of ${rec.answers.length}`);
+}
 
 console.log("\n  kept for the Status window");
 const saved = await saveReports(db, reports);

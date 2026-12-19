@@ -7,7 +7,7 @@
 // go through the lesson again; that set is every card of it, as practice,
 // which writes no card's schedule. A finished set of the lesson is never
 // waiting when the student comes back: from Stats, from Cards, or a reload.
-import { openApp, finish, checker, sessionCounter, answerCard } from "../harness.mjs";
+import { openApp, finish, checker, sessionCounter, answerCard, cardsSaved } from "../harness.mjs";
 import LESSON from "../../src/data/lessons/lecon1.js";
 import { lessonCardKey } from "../../src/lib/lessonSource.js";
 
@@ -43,7 +43,7 @@ const { browser, page } = await openApp({
         const at = rows.findIndex((x) => x.id === id);
         if (at >= 0) rows[at] = { ...rows[at], ...JSON.parse(r.request().postData() || "{}") };
       }
-      return r.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: "[]" });
+      return cardsSaved(r);
     });
     await p.route("**/rest/v1/card_reviews*", (r) => {
       if (r.request().method() === "POST") writes.reviews.push(...[].concat(JSON.parse(r.request().postData() || "[]")));

@@ -34,6 +34,8 @@ import {
 } from "./parse-cahier.js";
 import { allowIphoneApp } from "./_lib/cors.js";
 import { claudeError } from "./_lib/podcasts.js";
+const READING_TIME_MS = 240 * 1000;
+
 export const config = {
   api: {
     bodyParser: { sizeLimit: "10mb" },
@@ -119,13 +121,16 @@ export async function readClasses({ admin, userId, apiKey, body = {} }) {
   }
 
   const anthropic = new Anthropic({ apiKey });
+  // Inside the function's five minutes, so a call that hangs is said to have
+  // taken too long and the classes that were read still come back.
+  const signal = AbortSignal.timeout(READING_TIME_MS);
   const cards = [];
   const blockErrors = [];
   const results = await Promise.all(
     work.map((b) =>
       b.text.trim().length < 20
         ? Promise.resolve([])
-        : extractCardsFromBlock(anthropic, b).catch((e) => { console.error("class read failed:", e); return { __error: claudeError(e, "read this class").json.error, date: b.date }; })
+        : extractCardsFromBlock(anthropic, b, { signal }).catch((e) => { console.error("class read failed:", e); return { __error: claudeError(e, "read this class").json.error, date: b.date }; })
     )
   );
   for (const r of results) {

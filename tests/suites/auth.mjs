@@ -28,6 +28,14 @@ process.env.ANTHROPIC_API_KEY = "sk-ant-server-key-must-never-be-spent-by-others
 // counts what actually arrives, which is what costs money.
 import { createServer } from "node:http";
 
+// With `signedInAs` set, Supabase verifies any token as that person.
+let signedInAs = null;
+const realFetch = globalThis.fetch;
+globalThis.fetch = (url, init) =>
+  signedInAs && String(url?.url || url).includes("/auth/v1/user")
+    ? Promise.resolve(new Response(JSON.stringify(signedInAs), { status: 200, headers: { "content-type": "application/json" } }))
+    : realFetch(url, init);
+
 let anthropicCalls = 0;
 const anthropic = createServer((req, res) => {
   anthropicCalls++;
@@ -71,12 +79,10 @@ const SPENDERS = [
   ["/api/review-answer (feedback)", "../../api/review-answer.js", { feedback: { action: "review" } }],
   ["/api/cahier-parse", "../../api/cahier-parse.js", { text: "bonjour = hello" }],
   // The notes upload and the linked notebook both call Claude.
-  ["/api/parse-cahier (extract)", "../../api/parse-cahier.js", { action: "extract", text: "bonjour = hello" }],
   ["/api/parse-cahier (commit)", "../../api/parse-cahier.js", { action: "commit", classes: [] }],
   ["/api/cahier-sync", "../../api/cahier-sync.js", { action: "sync" }],
   // Podcasts (2026-10-09): the three actions that can call Claude. Open to the
-  // owner and, on the test app, anyone signed in (since 2026-10-19), so the
-  // forged admin token below matters here too.
+  // owner alone, so the forged admin token below matters here too.
   ["/api/podcasts (episode: writing its questions)", "../../api/podcasts.js",
    { action: "episode", episodeId: "00000000-0000-4000-8000-000000000001" }],
   ["/api/podcasts (mark)", "../../api/podcasts.js",
@@ -93,7 +99,7 @@ for (const [name, path, body] of SPENDERS) {
   const anon = fakeRes();
   await handler(post({}, body), anon);
   ck(`${name} refuses a caller with no token`,
-     (anon.code === 401 || anon.code === 500) && !!anon.body?.error && !anon.body?.verdict,
+     anon.code === 401 && !!anon.body?.error && !anon.body?.verdict,
      `HTTP ${anon.code} ${JSON.stringify(anon.body).slice(0, 80)}`);
 
   const forged = fakeRes();
@@ -103,7 +109,7 @@ for (const [name, path, body] of SPENDERS) {
     JSON.stringify({ sub: "attacker", email: "owner@example.com" })
   ).toString("base64url");
   await handler(post({ authorization: `Bearer h.${payload}.nosignature` }, body), forged);
-  ck(`${name} refuses a forged admin token`, forged.code === 401 || forged.code === 500,
+  ck(`${name} refuses a forged admin token`, forged.code === 401,
      `HTTP ${forged.code}`);
 
   // The one that matters: an unauthenticated caller must not be able to
@@ -126,8 +132,34 @@ for (const [name, path] of [
     { method: "GET", headers: { authorization: `Bearer h.${payload}.nosignature` }, query: {}, body: {} },
     res
   );
-  ck(`${name} refuses it`, res.code === 401 || res.code === 403 || res.code === 500,
+  ck(`${name} refuses it`, res.code === 401,
      `HTTP ${res.code}`);
+}
+
+console.log("\n  a signed-in student is refused what is the owner's alone");
+{
+  signedInAs = { id: "00000000-0000-4000-8000-000000000002", aud: "authenticated", email: "student@example.com" };
+  const before = anthropicCalls;
+  const asked = async (path, req) => {
+    const { default: handler } = await import(path);
+    const res = fakeRes();
+    await handler({ headers: { authorization: "Bearer a.student.token", "x-anthropic-key": "sk-ant-api03-" + "z".repeat(40) }, query: {}, body: {}, ...req }, res);
+    return res;
+  };
+  const users = await asked("../../api/admin-users.js", { method: "GET" });
+  ck("/api/admin-users says 403 and lists nobody", users.code === 403 && !users.body?.users, `HTTP ${users.code}`);
+  const corrections = await asked("../../api/parse-corrections.js", { method: "GET" });
+  ck("/api/parse-corrections says 403", corrections.code === 403, `HTTP ${corrections.code}`);
+  for (const action of ["list", "episode", "mark", "add-card"]) {
+    const r = await asked("../../api/podcasts.js", { method: "POST", body: { action, episodeId: "00000000-0000-4000-8000-000000000001", key: "s1-00000000", typed: "x", front: "un cortège", back: "a march" } });
+    ck(`/api/podcasts (${action}) says 403`, r.code === 403, `HTTP ${r.code}`);
+  }
+  const long = await asked("../../api/review-answer.js", { method: "POST", body: { user_answer: "x".repeat(301), expected_answer: "a hill", card_id: "une colline" } });
+  ck("an answer over 300 characters isn't sent to Claude", long.code === 400 && /too long/.test(long.body?.error || ""), `HTTP ${long.code}`);
+  const odd = await asked("../../api/review-answer.js", { method: "POST", body: { user_answer: { a: 1 }, expected_answer: "a hill", card_id: "une colline" } });
+  ck("nor one that isn't text", odd.code === 400, `HTTP ${odd.code}`);
+  ck("and none of it reached Claude", anthropicCalls === before, `${anthropicCalls - before} calls`);
+  signedInAs = null;
 }
 
 console.log("\n  fitting a student's FSRS settings needs a signed-in student");
@@ -135,7 +167,7 @@ console.log("\n  fitting a student's FSRS settings needs a signed-in student");
   const { default: handler } = await import("../../api/fsrs-fit.js");
   const res = fakeRes();
   await handler({ method: "POST", headers: {}, query: {}, body: { timeZone: "America/New_York" } }, res);
-  ck("/api/fsrs-fit refuses a caller with no session", res.code === 401 || res.code === 500, `HTTP ${res.code}`);
+  ck("/api/fsrs-fit refuses a caller with no session", res.code === 401, `HTTP ${res.code}`);
 }
 
 console.log("\n  who pays: the caller, unless they are the deploy owner");

@@ -24,8 +24,7 @@ let askSaid = true;
 // Returned card shape:
 //   { f, b, cat, dates, freq, id, row_id, flagged, batch_id,
 //     next_due_at, lapses, stability, difficulty, fsrs_state, reps, last_review }
-//   id        — lowercase trimmed front. card_progress is keyed by this so
-//               progress survives reseeds as long as the front text is stable.
+//   id        — lowercase trimmed front.
 //   row_id    — user_cards.id (bigint), used for edits / flagging / deletes.
 //   next_due_at, lapses, stability, difficulty, fsrs_state, reps,
 //   last_review — FSRS scheduling state (migration_006), for the card shown
@@ -363,6 +362,10 @@ export function useUserDeck(user, { table = "user_cards", store = user?.id } = {
     setCards((prev) => prev.map((c) => (c.row_id === rowId ? { ...c, ...fields } : c)));
   }, []);
 
+  // An answer given here that another device got to first: the next load's
+  // schedule stands.
+  const forget = useCallback((rowId) => localAnswers.current.delete(rowId), []);
+
   // Add one card the app has just written, without refetching.
   //
   // Adding a card from the tutor used to refetch the entire deck — thousands of
@@ -393,5 +396,5 @@ export function useUserDeck(user, { table = "user_cards", store = user?.id } = {
     try { if (storeId) localStorage.removeItem(CACHE_PREFIX + storeId); } catch {}
   }, [storeId]);
 
-  return { cards, archived, loaded, missing, reload, patch, patchAll, add, drop, freshSeq: fetched.seq, fetchedAt: fetched.at, loadFailed };
+  return { cards, archived, loaded, missing, reload, patch, forget, patchAll, add, drop, freshSeq: fetched.seq, fetchedAt: fetched.at, loadFailed };
 }

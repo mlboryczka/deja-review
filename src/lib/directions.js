@@ -36,7 +36,7 @@ export const directionsOf = (card) => (isTwoWay(card) && card.askedAs == null ? 
 
 export const otherDirection = (dir) => (dir === "en" ? "fr" : "en");
 
-const columnOf = (field, dir) => (dir === "en" ? `en_${field}` : field);
+export const columnOf = (field, dir) => (dir === "en" ? `en_${field}` : field);
 
 // One direction's FSRS state, under the plain field names — the shape
 // toFsrsCard, the session builder and the progress figures all read. Missing

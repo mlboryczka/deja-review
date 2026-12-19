@@ -330,10 +330,8 @@ export function podcastContext(podcast) {
 //     items: [{ number, prompt, answer, answered, typed, verdict, correct, why }],
 //     focus, last, text }
 // (why: the reason "Why?" shows under a miss; focus: the item with the cursor;
-// last: the one answered last; (`asked`, once the item "Ask the tutor" was
-// pressed under, is no longer sent by any page;) text: the lesson's text, when the exercise is about it) and
-// FlashcardApp passes it to
-// the tutor as `exercise`. As with a card, an item's answer is not given away
+// last: the one answered last; text: the lesson's text, when the exercise is
+// about it) and FlashcardApp passes it to the tutor as `exercise`. As with a card, an item's answer is not given away
 // before it has been answered (api/chat.js, "An exercise"). The server clips
 // to the same limits, which leave room: the longest exercise has 41 items,
 // the longest lesson text 1,536 characters (measured 2026-10-26).
@@ -411,7 +409,6 @@ export function exerciseContext(exercise) {
   if (!items.length) return null;
   const has = (n) => n > 0 && items.some((it) => it.number === n);
   const focus = questionNumber({ number: exercise.focus });
-  const asked = questionNumber({ number: exercise.asked });
   const last = questionNumber({ number: exercise.last });
   const example = clip(exercise.example);
   const text = textOf(exercise.text).slice(0, EXERCISE_LESSON_TEXT_MAX);
@@ -426,7 +423,6 @@ export function exerciseContext(exercise) {
     ...(example ? { example } : null),
     items,
     ...(has(focus) ? { focus } : null),
-    ...(has(asked) ? { asked } : null),
     ...(has(last) ? { last } : null),
     ...(text ? { text } : null),
   };

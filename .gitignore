@@ -1,9 +1,9 @@
 node_modules
 dist
 dist-ssr
-.env
-.env.local
-.env.*.local
+# Every settings file, copies such as ".env 2.local" included, but the example.
+.env*
+!.env.example
 *.log
 .DS_Store
 .vscode

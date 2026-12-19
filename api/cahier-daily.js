@@ -1,12 +1,13 @@
 // Vercel cron: GET /api/cahier-daily (see vercel.json)
 //
-// Reads every linked French cahier and Spanish caderno once a day (the caderno
-// was read only when Spanish was opened until 2026-11-25), so a class Laura adds after a lesson
-// is already cards the next morning — whether or not the student opened the
-// app. Opening the app checks too (useCahierSync); this is what covers the
-// student who doesn't.
+// Reads the owner's linked French cahier and Spanish caderno once a day, so a
+// class Laura adds after a lesson is already cards the next morning, whether
+// or not the app was opened. Only the owner's: reading a class costs money, each
+// person's reading is paid with their own Claude key (owner, 2026-12-19), and
+// a student's key stays in their browser, so theirs are read when they open
+// the app (useCahierSync).
 //
-// Nothing here decides anything: it walks the linked docs and calls the same
+// Nothing here decides anything: it calls the same
 // sync the app calls (api/cahier-sync.js), so there is one set of rules about
 // what gets parsed and what gets written.
 //
@@ -45,7 +46,7 @@ import { createClient } from "@supabase/supabase-js";
 import Anthropic from "@anthropic-ai/sdk";
 import { syncUser } from "./cahier-sync.js";
 import { fetchGoogleDoc, sliceIntoBlocks, extractCardsFromBlock, cardsFromExtracted } from "./parse-cahier.js";
-import { STATUS_SCHEDULE, checkAndKeep } from "./_lib/statusDaily.js";
+import { STATUS_SCHEDULE, checkAndKeep, listStudents } from "./_lib/statusDaily.js";
 import { adminEmail } from "./_lib/auth.js";
 import { isDue } from "./_lib/evalRuns.js";
 import { ANSWER_PROMPT_VERSION, runAnswerTest, supabaseAnswerStore } from "./_lib/answerChecks.js";
@@ -67,19 +68,18 @@ const JUDGE_UNTIL_MS = 210 * 1000;
 
 export const config = { maxDuration: 300 };
 
-// How many students one run covers, and how many classes each gets. Docs are
-// read oldest-check-first, so a queue longer than this is worked through over
-// consecutive runs rather than the same few docs being read every time.
-const STUDENTS_PER_RUN = 40;
-const CLASSES_PER_STUDENT = 10;
+// How many classes one language's doc gets in a run.
+const CLASSES_PER_RUN = 10;
 // Since 2026-10-06 a sync can end with a question to Claude about cards that
-// look like ones the student has (api/_lib/sameCardQuestion.js). No student's
-// question runs past SYNC_QUESTIONS_UNTIL_MS into the run, and no student's
-// sync starts after SYNC_START_UNTIL_MS, so the run ends inside the
-// function's five minutes. Students not reached come first tomorrow: the
-// list is ordered by when each doc was last checked.
+// look like ones the student has (api/_lib/sameCardQuestion.js). No question
+// runs past SYNC_QUESTIONS_UNTIL_MS into the run, and the second language's
+// sync doesn't start after SYNC_START_UNTIL_MS, so the run ends inside the
+// function's five minutes.
 const SYNC_START_UNTIL_MS = 200 * 1000;
 const SYNC_QUESTIONS_UNTIL_MS = 265 * 1000;
+// How long after its deadline for starting calls the notes test's last call
+// may still take.
+const LAST_READ_MS = 40 * 1000;
 
 // A schedule's tests in order (its own first, then the look-alike
 // question's): the first one due runs, and the rest wait for another day. One
@@ -123,9 +123,12 @@ function testFor(kind, admin, apiKey) {
       run: (deadline) => runNotesTest({
         store, readDoc: fetchGoogleDoc, deadline, rules: true,
         blocksOf: (text, course) => (course === "es" ? sliceCaderno(text) : sliceIntoBlocks(text)),
-        read: async (block, course) => (course === "es"
-          ? cadernoCardsFromExtracted(await extractCadernoCards(anthropic, block))
-          : cardsFromExtracted(await extractCardsFromBlock(anthropic, block))),
+        read: async (block, course) => {
+          const signal = AbortSignal.timeout(Math.max(1000, deadline + LAST_READ_MS - Date.now()));
+          return course === "es"
+            ? cadernoCardsFromExtracted(await extractCadernoCards(anthropic, block, { signal }))
+            : cardsFromExtracted(await extractCardsFromBlock(anthropic, block, { signal }));
+        },
       }),
     };
   }
@@ -189,12 +192,19 @@ export default async function handler(req, res) {
     return res.status(ok ? 200 : 500).json({ ok, languages: runs });
   }
 
-  // The Spanish caderno first (2026-11-25, the owner: "make sure the caderno is
-  // updated into the app every day"): there are few of them, and the French
-  // loop below stops when its time is up, so Spanish must not be what is left.
   const started = Date.now();
-  const spanish = await readLinked(admin, { course: "es", table: "es_cahier_links", apiKey: ANTHROPIC_API_KEY, started });
-  const french = await readLinked(admin, { course: "fr", table: "cahier_links", apiKey: ANTHROPIC_API_KEY, started });
+  let ownerId = null;
+  try {
+    const email = adminEmail();
+    ownerId = email ? (await listStudents(admin)).find((s) => s.email === email)?.id || null : null;
+  } catch (e) {
+    return res.status(500).json({ error: `Couldn't list the accounts: ${e.message}` });
+  }
+  if (!ownerId) return res.status(500).json({ error: "ADMIN_EMAIL is not set, or names no account, so there are no notes to read." });
+  // The Spanish caderno first (2026-11-25, the owner: "make sure the caderno is
+  // updated into the app every day"), so it is never the one out of time.
+  const spanish = await readLinked(admin, { course: "es", table: "es_cahier_links", apiKey: ANTHROPIC_API_KEY, started, ownerId });
+  const french = await readLinked(admin, { course: "fr", table: "cahier_links", apiKey: ANTHROPIC_API_KEY, started, ownerId });
   if (french.error) return res.status(500).json({ error: french.error });
 
   return res.status(200).json({
@@ -203,15 +213,14 @@ export default async function handler(req, res) {
   });
 }
 
-// Every linked doc of one language, oldest-checked first, read by the same
-// sync the app calls. One student's failure doesn't stop the rest.
-export async function readLinked(admin, { course, table, apiKey, started }) {
+// The owner's linked doc of one language, if there is one, read by the same
+// sync the app calls.
+export async function readLinked(admin, { course, table, apiKey, started, ownerId }) {
   const label = course === "es" ? "caderno-daily" : "cahier-daily";
   const { data: links, error } = await admin
     .from(table)
     .select("user_id")
-    .order("last_checked_at", { ascending: true, nullsFirst: true })
-    .limit(STUDENTS_PER_RUN);
+    .eq("user_id", ownerId);
   if (error) {
     // The caderno's table comes with migration_023: before it, nothing to read.
     console.error(`[${label}] couldn't list linked docs:`, error);
@@ -221,16 +230,16 @@ export async function readLinked(admin, { course, table, apiKey, started }) {
   const results = [];
   for (const { user_id: userId } of links || []) {
     if (Date.now() - started > SYNC_START_UNTIL_MS) {
-      console.log(`[${label}] out of time; ${(links?.length || 0) - results.length} docs left for the next run`);
+      console.log(`[${label}] out of time; left for the next run`);
       break;
     }
     try {
-      // One student's doc being unreadable — sharing turned off, doc deleted —
-      // must not stop the rest. The reason is stored on their own row for the
-      // app to show them.
+      // A doc that can't be read (sharing turned off, doc deleted) doesn't
+      // stop the other language. The reason is stored on its row for the app
+      // to show.
       const r = await syncUser({
         admin, apiKey, userId, course,
-        limit: CLASSES_PER_STUDENT, force: true, deadline: started + SYNC_QUESTIONS_UNTIL_MS,
+        limit: CLASSES_PER_RUN, force: true, deadline: started + SYNC_QUESTIONS_UNTIL_MS,
       });
       results.push({ userId, ok: r.ok, classes: r.newClasses?.length || 0, cards: r.cardsAdded || 0, remaining: r.remaining ?? null, error: r.error || null });
     } catch (e) {

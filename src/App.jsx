@@ -4,7 +4,6 @@ import Auth from "./Auth";
 import FlashcardApp, { clearPodcastsPlace, hasLanguageChoice } from "./FlashcardApp";
 import { COURSES, readCourse, writeCourse, clearCourse } from "./lib/course";
 import { clearDeckCache } from "./useUserDeck";
-import { clearProgressCache } from "./useProgress";
 import { clearTutorThread } from "./lib/tutorThreads";
 import { clearStudyPlace } from "./lib/studyPlace";
 import { T } from "./theme";
@@ -29,6 +28,9 @@ const SESSION_TIMEOUT_MS = 10000;
 // read from local storage never trips it, short enough that a real stall does
 // not look like a hung page.
 const SLOW_AFTER_MS = 450;
+
+// The old score tally's copy, which nothing reads since 2026-12-19.
+const clearProgressCache = (id) => { try { localStorage.removeItem("progress-cache:" + id); } catch { /* storage blocked */ } };
 
 // Everything this browser keeps for one person: the copies of their deck and
 // scores, their places, their tutor thread, their language choice and their

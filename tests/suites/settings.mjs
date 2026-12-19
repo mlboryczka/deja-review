@@ -2,7 +2,7 @@
 // behind it (useFsrsSettings). Judged by what is written to fsrs_settings and
 // sent to /api/fsrs-fit, not by what the dialog says; and since 2026-12-01 the
 // Spanish deck's, written to es_fsrs_settings.
-import { openApp, finish, checker, pageOf } from "../harness.mjs";
+import { openApp, finish, checker, pageOf, cardsSaved } from "../harness.mjs";
 import leccion1 from "../../src/data/lessons/es/leccion1.js";
 
 const ck = checker();
@@ -121,7 +121,7 @@ async function openSpanish({ esTable = true, esRow = null } = {}) {
         en_stability: null, en_difficulty: null, en_fsrs_state: 0, en_reps: 0, en_lapses: 0, en_next_due_at: null, en_last_review: null, en_last_answer_correct: null,
       }));
       await p.route("**/rest/v1/es_user_cards*", (r) =>
-        r.request().method() === "GET" ? r.fulfill({ json: pageOf(r.request().url(), deck) }) : r.fulfill({ json: [] }));
+        r.request().method() === "GET" ? r.fulfill({ json: pageOf(r.request().url(), deck) }) : cardsSaved(r));
       await p.route("**/rest/v1/fsrs_settings*", async (r) => {
         if (r.request().method() !== "GET") { frWrites.push(r.request().postData()); return r.fulfill({ status: 201, contentType: "application/json", headers: CORS, body: "[]" }); }
         return r.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: JSON.stringify([FRENCH]) });

@@ -52,12 +52,15 @@ The owner set these rules for the linked notebook:
   gains the new class's date. Reading the notes never rewrites a card's
   front, back, schedule or answers.
 - Reading the notes never deletes a card.
-- The owner pays for Claude's reading of the notebook, so the student pays
-  nothing for it.
+- The student pays for Claude's reading of the notebook, with their own
+  Anthropic API key. Without a key the app still checks the notebook. When it
+  finds a class that isn't cards yet, it asks the student to connect their
+  own Claude account.
 
 The app looks for new classes each time the student opens it, at most once an
-hour. A scheduled job on the server, the daily job, also reads every linked
-doc once a day, whether or not anyone opens the app. Getting the doc's text
+hour. A scheduled job on the server, the daily job, also reads the owner's
+linked doc once a day, whether or not the owner opens the app. It reads no
+student's doc, because a student's key is kept only in their own browser. Getting the doc's text
 from Google costs nothing. Only the new lines go to Claude's Haiku 5.5 model,
 together with the rest of their class, so that Claude has the context. The
 student must share the doc as "anyone with the link can view", because the
@@ -328,8 +331,8 @@ caderno in the same way as the French notebook. The same code that reads the
 linked French notebook, `api/cahier-sync.js`, reads the caderno into the
 Spanish deck's own database tables, which `migration_023` created. This
 reading runs whenever the student opens Spanish, at most once an hour. The
-daily job also reads every linked caderno once a day, before it reads the
-French notebooks. The app doesn't offer uploading for Spanish notes.
+daily job also reads the owner's caderno once a day, before it reads the
+owner's French notebook. The app doesn't offer uploading for Spanish notes.
 
 The caderno differs from the French notebook in how a class's date is written
 and in what becomes a card:
@@ -372,7 +375,7 @@ checks whether the mistake comes back
 - `api/parse-cahier.js` decides what becomes a card. Every source of cards
   uses it.
 - `api/cahier-sync.js` reads a linked notebook. `api/cahier-daily.js` is the
-  daily job, which runs that reading for every linked notebook.
+  daily job, which runs that reading for the owner's linked notebooks.
 - `api/_lib/caderno.js` works out the dates of the Spanish caderno's classes
   and decides what in the caderno becomes a card.
 - `src/lib/notesLines.js` and `api/_lib/notesReading.js` keep the record of

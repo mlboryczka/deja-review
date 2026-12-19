@@ -14,9 +14,10 @@ Each job uses one Claude model, that is, one version of Claude, such as
 Haiku 5.5 or Opus 5.5. These are the nine jobs, the model each one uses and
 who pays for it:
 
-- **Reading French class notes into cards** uses Haiku 5.5. The owner pays
-  for reading a linked notebook, which is a Google Doc of class notes that
-  the app reads by itself. The student pays for reading a file they upload.
+- **Reading French class notes into cards** uses Haiku 5.5. The student
+  pays, with their own key, for reading a linked notebook, which is a Google
+  Doc of class notes that the app reads by itself, and for reading a file
+  they upload.
 - **Settling whether a new card is one the student already has** uses
   Opus 5.5. Whoever pays for reading the notes pays for this question too.
   The owner pays when the new card is a word added in Podcasts.
@@ -29,7 +30,8 @@ who pays for it:
 - **Marking an answer to a Podcasts passage** uses Opus 5.5. The owner pays,
   for the same reason.
 - **Reading the Spanish caderno into cards** uses Sonnet 5.5. The caderno is
-  the Google Doc of the owner's Spanish classes. The owner pays.
+  the Google Doc of a student's Spanish classes. The student pays, with
+  their own key.
 - **Marking an answer in Exercises and Dialogues, and judging a disputed
   one,** uses Opus 5.5, in French and in Spanish. Exercises and Dialogues
   are the typing practice that comes with each lesson. The student pays with
@@ -314,7 +316,7 @@ The caderno is the Google Doc in which the teacher Laura Caufour keeps the
 owner's Spanish classes. The sync that reads the French notebook also reads
 the caderno. The sync is the server code in `api/cahier-sync.js`, and it runs
 whenever Spanish is opened, at most once an hour. The daily run also reads
-the caderno once a day. Vercel, the service that hosts the app, runs
+the owner's caderno once a day. Vercel, the service that hosts the app, runs
 scheduled jobs only on the students' app, so the daily run reads the caderno
 from there.
 
@@ -359,8 +361,11 @@ added to that account. For a billing problem, the tutor also shows a
 The owner's key is set on the server. It pays for the owner's own requests
 and for work that no student asks for:
 
-- The owner's key pays for reading every linked notebook, because the daily
-  run reads them with no student there to pay.
+- The owner's key pays for reading the owner's own linked notebooks, once a
+  day. Each student's linked notebook is read with the student's own key,
+  when they open the app.
+- The owner's key pays for the daily question about cards that look alike, in
+  every student's deck.
 - The owner's key pays for reviewing feedback, because the reviews are for
   the owner.
 - The owner's key pays for the weekly tests of Claude's work.
@@ -368,8 +373,8 @@ and for work that no student asks for:
 On the test app, the accounts that the owner named in `src/lib/testApp.js`
 use the server's key for every request, as the owner does
 (`api/_lib/anthropicKey.js`). Laura's account is the only one named there.
-Everyone else on the test app brings their own key. Reading a linked Spanish
-caderno runs on the owner's key, as reading the French notebook does.
+Everyone else on the test app brings their own key, for reading a linked
+notebook too, in French and in Spanish.
 
 A route is one of the server addresses that the app sends requests to.
 Before students brought their own keys, three routes accepted callers they

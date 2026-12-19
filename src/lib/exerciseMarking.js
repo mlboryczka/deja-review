@@ -30,7 +30,9 @@
 //            problemas", "este días", "estos" for "esos" (cerca de ti). A
 //            word off only by a final s, one thing or several ("nuevo" for
 //            "nuevos"), goes to Claude, which can tell a slip from a word
-//            that doesn't agree
+//            that doesn't agree. So does a letter off that makes another word
+//            of the course ("buen" for "bien", "pero" for "perro"), which may
+//            be the wrong word (src/data/lessons/es/nearWords.js)
 //   null     the key doesn't have it: Claude decides (api/_lib/exercises.js),
 //            so a right answer the key doesn't list is still right. So does
 //            a verb off by one letter that makes no real form: a typo
@@ -46,6 +48,7 @@
 import { accentSlip, OLD_ACCENTS } from "./spanishAccents.js";
 import { lineRejected } from "./answerDecisions.js";
 import { VERB_FORMS } from "../data/lessons/es/verbForms.js";
+import { NEAR_WORDS } from "../data/lessons/es/nearWords.js";
 
 // What a key comparison ignores: capitals, punctuation (¿ and ¡ included),
 // quotation marks and extra spaces. Apostrophes are made one kind.
@@ -115,6 +118,9 @@ export const answersOf = (item) => [item?.answer, ...(Array.isArray(item?.also) 
 // exercises modules to french"):
 //   accentSlip(typed, right)  whether an accent slip on a word of the right
 //                             answer makes the answer wrong
+//   nearWords                 for each answer word, the course's other words
+//                             one letter away, which only Claude can tell
+//                             from a slip
 //   verbForms                 for each answer word that is a verb form, the
 //                             other forms of its verb one letter away
 //   determiners               the articles and demonstratives, each with its
@@ -156,7 +162,7 @@ export function makeMarking(rules) {
   }
 
   // The language's own word lists (its rules, below the factory).
-  const { determiners: DETERMINERS, genderEnding, eitherGender: EITHER_GENDER, verbForms: VERB_FORMS, accentSlip } = rules;
+  const { determiners: DETERMINERS, genderEnding, eitherGender: EITHER_GENDER, verbForms: VERB_FORMS, nearWords: NEAR_WORDS = {}, accentSlip } = rules;
 
   // What a typed word is against the key's word (both plain()): "slip", a word
   // that isn't a verb off by a letter (Almost); "agree", an article or
@@ -168,7 +174,10 @@ export function makeMarking(rules) {
   // letters off by a letter isn't for the key to say: "se" for "te" is another
   // word. Nor is a word off only by a final s ("nuevo" for "nuevos"): it may
   // be one thing where the sentence says several, which only Claude can tell
-  // from a slip. `after` is the key's next word, the noun an article goes with.
+  // from a slip. A final x is the same in French ("bateau" for "bateaux"). Nor
+  // is a letter off that makes another word of the course ("buen" for "bien"):
+  // it may be the wrong word. `after` is the key's next word, the noun an
+  // article goes with.
   //
   // `either`: the item says "you" to one person without saying which you
   // (owner, 2026-11-26: "accept tú where the English doesn't say"), so the tú
@@ -185,7 +194,8 @@ export function makeMarking(rules) {
     }
     const forms = Object.hasOwn(VERB_FORMS, w) ? VERB_FORMS[w] : null;
     if (forms?.includes(t)) return either && rules.youForms?.(t, w) ? "verb" : "form";
-    if (!forms && (t === `${w}s` || w === `${t}s`)) return null;
+    if (!forms && ["s", "x"].some((end) => t === w + end || w === t + end)) return null;
+    if (!forms && Object.hasOwn(NEAR_WORDS, w) && NEAR_WORDS[w].includes(t)) return null;
     if (Math.min(t.length, w.length) < 4 || !oneLetterOff(t, w) || genderEnding(t, w)) return null;
     return forms ? "verb" : "slip";
   }
@@ -435,6 +445,16 @@ export function makeMarking(rules) {
     return text;
   }
 
+  // The verdict known without asking Claude, or null when Claude has to mark it.
+  // The one copy of the rule, for the pages and the server: an answer accepted
+  // before is right; one the owner marked wrong for every student is wrong unless
+  // the key itself takes it as right; otherwise it is the key's.
+  function settled(item, typed, { accepted = false, rejected = false } = {}) {
+    if (accepted) return { verdict: "right" };
+    const keyed = markByKey(item, typed);
+    return rejected && keyed?.verdict !== "right" ? { verdict: "wrong", correct: keyed?.correct || keyAnswer(item) } : keyed;
+  }
+
   // An answer kept under an earlier rule, shown with the verdict the key gives it
   // now. The key's Almost while every accent still counted (before 2026-10-26):
   // "Hoy don Rafael esta de mal humor" was Almost and is Right. A Wrong before
@@ -477,7 +497,7 @@ export function makeMarking(rules) {
   // tense).
   const matchesAccepted = (lines, line) => !!lines?.length && against(line, lines, { slips: false })?.mark === "right";
   const isAccepted = (accepted, key, line) => matchesAccepted([...(accepted?.[key] || [])], line);
-  return { isAnswered, markByKey, typedText, typedFromLine, keyAnswer, keyReason, markedNow, acceptedNow, matchesAccepted, isAccepted, truthSentence };
+  return { isAnswered, markByKey, settled, typedText, typedFromLine, keyAnswer, keyReason, markedNow, acceptedNow, matchesAccepted, isAccepted, truthSentence };
 }
 
 // ── Why an article or demonstrative is wrong, in any language ────────────
@@ -561,6 +581,7 @@ const EITHER_GENDER = /(ista|nte)s?$/;
 export const SPANISH_RULES = {
   accentSlip,
   verbForms: VERB_FORMS,
+  nearWords: NEAR_WORDS,
   determiners: ES_DETERMINERS,
   determinerWhy: esDeterminerWhy,
   formWhy: esFormWhy,

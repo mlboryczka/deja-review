@@ -199,6 +199,9 @@ ck("an accent that Real Academia still allows is right", markByKey({ prompt: "on
   ck("Claude's: a verb a letter off that makes no real form, a typo (caminaro) or a made-up form (fuemos)",
      toClaude("Nosotros fuimos a México.", "nosotros fuemos a mexico") && toClaude("Los niños caminaron.", "los niños caminaro") && toClaude("Ella debe estar agotada.", "elle dabe estar agotada"));
   ck("Almost: a word that isn't a verb off by one letter", almost("Cuando llegó, comimos.", "quando llegó, comimos"));
+  ck("a slip that makes another real word is left to Claude (2026-12-19)",
+     !markByKey({ prompt: "x", answer: "Estoy bien." }, "estoy buen") && !markByKey({ prompt: "x", answer: "Tengo un perro." }, "tengo un pero"),
+     JSON.stringify([markByKey({ prompt: "x", answer: "Estoy bien." }, "estoy buen"), markByKey({ prompt: "x", answer: "Tengo un perro." }, "tengo un pero")]));
   ck("Almost: however many slips", almost("Tengo problemas con mis amigas.", "tengo problmas con mis aimgas"));
   ck("Almost: a missing, an extra and a swapped letter", almost("Tengo problemas.", "tengo problmas") && almost("Tengo problemas.", "tengo probblemas") && almost("Tengo problemas.", "tengo porblemas"));
   ck("Almost: one word written as two, or two as one", almost("Me levanto porque me aburro.", "me levanto por que me aburro") && almost("A veces duermo.", "aveces duermo"));

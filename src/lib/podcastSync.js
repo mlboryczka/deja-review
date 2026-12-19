@@ -244,3 +244,14 @@ export function passageTimes(paragraphs, timing, passage, prefer = null) {
   if (!words.length) return null;
   return { start: words[0][2], end: Math.max(...words.map((w) => w[3])) };
 }
+
+// The question the recording pauses for as it plays from `from` to `to`:
+// `stops` is [{ key, t }] in order, `done` the keys already stopped for.
+// { key, resumeAt }, or null. `resumeAt` is where Continue listening plays on
+// from: where it paused, or just before this stop when another question was
+// passed in the same moment (two in one story whose words aren't timed), so
+// that one comes up next. Until 2026-12-19 it never did.
+export function nextStop(stops, from, to, done) {
+  const due = stops.filter((s) => s.t > from && s.t <= to && !done.has(s.key));
+  return due.length ? { key: due[0].key, resumeAt: due.length > 1 ? Math.max(0, due[0].t - 0.01) : to } : null;
+}

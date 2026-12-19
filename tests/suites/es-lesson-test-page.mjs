@@ -17,7 +17,7 @@
 // studied French side up 30 days ago, so every one of them is asked.
 
 import { checker } from "../check.mjs";
-import { openApp, pageOf } from "../harness.mjs";
+import { openApp, pageOf, cardsSaved } from "../harness.mjs";
 import lecon1 from "../../src/data/lessons/lecon1.js";
 
 const ck = checker();
@@ -42,7 +42,7 @@ const { browser, page } = await openApp({
     await p.route("**/rest/v1/user_cards*", (r) => {
       if (r.request().method() === "GET") return r.fulfill({ json: pageOf(r.request().url(), deck) });
       patched.push(bodyOf(r));
-      return r.fulfill({ json: [] });
+      return cardsSaved(r);
     });
     await p.route("**/rest/v1/card_reviews*", (r) => {
       if (r.request().method() === "GET") return r.fulfill({ json: [] });

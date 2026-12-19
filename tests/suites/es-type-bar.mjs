@@ -10,7 +10,7 @@
 //   - in French the bar still has Grammar.
 
 import { checker } from "../check.mjs";
-import { openApp, pageOf } from "../harness.mjs";
+import { openApp, pageOf, cardsSaved } from "../harness.mjs";
 import leccion1 from "../../src/data/lessons/es/leccion1.js";
 
 const ck = checker();
@@ -35,7 +35,7 @@ const bar = (page) => page.$$eval("[data-type-filter] button", (els) => els.map(
         localStorage.setItem(`study-place:es:${u}`, JSON.stringify({ v: 1, current: { typeFilter: "grammar", lessonFilter: "all", scope: "all" }, sets: {} }));
       }, USER);
       await p.route("**/rest/v1/es_user_cards*", (r) =>
-        r.request().method() === "GET" ? r.fulfill({ json: pageOf(r.request().url(), deck) }) : r.fulfill({ json: [] }));
+        r.request().method() === "GET" ? r.fulfill({ json: pageOf(r.request().url(), deck) }) : cardsSaved(r));
     },
   });
   try {

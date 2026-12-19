@@ -156,7 +156,7 @@ Keep two things in mind on Vercel's free Hobby plan:
   limit.
 - `vercel.json`, Vercel's settings file for this app, sets four scheduled runs
   a day. All four run `api/cahier-daily`, so that the app stays under the limit
-  of 12 server functions. At 13:00 UTC, the run reads the linked notebooks. At
+  of 12 server functions. At 13:00 UTC, the run reads the owner's linked notebooks. At
   14:00 UTC, it asks Claude about look-alike cards that Claude hasn't judged
   yet, then runs the status check on every student. The status check confirms
   that the app showed each card on the right day. At 15:00 and 16:00 UTC, the

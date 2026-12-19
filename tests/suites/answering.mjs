@@ -3,7 +3,7 @@
 // because every one of these bugs looked right on screen.
 //
 // Found on 2026-09-14 by driving every exception path in a study session.
-import { openApp, finish, checker, sessionCounter, cardBox, servedDeck, gotoStats, nullViolation, firstBlockItems } from "../harness.mjs";
+import { openApp, finish, checker, sessionCounter, cardBox, servedDeck, gotoStats, nullViolation, firstBlockItems, scheduleStands } from "../harness.mjs";
 import { SIDE_FIELDS } from "../../src/lib/directions.js";
 import { localISODateDaysAgo } from "../../src/lib/studyDay.js";
 
@@ -37,8 +37,10 @@ async function open({ patchStatus, api, apiDelay = 0, studyMode, rows } = {}) {
           if (rows) {
             const q = new URL(r.request().url()).searchParams;
             const id = q.get("id")?.replace(/^eq\./, "");
-            for (const row of rows) if (id === undefined || String(row.id) === id) Object.assign(row, body);
-            return r.fulfill({ status: 204, headers: CORS, body: "" });
+            const hit = rows.filter((row) => (id === undefined || String(row.id) === id) && scheduleStands(r.request().url(), row));
+            for (const row of hit) Object.assign(row, body);
+            writes[writes.length - 1].changed = hit.length;
+            return r.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: JSON.stringify(hit.map((row) => ({ id: row.id }))) });
           }
         }
         if (rows && method === "GET") {
@@ -312,6 +314,7 @@ console.log("\n  correcting a grade keeps the two ways apart");
      saved.length === 3 && !!fixing.dir && sideOfWrite(fix) === fixing.dir &&
        fix[fixing.dir === "en" ? "en_last_answer_correct" : "last_answer_correct"] === false,
      `correcting ${fixing.dir}: ${JSON.stringify(saved.map((w) => sideOfWrite(w.body)))}`);
+  ck("and goes over this window's own earlier answer", saved.every((w) => w.changed === 1), JSON.stringify(saved.map((w) => w.changed)));
   const rec = t.reviews.map((r) => r.body);
   ck("and rewrites that answer's record rather than adding one",
      rec.length === 3 && rec[2].id === rec[earlierAnswer].id && rec[2].direction === fixing.dir && rec[2].correct === false && rec[0].id !== rec[1].id,
@@ -332,6 +335,34 @@ console.log("\n  an unsaved answer is not lost to an answer the other way round"
   const saved = t.writes.filter((w) => w.status === 200).map((w) => sideOfWrite(w.body));
   ck("once the server is back, both are saved, one each way",
      !(await t.page.$("[data-unsaved]")) && saved.includes("fr") && saved.includes("en"), JSON.stringify(saved));
+  await t.browser.close();
+}
+
+console.log("\n  a card answered in another window first keeps that answer's schedule (2026-12-19)");
+{
+  const deck = twoWordsDeck();
+  const t = await open({ rows: deck });
+  // The other window answers every card, after this one read them.
+  const theirs = new Date(Date.now() - 60000).toISOString(), due = new Date(Date.now() + 30 * 86400000).toISOString();
+  for (const r of deck) Object.assign(r, { last_review: theirs, next_due_at: due, fsrs_state: 2, reps: 9, en_last_review: theirs, en_next_due_at: due, en_fsrs_state: 2, en_reps: 9 });
+  await t.page.keyboard.press(" "); await t.wait(400); await t.click("Got It");
+  await t.waitForWrite((w) => w.status === 200);
+  await t.wait(1200);
+  ck("the second answer changes no schedule", t.writes.length >= 1 && t.writes.every((w) => w.changed === 0) && deck.every((r) => r.next_due_at === due && r.en_next_due_at === due), JSON.stringify(t.writes.map((w) => w.changed)));
+  const last = t.reviews.at(-1)?.body, first = t.reviews[0]?.body;
+  ck("it is kept as practice: the same record, not counted", last?.id === first?.id && last?.counted === false && last?.correct === true && first?.counted === true, JSON.stringify([first?.counted, last?.counted]));
+  ck("and nothing is said to be unsaved", !(await t.page.$("[data-unsaved]")));
+  await t.browser.close();
+}
+
+console.log("\n  the repeat after a miss in the same window is saved over the miss");
+{
+  const deck = frenchSideDeck();
+  const t = await open({ rows: deck });
+  await t.page.keyboard.press(" "); await t.wait(400); await t.click("Again"); await t.wait(500);
+  for (let i = 0; i < 8 && (await t.counter()); i++) { await t.page.keyboard.press(" "); await t.wait(400); await t.click("Got It"); await t.wait(400); }
+  const ids = t.writes.map((w) => new URL(w.url).searchParams.get("id"));
+  ck("the missed card is saved twice, and each save goes through", ids.filter((x) => x === ids[0]).length === 2 && t.writes.every((w) => w.changed === 1), JSON.stringify(t.writes.map((w, k) => [ids[k], w.changed])));
   await t.browser.close();
 }
 

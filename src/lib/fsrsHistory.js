@@ -62,7 +62,8 @@ export function buildHistories(rows) {
       // with it. A lesson test's answer (2026-11-29) is scored from the
       // card's last answer of any kind, practice included, which can be later
       // than its last counted one; for every other answer they are the same.
-      answers: list.slice(start).map(({ r, at }) => ({ at, got: !!r.correct, seen: Date.parse(r.last_review_before ?? "") })),
+      // `zone`: the time zone it was given in, which decides its study day.
+      answers: list.slice(start).map(({ r, at }) => ({ at, got: !!r.correct, seen: Date.parse(r.last_review_before ?? ""), zone: r.time_zone || null })),
     });
   }
   return out;
@@ -73,17 +74,26 @@ export function buildHistories(rows) {
 // the same day is the repeat after a miss, which FSRS counts since 2026-10-14
 // (lib/spacedRepetition.js), at a gap of 0 days; before then such answers
 // weren't counted, so no history holds one.
+//
+// The gap is from when the student last saw the card, as the app scored the
+// answer: the last counted answer, or a practice one after it (lastSeen). Days
+// are counted in the time zone each answer was given in, and `timeZone` only
+// where an old answer didn't keep one. Both went by the last counted answer and
+// today's zone until 2026-12-19, which made some gaps too long.
+const lastSeen = (counted, seen) => (Number.isFinite(seen) && !(seen <= counted + 1000) ? seen : counted);
+
 export function fittingSequences(histories, timeZone) {
   const seqs = [];
   for (const h of histories) {
     if (!h.fresh) continue;
     const reviews = [];
-    let prevDay = null;
+    let prev = null;
     for (const a of h.answers) {
-      const day = studyDayNumber(a.at, timeZone);
-      if (prevDay !== null && day < prevDay) continue;
-      reviews.push({ rating: a.got ? 3 : 1, deltaT: prevDay === null ? 0 : day - prevDay, at: a.at });
-      prevDay = day;
+      const day = (ms) => studyDayNumber(ms, a.zone || timeZone);
+      const gap = prev === null ? 0 : day(a.at) - day(lastSeen(prev, a.seen));
+      if (gap < 0) continue;
+      reviews.push({ rating: a.got ? 3 : 1, deltaT: gap, at: a.at });
+      prev = a.at;
     }
     if (reviews.length >= 2) seqs.push(reviews);
   }
@@ -94,28 +104,27 @@ export function fittingSequences(histories, timeZone) {
 // through FSRS in order, exactly as the app schedules them one at a time.
 // Returns { stability, difficulty, lastAnswerAt }.
 export function replayHistory(h, { sched = current, timeZone } = {}) {
-  const t = (ms) => new Date(toFsrsTime(ms, timeZone));
-  let card;
-  if (h.fresh) {
-    card = createEmptyCard(t(h.answers[0].at));
-  } else {
-    const last = h.seed.last_review ? Date.parse(h.seed.last_review) : NaN;
+  const t = (ms, a) => new Date(toFsrsTime(ms, a.zone || timeZone));
+  const first = h.answers[0];
+  let card = createEmptyCard(t(first.at, first));
+  let last = NaN;
+  if (!h.fresh) {
+    last = h.seed.last_review ? Date.parse(h.seed.last_review) : NaN;
     card = {
-      ...createEmptyCard(t(h.answers[0].at)),
+      ...card,
       state: h.seed.state ?? State.Review,
       stability: h.seed.stability ?? 0,
       difficulty: h.seed.difficulty ?? 0,
       reps: 1,
-      last_review: Number.isFinite(last) ? t(last) : undefined,
+      last_review: undefined,
     };
   }
   for (const a of h.answers) {
-    // Scored from the card's last answer of any kind where that was later
-    // than its last counted one (a lesson test's answer: buildHistories).
-    if (Number.isFinite(a.seen) && card.state !== State.New && card.last_review && t(a.seen).getTime() > new Date(card.last_review).getTime() + 1000) {
-      card = { ...card, last_review: t(a.seen) };
-    }
-    card = nextCard(card, t(a.at), a.got ? Rating.Good : Rating.Again, sched);
+    // Scored from when the student last saw the card, in the time zone this
+    // answer was given in, as the app does.
+    if (Number.isFinite(last) && card.state !== State.New) card = { ...card, last_review: t(lastSeen(last, a.seen), a) };
+    card = nextCard(card, t(a.at, a), a.got ? Rating.Good : Rating.Again, sched);
+    last = a.at;
   }
   return { stability: card.stability, difficulty: card.difficulty, lastAnswerAt: h.answers[h.answers.length - 1].at };
 }

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "./supabase";
 import { courseOf } from "./lib/course";
 import { missingTable } from "./lib/dealLog";
+import { keyHeaders } from "./lib/anthropicKey";
 
 // The linked cahier: the Google Doc the student and their teacher actually
 // write in, read again whenever they open the app so a class added after the
@@ -21,9 +22,12 @@ import { missingTable } from "./lib/dealLog";
 // the owner's Spanish classes, kept in es_cahier_links (migration_023) and
 // read by the same route with `course: "es"`. `course` is "fr" or "es".
 
-// Don't check more than once an hour per browser. The daily job reads both
-// the French cahier and the Spanish caderno (api/cahier-daily.js), and a
-// student reloading the page ten times should not mean ten checks.
+// A class is read with the student's own Claude key, which goes with the
+// request from this browser. Without one the doc is still checked, and the
+// student is told when a class is waiting.
+
+// Don't check more than once an hour per browser: a student reloading the page
+// ten times should not mean ten checks.
 const CHECK_EVERY_MS = 60 * 60 * 1000;
 const LAST_CHECK_KEY = "cahier-checked:";
 
@@ -88,7 +92,7 @@ export function useCahierSync(user, course = "fr") {
       for (let run = 0; run < 40; run++) {
         const res = await fetch("/api/cahier-sync", {
           method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}`, ...keyHeaders(userId) },
           body: JSON.stringify({ ...(run === 0 && url ? { url } : null), force: force || run > 0, ...(spanish ? { course: "es" } : null) }),
         });
         const data = await res.json().catch(() => ({}));

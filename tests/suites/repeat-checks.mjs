@@ -256,6 +256,34 @@ console.log("\n  the daily run puts away one copy of each pair Claude judged one
      out3("vroum") && row3("vroum").merged_into === row3("faire vroum").id && !out3("faire vroum"), JSON.stringify([row3("vroum"), row3("faire vroum")]));
 }
 
+console.log("\n  the deck changed while Claude was being asked (2026-12-19)");
+{
+  // The run reads the deck, asks Claude, then puts a copy away minutes later.
+  const { putAwayRepeats } = await import("../../api/_lib/statusDaily.js");
+  const pair = async (change) => {
+    const cards = [["un cas", "an instance", 20], ["le cas", "the case", 2]].map(([front, back, d], i) => ({
+      id: i + 1, user_id: USER_ID, front, back, category: "V", dates: [], source: "cahier-upload", created_at: at(d), fsrs_state: 0, en_fsrs_state: 0, reps: 0, en_reps: 0,
+    }));
+    const db = fakeSupabase({ tables: { user_cards: JSON.parse(JSON.stringify(cards)) } });
+    const [a, b] = cards;
+    const verdict = { card_a: a.id, card_b: b.id, a_front: a.front, a_back: a.back, b_front: b.front, b_back: b.back, verdict: "same", asked_at: at(1) };
+    const rec2 = { student: { id: USER_ID }, course: "fr", pairsTable: true, pairs: [verdict], answers: [], cards };
+    change(db.tables.user_cards);
+    await putAwayRepeats(db, [rec2]);
+    return { now: db.tables.user_cards, rec: rec2 };
+  };
+  const asRead = await pair(() => {});
+  ck("with nothing changed, the newer copy is put away", asRead.now[1].archived_reason === "duplicate" && asRead.rec.judging.putAway === 1, JSON.stringify(asRead.now[1]));
+  for (const [what, patch] of [["French side up", { fsrs_state: 1, reps: 1 }], ["English side up", { en_fsrs_state: 1, en_reps: 1 }]]) {
+    const r = await pair((rows) => Object.assign(rows[1], patch));
+    ck(`a copy answered meanwhile, ${what}, stays in study`, r.now[1].source === "cahier-upload" && !r.rec.judging?.putAway, JSON.stringify(r.now[1]));
+  }
+  const gone = await pair((rows) => Object.assign(rows[0], { source: "archived:cahier-upload" }));
+  ck("when the copy to keep was taken out of study meanwhile, the other stays", gone.now[1].source === "cahier-upload", JSON.stringify(gone.now[1]));
+  const deleted = await pair((rows) => rows.splice(0, 1));
+  ck("and so when it was deleted", deleted.now[0].source === "cahier-upload", JSON.stringify(deleted.now[0]));
+}
+
 console.log("\n  a question Claude can't answer leaves its pairs for tomorrow");
 {
   resetClaude();
@@ -388,10 +416,12 @@ console.log("\n  Spanish decks, judged as French ones are (2026-12-01)");
   const cuartos = [{ id: 1, front: "el cuarto", back: "the room" }, { id: 2, front: "un cuarto", back: "a room" }];
   ck("the Spanish rule finds look-alikes the French rule misses", lookalikes({ cards: cuartos, language: "es" }).unjudged.length === 1 && lookalikes({ cards: cuartos }).unjudged.length === 0);
   const writes = [];
+  const chain = (data, done = () => {}) => { const q = { eq: () => q, select: () => q, then: (ok, no) => Promise.resolve().then(done).then(() => ({ data, error: null })).then(ok, no) }; return q; };
   const fake = {
     from: (table) => ({
       insert: async (rows) => { writes.push({ table, op: "insert", rows }); return { error: null }; },
-      update: (patch) => ({ eq: () => ({ eq: async () => { writes.push({ table, op: "update", patch }); return { error: null }; } }) }),
+      select: () => chain([{ id: 1, source: "caderno" }]),
+      update: (patch) => chain([{ id: 2 }], () => writes.push({ table, op: "update", patch })),
     }),
   };
   let language = null;

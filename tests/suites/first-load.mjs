@@ -11,7 +11,7 @@
 // with the browser's copies left as they were.
 
 import { checker } from "../check.mjs";
-import { openApp, pageOf } from "../harness.mjs";
+import { openApp, pageOf, cardsSaved } from "../harness.mjs";
 import leccion1 from "../../src/data/lessons/es/leccion1.js";
 
 const ck = checker();
@@ -73,7 +73,7 @@ const { browser, page } = await openApp({
   route: async (p) => {
     await p.evaluate((u) => localStorage.setItem(`course:${u}`, "es"), USER);
     await p.route("**/rest/v1/es_user_cards*", (r) => {
-      if (r.request().method() !== "GET") return r.fulfill({ json: [] });
+      if (r.request().method() !== "GET") return cardsSaved(r);
       seen.cards++;
       return r.fulfill({ json: pageOf(r.request().url(), deck) });
     });

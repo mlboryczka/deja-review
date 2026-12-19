@@ -247,7 +247,7 @@ const V1 = caderno(
 {
   calls = { extract: 0, question: 0, spanishQuestion: 0, newLinesOnly: 0 };
   const { readLinked } = await import("../../api/cahier-daily.js");
-  const daily = (admin) => readLinked(admin, { course: "es", table: "es_cahier_links", apiKey: "sk-ant-server-key-0123456789abcdef", started: Date.now() });
+  const daily = (admin) => readLinked(admin, { course: "es", table: "es_cahier_links", apiKey: "sk-ant-server-key-0123456789abcdef", started: Date.now(), ownerId: USER });
   const admin = fakeSupabase({});
   doc.text = caderno(klass("27 de octubre", ["la fecha"]));
   await sync(admin, { url: URL });

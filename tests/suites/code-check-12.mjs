@@ -43,20 +43,19 @@ async function call() {
   return out;
 }
 
+// A way round answered, with its next date `days` after the answer.
+const answered = (days, en = "") => ({ [`${en}fsrs_state`]: 2, [`${en}last_review`]: "2026-11-01T10:00:00Z", [`${en}next_due_at`]: new Date(Date.parse("2026-11-01T10:00:00Z") + days * 86400000).toISOString() });
 const db = {
   users: [{ id: "a", email: "a@x", created_at: "2026-01-01", last_sign_in_at: "2026-11-01T00:00:00Z" }, { id: "b", email: "b@x", created_at: "2026-01-01", last_sign_in_at: "2026-11-02T00:00:00Z" }],
   user_cards: [
-    { user_id: "a", front: "Un", source: "lesson" },
-    { user_id: "a", front: "Deux", source: "archived:cahier-upload" },
-    { user_id: "a", front: "Trois", source: null },
+    { id: 1, user_id: "a", category: "V", source: "lesson", ...answered(30), ...answered(21, "en_") },
+    { id: 2, user_id: "a", category: "V", source: "archived:cahier-upload", ...answered(40), ...answered(40, "en_") },
+    { id: 3, user_id: "a", category: "V", source: null, ...answered(40), ...answered(20, "en_") },
+    { id: 4, user_id: "a", category: "V", source: null, ...answered(40) },
+    { id: 5, user_id: "a", category: "G", source: null, ...answered(25) },
+    { id: 6, user_id: "a", category: "V", source: null, fsrs_state: 0, en_fsrs_state: 0 },
   ],
-  card_progress: [
-    { user_id: "a", card_id: "un", score: 3 },
-    { user_id: "a", card_id: "deux", score: 5 },
-    { user_id: "a", card_id: "trois", score: 1 },
-  ],
-  es_user_cards: [{ user_id: "a", front: "Uno", source: "x" }, { user_id: "b", front: "Dos", source: "x" }],
-  es_card_progress: [{ user_id: "a", card_id: "uno", score: 4 }, { user_id: "b", card_id: "dos", score: 1 }],
+  es_user_cards: [{ id: 1, user_id: "a", category: "G", source: "x", ...answered(30) }, { id: 2, user_id: "b", category: "V", source: "x", ...answered(2) }],
   card_reviews: [{ user_id: "a", answered_at: "2026-11-07T08:00:00Z" }, { user_id: "a", answered_at: "2026-11-07T17:00:00Z" }],
   es_card_reviews: [{ user_id: "b", answered_at: "2026-11-06T10:00:00Z" }],
 };
@@ -66,25 +65,27 @@ const ok = await call();
 const A = ok.body?.users?.find((u) => u.id === "a"), B = ok.body?.users?.find((u) => u.id === "b");
 ck("114 the Spanish deck, studied and mastered counts are given beside the French ones", A?.deck_size_es === 1 && A?.studied_es === 1 && A?.mastered_es === 1 && B?.deck_size_es === 1 && B?.mastered_es === 0);
 ck("114 someone who studies only Spanish shows that study in Last active, not login only", B?.last_review === "2026-11-06T10:00:00Z");
-ck("116 a card taken out of study is in no count", A?.deck_size === 2 && A?.studied === 2 && A?.mastered === 1);
+ck("116 a card taken out of study is in no count", A?.deck_size === 5 && A?.studied === 4, JSON.stringify(A));
+ck("Mastered is 21 days or more to the next date, every way round the card is asked", A?.mastered === 2, String(A?.mastered));
+ck("  from the card's own schedule, so correcting its text loses nothing", !/card_progress[^`]*select|\bfront\b/.test(read("api/admin-users.js").replace(/^\s*\/\/.*$/gm, "")));
 ck("118 Last active is the latest answer, not the first of the day", A?.last_review === "2026-11-07T17:00:00Z");
 ck("118 nobody who never answered gets a made-up answer time", (() => { stub({ ...db, card_reviews: [], es_card_reviews: [] }); return true; })());
 const never = await call();
 ck("118 with no answers Last active falls back to the sign-in time", never.body?.users?.find((u) => u.id === "a")?.last_review === null && never.body?.users?.find((u) => u.id === "a")?.last_active === "2026-11-01T00:00:00Z");
 
-for (const t of ["user_cards", "card_progress", "es_user_cards", "es_card_progress", "card_reviews", "accounts"]) {
+for (const t of ["user_cards", "es_user_cards", "card_reviews", "accounts"]) {
   stub(db, t);
   const bad = await call();
   ck(`119 an unreadable ${t} gives an error, not short figures`, bad.status === 500 && !!bad.body?.error && !bad.body?.users);
 }
 
 // 119: more than one page, read in a fixed order, each card once
-const many = { ...db, user_cards: Array.from({ length: 2300 }, (_, i) => ({ user_id: "a", front: "c" + i, source: "x" })), card_progress: [] };
+const many = { ...db, user_cards: Array.from({ length: 2300 }, (_, i) => ({ id: i, user_id: "a", category: "V", source: "x" })) };
 stub(many);
 const big = await call();
 ck("119 a deck longer than one page of 1,000 is counted whole", big.body?.users?.find((u) => u.id === "a")?.deck_size === 2300);
 const admin = read("api/admin-users.js");
-ck("119 cards and scores are read in a fixed order", /order=user_id,front/.test(admin) && /order=user_id,card_id/.test(admin));
+ck("119 cards are read in a fixed order", /order=user_id,id/.test(admin));
 globalThis.fetch = realFetch;
 
 // 120

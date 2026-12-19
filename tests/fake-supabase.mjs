@@ -90,7 +90,9 @@ export function fakeSupabase({ tables = {}, migrated = true, caderno = true, fau
       if (q.op === "select") { q.cols = cols; q.opts = { ...q.opts, ...opts }; } else q.wantRows = true;
       return b;
     };
-    b.eq = (c, v) => filt((r) => r[c] === v);
+    // Never empty in the live tables (migrations 006 and 010): 0 where a fixture leaves one out.
+    const ZERO = { fsrs_state: 0, en_fsrs_state: 0, reps: 0, en_reps: 0 };
+    b.eq = (c, v) => filt((r) => (r[c] ?? (base(name) === "user_cards" ? ZERO[c] : undefined)) === v);
     b.neq = (c, v) => filt((r) => r[c] !== v);
     b.in = (c, vs) => filt((r) => vs.includes(r[c]));
     b.is = (c, v) => filt((r) => (v === null ? r[c] == null : r[c] === v));

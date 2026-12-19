@@ -136,13 +136,13 @@ export function cadernoPrompt(block) {
 }
 
 // One class read by Claude, as cards carrying its date.
-export async function extractCadernoCards(anthropic, block) {
+export async function extractCadernoCards(anthropic, block, { signal } = {}) {
   const response = await anthropic.messages.create({
     model: CADERNO_MODEL,
     // Its thinking counts too: a long class came to 3,300 (2026-12-16).
     max_tokens: 16000,
     messages: [{ role: "user", content: cadernoPrompt(block) }],
-  });
+  }, { signal });
   const text = (response.content || []).find((c) => c.type === "text")?.text;
   if (!text) throw new Error("Claude returned no text block");
   let parsed;

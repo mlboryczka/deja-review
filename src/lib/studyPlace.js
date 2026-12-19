@@ -76,15 +76,11 @@ export function clearStudyPlace(userId) {
 //            changed to right, or that it was added to a set with room and
 //            pushed nothing out)
 //   idx      the entry on screen
-//   face     whether that card's answer has been seen, what was typed, and
-//            whether "My answer should be accepted" accepted it. Kept, but no
-//            longer brought back: since 2026-12-08 the card on screen always
-//            comes back blank (owner)
 //   switches the lessons switched off when it was dealt (lib/lessonChoice.js):
 //            if they have changed, its cards not yet reached are dealt again
 //   size     the set size it was dealt at: if another has been chosen since,
 //            a set not yet finished is dealt again to the new length
-export function packSet({ deck, idx, stats, done, answers, blockStart, face, day, dir, seq, switches, size }) {
+export function packSet({ deck, idx, stats, done, answers, blockStart, day, dir, seq, switches, size }) {
   return {
     day,
     dir,
@@ -95,7 +91,6 @@ export function packSet({ deck, idx, stats, done, answers, blockStart, face, day
     done: !!done,
     stats,
     blockStart: blockStart || null,
-    face: face || null,
     answers: [...(answers || [])],
     entries: deck.map((c) => ({
       r: c.row_id,

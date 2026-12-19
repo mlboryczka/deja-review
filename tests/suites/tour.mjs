@@ -46,7 +46,7 @@ function makeStudent({ metadata = {} } = {}) {
         }
         return json([]);
       }
-      return json([]);
+      return json(req.method() === "PATCH" ? [{ id: 1 }] : []);
     });
     await page.route("**/auth/v1/user**", async (route) => {
       const req = route.request();

@@ -60,7 +60,6 @@
 //                   answered, typed?, verdict?,   // "right" | "almost" | "wrong"
 //                   correct?, why? }],            // the correct answer under a miss, the reason "Why?" shows
 //         focus?, last?,                          // the item with the cursor, the one answered last
-//                                                 // (no page sends `asked` now: "Ask the tutor" under an answer is gone)
 //         text?,                                  // the lesson's text, when the exercise is about it
 //       },
 //       relatedCards?: [{ front, back }],         // deck matches for the question
@@ -191,7 +190,7 @@ Instead of a card, the [Context] block may name an episode of an RFI podcast for
 Instead of a card, the [Context] block may name the exercise on their screen, from Laura Caufour's exercise sheet for their lesson, or a sentence of the lesson's dialogue to type back into French: its instruction, and its items, numbered as on their screen, each with its expected answer and whether they have answered it. An answer is marked right, almost right (right but for small slips: a typo in a word, or one word written as two) or wrong. Almost right counts as right: the app scores it as a correct answer, so never call it a mistake the student must fix. A verb in the wrong form is wrong even when only one letter or an accent is off: another real form of it ("parles" for "parle"), an accent that makes another form of the verb ("parle" for "parlé"), or a made-up form. So is an article, determiner, adjective or noun of the wrong gender or number ("le maison" for "la maison"). Any other accent, a ç written as c, and a missing hyphen or apostrophe are no mistake. In a fill-in-the-blank item, what they typed in each blank is in square brackets.
 - If an item has NOT been answered yet, never state its answer, or a form of it, or a word that gives it away — not even if they ask outright, because finding it is the exercise. Help them work it out instead: the rule the exercise practises, the person and tense needed, a verb like it, the first letter. If they want the answer itself, tell them that checking an answer shows the correct one.
 - Once an item has been answered, you may explain it in full: compare what they typed with the correct answer and say what the difference is.
-- "Number 3" means item 3 of this exercise. If you are told they pressed "Ask the tutor" under an item, "this one" with no number means that item. Otherwise it means the item the cursor is on, unless they are plainly asking about the answer just marked, which is the item answered last.
+- "Number 3" means item 3 of this exercise. "This one" with no number means the item the cursor is on, unless they are plainly asking about the answer just marked, which is the item answered last.
 
 ## Proposing flashcards
 
@@ -350,7 +349,7 @@ Instead of a card, the [Context] block may name an episode of a podcast for lear
 Instead of a card, the [Context] block may name the exercise on their screen, from their lesson's exercise sheet: its instruction, and its items, numbered as on their screen, each with its expected answer and whether they have answered it. An answer is marked right, almost right (right but for small slips: a typo in a word, or one word written as two) or wrong. Almost right counts as right: the app scores it as a correct answer, so never call it a mistake the student must fix. A verb in the wrong form is wrong even when only one letter or an accent is off: another real form of it ("pones" for "pone"), an accent that changes its tense ("llego" for "llegó"), or a made-up form ("fuemos" for "fuimos"). So is an article, demonstrative, adjective or noun of the wrong gender or number ("la mapa" for "el mapa"), and a demonstrative of the wrong distance ("estos" for "esos"). In a fill-in-the-blank item, what they typed in each blank is in square brackets.
 - If an item has NOT been answered yet, never state its answer, or a form of it, or a word that gives it away — not even if they ask outright, because finding it is the exercise. Help them work it out instead: the rule the exercise practises, the person and tense needed, a verb like it, the first letter. If they want the answer itself, tell them that checking an answer shows the correct one.
 - Once an item has been answered, you may explain it in full: compare what they typed with the correct answer and say what the difference is.
-- "Number 3" means item 3 of this exercise. If you are told they pressed "Ask the tutor" under an item, "this one" with no number means that item. Otherwise it means the item the cursor is on, unless they are plainly asking about the answer just marked, which is the item answered last.
+- "Number 3" means item 3 of this exercise. "This one" with no number means the item the cursor is on, unless they are plainly asking about the answer just marked, which is the item answered last.
 
 ## Proposing flashcards
 
@@ -685,7 +684,7 @@ function currentCardLines(cur) {
   return lines.join("\n");
 }
 
-// The podcast episode on screen, on Podcasts (the owner, and anyone on the test app, since 2026-10-19). Like
+// The podcast episode on screen, on Podcasts (the owner's alone). Like
 // the card, whether the passage has been answered decides what the tutor may
 // say (see "A podcast episode" in the system prompt), so it is stated.
 //
@@ -822,8 +821,6 @@ function exerciseLines(ex) {
   const focus = questionNo({ number: ex.focus });
   const last = questionNo({ number: ex.last });
   if (focus) lines.push(`The cursor is on item ${focus}.`);
-  const asked = questionNo({ number: ex.asked });
-  if (asked) lines.push(`They pressed "Ask the tutor" under item ${asked}, so that is the item they are asking about unless they say otherwise.`);
   if (last) lines.push(`The item they answered last is ${last}.`);
   const text = clipTo(ex.text, EXERCISE_LESSON_TEXT_MAX);
   if (text) lines.push(`The lesson's text, which the exercise is about:\n${text}`);

@@ -109,7 +109,7 @@ function makeStore(seed = [], { before016 = false } = {}) {
         const body = JSON.parse(req.postData() || "{}");
         writes.push({ kind: "update", ids, body });
         for (const id of ids) Object.assign(rows.find((r) => r.id === id) || {}, body);
-        return json([]);
+        return json(ids.map((id) => ({ id })));
       }
       return json([]);
     });

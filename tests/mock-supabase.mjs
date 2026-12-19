@@ -55,7 +55,7 @@ http.createServer((req,res)=>{
       let parsed={}; try{parsed=JSON.parse(body||'{}');}catch{}
       const bad=['front','back','category','dates','flagged_for_review','box','next_due_at','lapses','fsrs_state','reps','en_fsrs_state','en_reps','en_lapses'].find(k=>k in parsed&&parsed[k]===null);
       if(bad) return j(400,{code:'23502',message:`null value in column "${bad}" of relation "user_cards" violates not-null constraint`});
-      return j(200,[]);
+      return j(200,[{id:1}]); // the row changed
     }
     if(req.url.includes('/rest/v1/user_cards')&&req.method==='GET') return j(200,deck);
     // The emailed sign-in code: 123456 signs in, anything else is refused

@@ -54,7 +54,7 @@ export const COURSES_CHECKED = ["fr", "es"];
 import { missingTable } from "../../src/lib/dealLog.js";
 import { SETTINGS_TABLE, spanishStart } from "../../src/lib/fsrsSettings.js";
 import { archivedSource, isArchived } from "../../src/lib/archive.js";
-import { DIRECTIONS, sideOf } from "../../src/lib/directions.js";
+import { DIRECTIONS, sideOf, sideColumns } from "../../src/lib/directions.js";
 import { listParts } from "../../src/lib/sameCard.js";
 import { lessonIdOf } from "../../src/lib/lessonSource.js";
 import { askSameCard, SAME_CARD_VERSION, SAME_CARD_MODEL } from "./sameCardQuestion.js";
@@ -66,11 +66,15 @@ export const STATUS_SCHEDULE = "0 14 * * *";
 
 const PAGE = 1000;
 
+// A thousand rows at a time, each page starting after the last id read. Pages
+// counted by position (range) shifted when the student answered a card while
+// they were being read, so a row was read twice or missed.
 async function readAll(db, table, userId) {
   const out = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await db.from(table).select("*").eq("user_id", userId)
-      .order("id", { ascending: true }).range(from, from + PAGE - 1);
+  for (;;) {
+    let page = db.from(table).select("*").eq("user_id", userId);
+    if (out.length) page = page.gt("id", out[out.length - 1].id);
+    const { data, error } = await page.order("id", { ascending: true }).limit(PAGE);
     if (error) return { error };
     out.push(...(data || []));
     if (!data || data.length < PAGE) return { data: out };
@@ -310,7 +314,10 @@ export async function judgeLookalikes(db, recs, { apiKey, startBy = Infinity, de
 // merged_into), which keeps its row, schedule, answers and class dates, and
 // keeps it out of study whatever a lesson or a later class brings
 // (src/lib/lessonSync.js, src/lib/cardMatch.js). A card is touched once a
-// morning: a third copy waits for the next. Adds to each record's `judging`
+// morning: a third copy waits for the next. The deck was read minutes before, so
+// both copies are looked at again: the one put away must still be unanswered
+// as it is archived, and the one kept still in study, or the pair waits for the
+// next morning. Adds to each record's `judging`
 // { putAway, keptBoth } and, if a write failed, `putAwayError`.
 const answeredCard = (row, answeredIds) =>
   answeredIds.has(String(row.id)) || DIRECTIONS.some((d) => { const s = sideOf(row, d); return s.fsrs_state !== 0 || s.reps > 0; });
@@ -322,6 +329,8 @@ const keepOlder = (older, newer) =>
   isList(older) !== isList(newer) ? isList(older)
     : isLessonCard(older) !== isLessonCard(newer) ? isLessonCard(older)
     : true;
+
+const UNANSWERED = DIRECTIONS.flatMap((d) => Object.keys(sideColumns({ fsrs_state: 0, reps: 0 }, d)));
 
 export async function putAwayRepeats(db, recs, { at = new Date().toISOString() } = {}) {
   for (const rec of recs) {
@@ -337,12 +346,17 @@ export async function putAwayRepeats(db, recs, { at = new Date().toISOString() }
       const [keep, drop] = hasA ? [a, b] : hasB ? [b, a] : keepOlder(a, b) ? [a, b] : [b, a];
       if (isList(drop) && !isList(keep)) { keptBoth++; continue; }
       if (isArchived(drop)) continue;
+      const cards = () => db.from(tablesFor(rec.course).cards);
+      const now = await cards().select("id, source").eq("id", keep.id).eq("user_id", rec.student.id);
+      if (now.error) { failed = now.error.message; break; }
+      if (!now.data?.length || isArchived(now.data[0])) continue;
       const patch = { source: archivedSource(drop.source), archived_reason: "duplicate", archived_at: at, merged_into: keep.id };
-      const update = (p) => db.from(tablesFor(rec.course).cards).update(p).eq("id", drop.id).eq("user_id", rec.student.id);
+      const update = (p) => UNANSWERED.reduce((q, col) => q.eq(col, 0), cards().update(p).eq("id", drop.id).eq("user_id", rec.student.id)).select("id");
       // archived_by (migration_029) marks this as the daily run's own call; before it is run, write without.
-      let { error } = await update({ ...patch, archived_by: "daily-run" });
-      if (error && (error.code === "PGRST204" || error.code === "42703")) ({ error } = await update(patch));
+      let { data: done, error } = await update({ ...patch, archived_by: "daily-run" });
+      if (error && (error.code === "PGRST204" || error.code === "42703")) ({ data: done, error } = await update(patch));
       if (error) { failed = error.message; break; }
+      if (!done?.length) continue; // answered, or taken out of study, since the deck was read
       Object.assign(drop, patch);
       touched.add(String(a.id)).add(String(b.id));
       putAway++;

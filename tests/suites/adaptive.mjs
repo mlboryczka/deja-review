@@ -290,6 +290,23 @@ console.log("\n  the repeat after a miss, in the fitting and the replay (2026-10
      `${e.stability} vs ${side.stability}`);
 }
 
+console.log("\n  the gap the fitting counts is the one the app scored (2026-12-19)");
+{
+  const row = (id, iso, extra = {}) => ({ id, card_id: 9, direction: "fr", answered_at: iso, correct: true, counted: true, state_before: 2, ...extra });
+  const gaps = (rows, zone = "America/New_York") => fittingSequences(buildHistories(rows), zone)[0].map((x) => x.deltaT).join();
+  const first = row("a", "2026-10-01T15:00:00Z", { state_before: 0 });
+  const third = (extra) => row("b", "2026-10-11T15:00:00Z", extra);
+  ck("ten days after the last answer is ten days", gaps([first, third({ last_review_before: "2026-10-01T15:00:00Z" })]) === "0,10");
+  ck("a practice answer in between counts as seeing the card: four days, not ten", gaps([first, third({ last_review_before: "2026-10-07T15:00:00Z" })]) === "0,4",
+     gaps([first, third({ last_review_before: "2026-10-07T15:00:00Z" })]));
+  // 1 October 21:00 in Paris, then 3 October 00:30 there: one study day apart
+  // in Paris (a day ends at 4am), whatever zone the student is in now.
+  const paris = [row("a", "2026-10-01T19:00:00Z", { state_before: 0, time_zone: "Europe/Paris" }), row("b", "2026-10-02T22:30:00Z", { time_zone: "Europe/Paris", last_review_before: "2026-10-01T19:00:00Z" })];
+  ck("days are counted in the zone the answer was given in, not today's", gaps(paris, "Asia/Tokyo") === "0,1" && gaps(paris, "America/New_York") === "0,1", `${gaps(paris, "Asia/Tokyo")} / ${gaps(paris)}`);
+  const noZone = paris.map(({ time_zone, ...r }) => r);
+  ck("  and in today's zone only where an old answer kept none", gaps(noZone, "Asia/Tokyo") !== gaps(paris, "Asia/Tokyo") || gaps(noZone, "Europe/Paris") === "0,1");
+}
+
 console.log("\n  the server: waiting, fitting, keeping, and never moving a due date");
 {
   applySettings({});

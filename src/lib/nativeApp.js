@@ -3,7 +3,7 @@
 // runs these same pages from inside the app, where the page's address is
 // capacitor://localhost rather than the site's. So its calls to /api go to
 // the site it was built for, and it counts as that site wherever the app asks
-// which one it is on (the test app's Podcasts, whose Claude account pays).
+// which one it is on (whose Claude account pays).
 //
 // `npm run ios` builds it for the test app; `npm run ios:students` for the
 // students' app, which needs api/_lib/cors.js released to main first.

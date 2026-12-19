@@ -18,7 +18,7 @@
 // No browser and no network.
 
 import { checker } from "../check.mjs";
-import { allAsked, needsTheText, withoutTextItems, newTest, scoreTest, needed, spreadPick, spreadIndexes, withCardAnswer, toAsk, masteredOf, resultOf, endingLine, PER_PART, repeats, cardTexts, itemTexts, isWordList, isPhrase } from "../../src/lib/lessonTest.js";
+import { allAsked, needsTheText, withoutTextItems, newTest, scoreTest, needed, spreadPick, sectionPools, withCardAnswer, toAsk, masteredOf, resultOf, endingLine, PER_PART, repeats, cardTexts, itemTexts } from "../../src/lib/lessonTest.js";
 import { EXERCISES_BY_ID } from "../../src/data/exercises/es/index.js";
 import { DIALOGUE_OF, DIALOGUES_BY_ID } from "../../src/data/exercises/es/dialogues.js";
 import { findItem } from "../../src/lib/exerciseMarking.js";
@@ -35,21 +35,9 @@ const card = (id, extra = {}) => ({ id, row_id: id, f: `f${id}`, b: `b${id}`, fs
 
 console.log("\nWhat is asked");
 {
-  const cards = Array.from({ length: 30 }, (_, i) => card(i + 1));
-  const sheets = [EXERCISES_BY_ID.leccion11];
-  const dialogue = DIALOGUE_OF.leccion11;
-  const t = newTest({ lessonId: "leccion11", design: "source", cards, sectionOf: (c) => (c.id % 3 ? "a" : "b"), sheets, dialogue, now, rng });
-  ck("20 cards of 30", t.cards.length === PER_PART);
-  ck("20 exercise items", t.items.length === PER_PART);
-  ck("20 dialogue sentences", t.sentences.length === PER_PART);
-  const sheetsHit = new Set(t.items.map((e) => e.k.split("/").slice(0, 2).join("/")));
-  ck("items come from every sheet of the lesson", sheetsHit.size === EXERCISES_BY_ID.leccion11.exercises.length);
-  const idx = t.sentences.map((e) => Number(e.k.split("/")[2]));
-  ck("dialogue sentences reach the start and the end", Math.min(...idx) <= 3 && Math.max(...idx) >= DIALOGUE_OF.leccion11.items.length - 3);
-  const small = newTest({ lessonId: "leccion1", cards: cards.slice(0, 5), sheets: [], dialogue: null, now, rng });
+  const small = newTest({ lessonId: "leccion1", cards: Array.from({ length: 5 }, (_, i) => card(i + 1)), sheets: [], dialogue: null, now, rng });
   ck("a smaller part is asked in full", small.cards.length === 5 && small.items.length === 0 && small.sentences.length === 0);
   ck("spreadPick gives everything when there are fewer", spreadPick([[1, 2], [3]], 20).length === 3);
-  ck("spreadIndexes of 14 asks all 14", spreadIndexes(14, 20).length === 14);
 }
 
 console.log("\nNothing that needs the lesson's text");
@@ -61,39 +49,38 @@ console.log("\nNothing that needs the lesson's text");
   ck("nor a conjugation exercise", !needsTheText(ex("leccion1")[0]));
   let picked = 0;
   for (let i = 0; i < 30; i++) {
-    const t = newTest({ lessonId: "leccion1", design: "source", cards: [], sheets: [EXERCISES_BY_ID.leccion1], now, rng });
+    const t = newTest({ lessonId: "leccion1", cards: [], sheets: [EXERCISES_BY_ID.leccion1], now, rng });
     picked += t.items.filter((e) => needsTheText(EXERCISES_BY_ID.leccion1.exercises.find((x) => x.n === Number(e.k.split("/")[1])))).length;
-    if (t.items.length !== 20) { picked = -1; break; }
+    if (!t.items.length) { picked = -1; break; }
   }
-  ck("30 Lesson 1 tests ask 20 items each and none needing the text", picked === 0, String(picked));
+  ck("30 Lesson 1 tests ask items and none needing the text", picked === 0, String(picked));
   const textEx = EXERCISES_BY_ID.leccion1.exercises.find((e) => needsTheText(e));
   const old = { items: [{ k: `leccion1/${textEx.n}/1` }, { k: "leccion1/1/1" }] };
   ck("a test begun before drops those items", withoutTextItems(old, EXERCISES_BY_ID).items.map((e) => e.k).join() === "leccion1/1/1");
 }
 
-console.log("\nNo repeats, and Grammar's translations are phrases (owner, 2026-11-28)");
+console.log("\nNo repeats (owner, 2026-11-28)");
 {
   const L1 = (await import("../../src/data/lessons/es/leccion1.js")).default;
   const real = L1.cards.map(([f, b, cat, section], i) => ({ ...card(i + 1), f, b, cat: cat === "V" ? "vocab" : "expr", section }));
   const byRow = new Map(real.map((c) => [String(c.row_id), c]));
-  let single = 0, rep = 0, sizes = new Set(), example = "";
+  // Lesson 2 has enough questions for every part. (Lesson 1 doesn't: all of
+  // ser's sentences are asked, whatever else is in the test.)
+  const L2 = (await import("../../src/data/lessons/es/leccion2.js")).default;
+  const real2 = L2.cards.map(([f, b, cat, section], i) => ({ ...card(i + 1), f, b, cat: cat === "V" ? "vocab" : "expr", section }));
+  const byRow2 = new Map(real2.map((c) => [String(c.row_id), c]));
+  let rep = 0, example = "";
   for (let i = 0; i < 40; i++) {
-    const t = newTest({ lessonId: "leccion1", design: "source", cards: real, sectionOf: (c) => c.section, sheets: [EXERCISES_BY_ID.leccion1], dialogue: DIALOGUE_OF.leccion1, now, rng });
-    sizes.add(`${t.cards.length}/${t.items.length}/${t.sentences.length}`);
+    const t = newTest({ lessonId: "leccion2", cards: real2, sectionOf: (c) => c.section, sheets: [EXERCISES_BY_ID.leccion2], dialogue: DIALOGUE_OF.leccion2, now, rng });
     // Cards are never repeats of each other (pickFresh's amongThemselves).
     const qs = [
       ...t.sentences.map((e) => ({ t: itemTexts(findItem(DIALOGUES_BY_ID, e.k).item) })),
-      ...t.cards.map((e) => ({ card: true, t: cardTexts(byRow.get(e.k.split(":")[0])) })),
+      ...t.cards.map((e) => ({ card: true, t: cardTexts(byRow2.get(e.k.split(":")[0])) })),
       ...t.items.map((e) => ({ t: itemTexts(findItem(EXERCISES_BY_ID, e.k).item) })),
     ];
     for (let a = 0; a < qs.length; a++) for (let b = a + 1; b < qs.length; b++) if (!(qs[a].card && qs[b].card) && repeats(qs[a].t, qs[b].t)) { rep++; example ||= `${qs[a].t[0]} ~ ${qs[b].t[0]}`; }
-    for (const e of t.items) { const f = findItem(EXERCISES_BY_ID, e.k); if (isWordList(f.exercise) && !isPhrase(f.item)) single++; }
   }
-  ck("40 Lesson 1 tests ask 20 cards, 20 items and all 14 sentences", sizes.size === 1 && sizes.has("20/20/14"), [...sizes].join());
-  ck("none asks a single word from the word list (\"but\", pero) in Grammar", single === 0, String(single));
-  // Lesson 1 by source is small: now and then Grammar runs out of questions
-  // that repeat nothing, and a repeat makes up its 20 (pickFresh).
-  ck("almost none asks the same thing twice (a repeat only when Grammar runs short)", rep <= 2, `${rep} in 40 tests ${example}`);
+  ck("almost none asks the same thing twice (a repeat only when a part runs short)", rep <= 2, `${rep} in 40 tests ${example}`);
   ck("\"and you?\" and the card \"¿Y tú?\" repeat", repeats(itemTexts({ prompt: "and you?", answer: "¿Y tú?" }), cardTexts({ f: "¿Y tú?", b: "And you? / What about you? (tú)" })));
   ck("so do \"Mi esposa se llama Linda\" and \"… Jessica\"", repeats(cardTexts({ f: "Mi esposa se llama Linda", b: "x" }), itemTexts({ prompt: "y", answer: "Mi esposa se llama Jessica." })));
   ck("a gap sentence is read filled in", itemTexts({ prompt: "Ella ___ profesora.", gaps: [["es"]] })[0] === "ella es profesora");
@@ -106,10 +93,9 @@ console.log("\nNo repeats, and Grammar's translations are phrases (owner, 2026-1
     if (asked.has(idOf("nosotros")) && asked.has(idOf("ellos"))) both++;
   }
   ck("cards are never repeats of each other: nosotros and ellos (\"we\" and \"they\", one word apart) can be asked together", both > 0, `${both} of 30 tests`);
-  ck("\"I am (ser)\", soy, is a word; \"two months\", dos meses, a phrase", !isPhrase({ prompt: "I am (ser)", answer: "soy" }) && isPhrase({ prompt: "two months", answer: "dos meses" }));
-  const l3 = newTest({ lessonId: "leccion3", design: "source", cards: [], dialogue: DIALOGUE_OF.leccion3, now, rng });
-  const lines = l3.sentences.map((e) => findItem(DIALOGUES_BY_ID, e.k).item.answer);
-  ck("a line the dialogue says twice is asked once", new Set(lines).size === lines.length && lines.length === DIALOGUE_OF.leccion3.items.length - 1, `${lines.length} of ${DIALOGUE_OF.leccion3.items.length}`);
+  const l3 = sectionPools({ cards: [], dialogue: DIALOGUE_OF.leccion3 });
+  const lines = l3.lines.map((e) => findItem(DIALOGUES_BY_ID, e.k).item.answer);
+  ck("a line the dialogue says twice is asked once", lines.length > 0 && new Set(lines).size === lines.length && lines.length < DIALOGUE_OF.leccion3.items.length, `${lines.length} of ${DIALOGUE_OF.leccion3.items.length}`);
 }
 
 console.log("\nLesson 1's test by kind: Vocab, Grammar, Sentences (owner, 2026-11-28)");
@@ -157,8 +143,6 @@ console.log("\nEvery question picked is asked");
   const t = newTest({ lessonId: "x", cards, now, rng });
   ck("a card answered 2 days ago is asked", t.cards.every((e) => e.r === undefined && !e.why), JSON.stringify(t.cards));
   ck("so is a card never studied, and all 3 are left to ask", toAsk(t.cards).length === 3);
-  const leccion1 = newTest({ lessonId: "leccion1", design: "source", cards: Array.from({ length: 30 }, (_, i) => card(i + 1)), sheets: [EXERCISES_BY_ID.leccion1], dialogue: DIALOGUE_OF.leccion1, latest: () => ({ verdict: "right", answeredAt: new Date(now - 86400000).toISOString() }), now, rng });
-  ck("items and sentences answered yesterday are asked too: 20, 20 and 14 to ask", toAsk(leccion1.cards).length === 20 && toAsk(leccion1.items).length === 20 && toAsk(leccion1.sentences).length === 14);
   const old = { cards: [{ k: "1:fr", r: true, why: "recent" }, { k: "2:fr", r: false, why: "unseen" }, { k: "3:fr", r: true }], items: [{ k: "a", r: true, why: "recent" }], sentences: [] };
   const fixed = allAsked(old);
   ck("a test begun before asks what it had counted without asking", toAsk(fixed.cards).map((e) => e.k).join() === "1:fr,2:fr" && toAsk(fixed.items).length === 1);

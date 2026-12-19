@@ -12,7 +12,6 @@
 // `function normalize` to the end of `matchAnswer`), so it is the live code.
 
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -24,17 +23,7 @@ const { drillInstruction, drillAlternates, isConjugationDrill } = await imp("src
 const { cleanFrenchPrompt, cleanEnglishPrompt, dropFinalPeriod } = await imp("src/lib/cardText.js");
 const { lessonCardKey } = await imp("src/lib/lessonSource.js");
 
-// Lift matchAnswer out of FlashcardApp.jsx.
-const app = fs.readFileSync(path.join(REPO, "src/FlashcardApp.jsx"), "utf8");
-const start = app.indexOf("function normalize(s)");
-const mStart = app.indexOf("function matchAnswer(");
-const end = app.indexOf("\n}\n", mStart) + 3;
-if (start < 0 || mStart < 0 || end < 3) throw new Error("could not find matchAnswer in FlashcardApp.jsx");
-const lifted = path.join(os.tmpdir(), `lessoncheck-matcher-${process.pid}.mjs`);
-// The one import the matcher needs: which Spanish accents count.
-const accents = pathToFileURL(path.join(REPO, "src/lib/spanishAccents.js")).href;
-fs.writeFileSync(lifted, `import { accentCounts, OLD_ACCENTS } from ${JSON.stringify(accents)};\n` + app.slice(start, end) + "\nexport { matchAnswer, normalize, hasMeaningList, stripParens };\n");
-const { matchAnswer, hasMeaningList, stripParens } = await import(pathToFileURL(lifted).href + `?t=${Date.now()}`);
+const { matchAnswer, hasMeaningList, stripParens } = await imp("src/lib/answerMatch.js");
 
 const CAT = { V: "vocab", E: "expr", G: "gram", P: "pron" };
 const twoWay = (c) => c === "V" || c === "E";

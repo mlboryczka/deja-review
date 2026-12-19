@@ -116,8 +116,7 @@ const SPANISH_SUGGESTIONS = [
 // ones depends on where the student is with it. None of these is sent on its
 // own: every question costs the student's own credit.
 //
-// On Podcasts (the owner, and anyone on the test app, since 2026-10-19) they are about the passage being
-// answered, and before it is answered none of them asks for its meaning: the
+// On Podcasts (the owner's alone) they are about the passage being answered, and before it is answered none of them asks for its meaning: the
 // passage IS the question, and the tutor won't translate it until it has
 // been answered (api/chat.js, "A podcast episode").
 //
@@ -157,9 +156,7 @@ function exerciseSuggestions(exercise) {
   const wrongIn = (it) => (missed(it) ? [`What did I get wrong in number ${it.number}?`] : []);
   const itemAt = (n) => items.find((it) => it.number === n);
   const focus = exerciseFocus(exercise);
-  // Opened with "Ask the tutor" under a missed answer, that answer comes first.
   return [...new Set([
-    ...wrongIn(itemAt(exercise.asked)),
     ...wrongIn(itemAt(exercise.last)),
     ...(focus && !focus.answered ? [`Give me a hint for number ${focus.number} without the answer`] : wrongIn(focus)),
     exercise?.number ? "Explain the rule this exercise practises" : "Explain the grammar in this sentence",
@@ -385,7 +382,7 @@ export default function ChatPanel({
   // and `result`. Whether it has been answered decides what the header may
   // show and what the tutor may say.
   currentCard = null,
-  // On Podcasts (the owner, and anyone on the test app, since 2026-10-19), in place of a card: the episode on
+  // On Podcasts (the owner's alone), in place of a card: the episode on
   // screen and the passage being answered, as the podcasts page describes
   // them ({ key, episode, passage, transcript }, see lib/deckContext.js).
   // Sent as the request's `context.podcast`. Null everywhere else.

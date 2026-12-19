@@ -26,7 +26,7 @@ ck("103 the script uses the app's own question and says why it keeps no verdict"
 
 // 111: a class that can't be read shows a plain line with nothing about an account.
 const sync = read("api/cahier-sync.js");
-ck("111 a linked notebook shows one plain line, and the raw error goes to the log", /CLASS_NOT_READ = "A class couldn't be read just now\. It will be tried again\."/.test(sync) && /return \{ error: CLASS_NOT_READ \}/.test(sync) && /isClaudeFailure\(e\) \? CLASS_NOT_READ/.test(sync));
+ck("111 a linked notebook shows one plain line, and the raw error goes to the log", /CLASS_NOT_READ = "A class couldn't be read just now\. It will be tried again\."/.test(sync) && /payer === "user" \? claudeError\(e, "read this class"\)\.json\.error : CLASS_NOT_READ/.test(sync) && /return \{ error: notRead\(e, payer\) \}/.test(sync) && /isClaudeFailure\(e\) \? notRead\(e, payer\)/.test(sync));
 const cp = read("api/_lib/claudeProblem.js");
 ck("111 out of credit has its own sentence, apart from overloaded", /BILLING_TEXT = "Your Anthropic account has run out of credit/.test(cp) && /OVERLOADED_TEXT/.test(cp));
 ck("111 the answer review and the class upload use those sentences", /claudeError\(err, "look at your answer"\)/.test(read("api/review-answer.js")) && /claudeError\(e, "read this class"\)/.test(read("api/cahier-parse.js")));

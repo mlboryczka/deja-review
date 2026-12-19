@@ -175,14 +175,14 @@ were marked wrong.
 - The app schedules cards with ts-fsrs, a code library that implements FSRS.
   The FSRS team's optimizer fits FSRS's settings to each student's past
   answers.
-- The app has 70 test suites. GitHub Actions, GitHub's service for running
+- The app has 79 test suites. GitHub Actions, GitHub's service for running
   checks, runs them on every push to the `main` and `testing` branches, on
   every pull request, and when someone starts a run by hand. The same run
   checks that the app builds
-  and runs the simulated students. Of the 70 suites, 43 need no browser. They
+  and runs the simulated students. Of the 79 suites, 47 need no browser. They
   use stand-ins for the database and for Claude. The stand-in database refuses
   what the real database refuses, because a more lenient stand-in twice passed
-  a write that then failed on the live app. The other 27 suites drive the real
+  a write that then failed on the live app. The other 32 suites drive the real
   app in Chromium, the browser that Google Chrome is built on, with no window
   open. These suites control Chromium through Playwright, a tool that drives a
   browser from code. They use a second stand-in database, which runs as a

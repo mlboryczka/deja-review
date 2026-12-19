@@ -19,10 +19,9 @@
 //   mark      { episodeId, key, typed, timeZone } -> { answer, saved }
 //   add-card  { episodeId, front, back } -> { added, have, removed, waiting }
 //
-// WHO MAY USE IT (since 2026-10-19): the route lets in the owner anywhere and
-// anyone signed in on the test app, and answers 403 "Admin only" to everyone
-// else. It passes `allowed: true` for every caller it lets in, so here
-// `allowed` means "let in by the route".
+// WHO MAY USE IT (since 2026-11-25): the route (api/podcasts.js) lets in the
+// owner alone (podcastsOpenTo, src/lib/testApp.js) and answers 403 to everyone
+// else.
 //
 // WHO PAYS. Only three things call Claude: writing an episode's questions
 // (the first time anyone opens it), marking an answer, and the same-card
@@ -111,7 +110,6 @@ const MAX_BACK = 300;
 // The student-facing sentences, in one place (plain, short, British).
 export const MESSAGES = Object.freeze({
   notSetUp: NOT_SET_UP,
-  adminOnly: "Admin only",
   badLink: "That doesn’t look like a Spotify link.",
   notRfi: "Only RFI’s learner podcasts can be added for now, such as Journal en français facile.",
   spotifyDown: "Couldn’t read that link on Spotify. Check it and try again.",
@@ -404,9 +402,8 @@ async function saveFeed(slug, feed, { store, now }) {
 // ── The handler ──────────────────────────────────────────────────────────
 
 export async function handlePodcastRequest({
-  body, user, allowed, store, apiKey = null, now = Date.now(), fetchText = fetchFromWeb, ask = null,
+  body, user, store, apiKey = null, now = Date.now(), fetchText = fetchFromWeb, ask = null,
 }) {
-  if (!allowed) return reply(403, { error: MESSAGES.adminOnly });
   const action = body?.action;
   const deps = { body: body || {}, user, store, apiKey, now, fetchText, ask };
   if (action === "follow") return follow(deps);

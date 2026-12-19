@@ -380,14 +380,14 @@ console.log("The tutor");
   const ctx = {
     lesson: d.title, number: 0, title: "The lesson's dialogue", instruction: "Traduce", english: "Translate",
     items: [{ number: 1, prompt: "Paola has trouble sleeping.", answer: "Paola tiene problemas para dormir.", answered: true, typed: "x", verdict: "wrong", correct: "Paola tiene problemas para dormir.", why: "Because." }, { number: 2, prompt: "Paola: I'm sleeping very badly.", answer: "Duermo muy mal.", answered: false }],
-    focus: 2, asked: 1, last: 1,
+    focus: 2, last: 1,
   };
   ck("the panel names a text by its title", exerciseLabel(ctx) === "The lesson's dialogue, 2: Paola: I'm sleeping very badly.", exerciseLabel(ctx));
   ck("with nothing being answered, just its title", exerciseLabel({ ...ctx, focus: 0 }) === "The lesson's dialogue");
   ck("a question is kept with what it was about", exerciseAbout(ctx).startsWith("The lesson's dialogue, number 2:"), exerciseAbout(ctx));
   const sent = exerciseContext(ctx);
   ck("the tutor gets every sentence, with what was typed only once answered",
-     sent.items.length === 2 && sent.items[0].typed === "x" && sent.items[0].why === "Because." && !sent.items[1].typed && sent.focus === 2 && sent.asked === 1 && sent.last === 1);
+     sent.items.length === 2 && sent.items[0].typed === "x" && sent.items[0].why === "Because." && !sent.items[1].typed && sent.focus === 2 && sent.last === 1);
   const longest = Math.max(...DIALOGUES.map((x) => x.items.length));
   const longestLine = Math.max(...DIALOGUES.flatMap((x) => x.items.map((it) => it.prompt.length + (it.who?.length || 0) + 2)));
   ck("the longest text fits what the tutor is sent", longest <= 60 && longestLine <= 800, `${longest} sentences, ${longestLine} characters`);

@@ -6,7 +6,7 @@
 //
 // The stand-in deck is too small for a set of 30, so this one routes
 // in a deck of its own: 30 due cards and 130 new ones.
-import { openApp, finish, checker, sessionCounter, cardBox, setting, answerCard } from "../harness.mjs";
+import { openApp, finish, checker, sessionCounter, cardBox, setting, answerCard, cardsSaved } from "../harness.mjs";
 
 const ck = checker();
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-expose-headers": "*" };
@@ -27,7 +27,7 @@ const { browser, page } = await openApp({
   route: async (p) => {
     await p.route("**/rest/v1/user_cards*", (r) => r.request().method() === "GET"
       ? r.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: JSON.stringify(rows) })
-      : r.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: "[]" }));
+      : cardsSaved(r));
     await p.route("**/rest/v1/dealt_sets*", (r) => {
       if (r.request().method() === "POST") deals.push(JSON.parse(r.request().postData() || "{}"));
       return r.fulfill({ status: 201, headers: CORS, body: "" });

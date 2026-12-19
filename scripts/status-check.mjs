@@ -68,9 +68,10 @@ if (missing.length) {
 // --caderno: is the Spanish caderno keeping itself up to date? Per linked
 // account, from the link row the sync writes (es_cahier_links): when the doc
 // was last read, when it last brought in cards, what that run found, and any
-// error. The daily job (api/cahier-daily.js) reads every linked caderno; this
-// only reads. Exit code 1 when a caderno has an error or wasn't read in the
-// last 36 hours (a day's run, with room for a late one).
+// error. The daily job (api/cahier-daily.js) reads the owner's caderno; any
+// other is read when its student opens the app. This only reads. Exit code 1
+// when a caderno has an error, or the owner's wasn't read in the last 36 hours
+// (a day's run, with room for a late one).
 if (args.includes("--caderno")) {
   const { createClient } = await import("@supabase/supabase-js");
   const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -89,7 +90,8 @@ if (args.includes("--caderno")) {
   console.log(`Caderno: ${links.length} linked account${links.length === 1 ? "" : "s"}.`);
   for (const l of links) {
     const { data: u } = await db.auth.admin.getUserById(l.user_id);
-    const stale = !l.last_checked_at || Date.now() - new Date(l.last_checked_at).getTime() > 36 * 3600000;
+    const isOwners = (u?.user?.email || "").toLowerCase() === String(ADMIN_EMAIL || process.env.VITE_ADMIN_EMAIL || "").toLowerCase();
+    const stale = isOwners && (!l.last_checked_at || Date.now() - new Date(l.last_checked_at).getTime() > 36 * 3600000);
     const r = l.last_result || null;
     console.log(`\n  ${u?.user?.email || l.user_id}`);
     console.log(`    Last read:       ${ago(l.last_checked_at)}${stale ? "  <- more than 36 hours ago" : ""}`);
@@ -449,12 +451,15 @@ async function get(url) {
   return { ok: res.ok, status: res.status, body };
 }
 
-// A table's rows for the student, a thousand at a time. `null` when the table
+// A table's rows for the student, a thousand at a time, each page starting
+// after the last id read, so an answer saved meanwhile can't shift the pages.
+// `null` when the table
 // isn't there yet (a migration not run).
 async function readAll(table, userId) {
   const out = [];
-  for (let offset = 0; ; offset += 1000) {
-    const r = await get(`${BASE}/rest/v1/${table}?select=*&user_id=eq.${userId}&order=id.asc&limit=1000&offset=${offset}`);
+  for (;;) {
+    const after = out.length ? `&id=gt.${out[out.length - 1].id}` : "";
+    const r = await get(`${BASE}/rest/v1/${table}?select=*&user_id=eq.${userId}${after}&order=id.asc&limit=1000`);
     if (!r.ok) {
       const code = r.body?.code;
       if (code === "PGRST205" || code === "42P01") return null;

@@ -200,7 +200,6 @@ const goodReply = () => ({ storyStarts: STARTS, passages: [...GOOD, PARAPHRASE, 
 
 const OWNER = { id: "00000000-0000-4000-8000-0000000000a1", email: "owner@example.com" };
 const OWNER_B = { id: "00000000-0000-4000-8000-0000000000b2", email: "owner2@example.com" };
-const STUDENT = { id: "00000000-0000-4000-8000-0000000000c3", email: "student@example.com" };
 const KEY = "sk-ant-test-server-key";
 const NOW = Date.parse("2026-10-09T10:00:00Z");
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -294,7 +293,7 @@ function memoryStore({ missing = false, answersMissing = false } = {}) {
 }
 
 const run = (store, user, body, extra = {}) =>
-  handlePodcastRequest({ body, user, allowed: user !== STUDENT, store, apiKey: KEY, now: NOW, fetchText, ...extra });
+  handlePodcastRequest({ body, user, store, apiKey: KEY, now: NOW, fetchText, ...extra });
 const withQuestions = async (store, extra = {}) => {
   const ep = episodeRow(extra);
   store.db.episodes.push(ep);
@@ -636,8 +635,6 @@ console.log("\n  when each word is said, from RFI");
   store.db.episodes.push(unread);
   const noText = await run(store, OWNER, { action: "timing", episodeId: unread.id });
   ck("no transcript yet: no timing, and nothing read", noText.status === 200 && noText.json.timing === null && reads.length === 0);
-  const stranger = await run(store, STUDENT, { action: "timing", episodeId: ep.id });
-  ck("anyone the handler is not told is an admin: refused like every other action", stranger.status === 403);
   const missing = await run(store, OWNER, { action: "timing", episodeId: randomUUID() });
   ck("an episode that isn't there: 404", missing.status === 404);
   pageFor = () => fixture("episode-journal.html");
@@ -772,20 +769,6 @@ console.log("\n  the handler's own admin gate (the route lets in the test app's 
   const ep = episodeRow();
   store.db.episodes.push(ep);
   calls = [];
-  const bodies = [
-    { action: "follow", link: "https://open.spotify.com/episode/4testEpisodeIdAbcdef12" },
-    { action: "refresh" },
-    { action: "episode", episodeId: ep.id },
-    { action: "mark", episodeId: ep.id, key: "s1-00000000", typed: "An answer." },
-    { action: "add-card", episodeId: ep.id, front: "une grève", back: "a strike" },
-  ];
-  const out = [];
-  reads.length = 0;
-  for (const body of bodies) out.push(await run(store, STUDENT, body));
-  ck("every action answers 403 \"Admin only\" to anyone the handler is not told is an admin", out.every((r) => r.status === 403 && r.json.error === "Admin only"),
-     out.map((r) => r.status).join(","));
-  ck("  with no call to Claude, nothing fetched from RFI or Spotify, and nothing read or written", calls.length === 0 && reads.length === 0 && store.log.length === 0,
-     `${calls.length} call(s), ${reads.length} fetch(es), ${store.log.length} store operation(s)`);
   ck("an unknown action is refused", (await run(store, OWNER, { action: "delete-everything" })).status === 400);
 }
 
@@ -801,22 +784,8 @@ console.log("\n  who has Podcasts: the owner alone, on both apps");
      !podcastsOpenTo({ isOwner: false, signedIn: true, host: "dejareview.vercel.app" })
      && !podcastsOpenTo({ isOwner: false, signedIn: true, host: "dejareview-mlb.vercel.app" }));
   const route = (await import("node:fs")).readFileSync(new URL("../../api/podcasts.js", import.meta.url), "utf8");
-  ck("the Podcasts route lets in only by that rule", /if \(!podcastsOpenTo\(/.test(route) && !/testAppModulesOpenTo/.test(route));
+  ck("the Podcasts route lets in only by that rule", /if \(!podcastsOpenTo\(/.test(route));
 }
-console.log("\n  who has the Spanish module: everyone signed in, on both apps");
-{
-  const { testAppModulesOpenTo } = await import("../../src/lib/testApp.js");
-  const open = (isOwner, signedIn, host) => testAppModulesOpenTo({ isOwner, signedIn, host });
-  ck("the owner, on the students' app", open(true, true, "dejareview.vercel.app"));
-  ck("a student on the students' app, at its address and its old one",
-     open(false, true, "dejareview.vercel.app") && open(false, true, "french-flashcards-nine.vercel.app"));
-  ck("a student on the test app, at either of its addresses",
-     open(false, true, "dejareview-mlb.vercel.app") && open(false, true, "french-flashcards-git-testing-mlboryczkas-projects.vercel.app"));
-  ck("a student on a request that names no address", open(false, true, undefined) && open(false, true, ""));
-  ck("not someone who isn't signed in, on either app",
-     !open(false, false, "dejareview-mlb.vercel.app") && !open(false, false, "dejareview.vercel.app"));
-}
-
 // ── Following and the feeds ────────────────────────────────────────────
 console.log("\n  following a podcast from a Spotify link");
 {

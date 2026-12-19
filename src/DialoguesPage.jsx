@@ -34,11 +34,9 @@ import { supabase } from "./supabase";
 import { T } from "./theme";
 import { stageIds } from "./data/lessons/es/stages.js";
 import { itemKey, parseItemKey, hintText, hintLevels, findItem, countsAsRight } from "./lib/exerciseMarking.js";
-import { lineRejected } from "./lib/answerDecisions.js";
-import { markAnswer, loadAnswers, loadAccepted } from "./lib/exerciseApi.js";
+import { loadAnswers, loadAccepted } from "./lib/exerciseApi.js";
 import { readAnswersCopy, writeAnswersCopy, keptAnswer } from "./lib/answersCopy.js";
-import { useAnswerDispute, acceptedLine } from "./useAnswerDispute";
-import { VerdictMark, VERDICT_INK, MARKED_STYLE as M } from "./VerdictMark";
+import { MarkedAnswer, checkAnswer, isSendingEnter, LINK } from "./answerItem";
 import { askedPlaces, roundsOf, nextSentence, dialogueStatus, statusLine } from "./lib/dialogueRounds.js";
 import { BYOK_REQUIRED, BAD_KEY } from "./lib/anthropicKey";
 import { localISODate } from "./lib/studyDay";
@@ -52,12 +50,9 @@ import MasteredBadge from "./MasteredBadge";
 // (one course at a time; what the page holds is kept per course and user).
 let P = null;
 const isAnswered = (...a) => P.marking.isAnswered(...a);
-const markByKey = (...a) => P.marking.markByKey(...a);
-const typedText = (...a) => P.marking.typedText(...a);
 const keyReason = (...a) => P.marking.keyReason(...a);
 const markedNow = (...a) => P.marking.markedNow(...a);
 const acceptedNow = (...a) => P.marking.acceptedNow(...a);
-const isAccepted = (...a) => P.marking.isAccepted(...a);
 
 // The browser keeps a copy of the answers too (lib/answersCopy.js,
 // 2026-12-04), so the next visit shows them at once and not when the server
@@ -296,14 +291,6 @@ export function testSentenceAnswer(store, key, since) {
     if (r.pending || atMs(r.answeredAt) >= atMs(since)) return r;
   }
   return null;
-}
-
-// A sentence's latest answer, for the test to know what was answered lately.
-export function latestSentenceAnswer(store, key) {
-  const id = parseItemKey(key)?.lesson;
-  let last = null;
-  for (const r of store.rows[id] || NO_ROWS) if (r.key === key) last = r;
-  return last;
 }
 
 // The sampled sentences in the text's order, one at a time as on a lesson's
@@ -591,8 +578,6 @@ function ReadIt({ dialogue }) {
   );
 }
 
-let ticketSeq = 0;
-
 // `inTest`: in a lesson test, the number shares the baseline of the row's
 // first line, and rows are ruled above, as the test's Grammar rows are.
 function SentenceRow({ item, number, itemKeyValue: key, kind, who, answer, user, store, onNeedKey, noHint = false, inTest = false, focusOnMount = true }) {
@@ -659,43 +644,26 @@ function SentenceBox({ item, itemKeyValue: key, user, store, onNeedKey, noHint =
 
   const check = async () => {
     if (!isAnswered(item, typed)) return;
-    const index = parseItemKey(key).index;
-    const ticket = ++ticketSeq;
-    const now = new Date().toISOString();
-    const line = typedText(item, typed);
-    // One the owner marked wrong for every student is wrong unless the key
-    // itself takes it, as the server will say.
-    const keyed = markByKey(item, typed);
-    const byKey = isAccepted(store.accepted, key, line) ? { verdict: "right" }
-      : keyed && keyed.verdict !== "right" && lineRejected(store.accepted, key, line) ? { ...keyed, verdict: "wrong" } : keyed;
-    const keyRow = byKey && { key, index, typed: line, verdict: byKey.verdict, markedBy: "key", note: "", correct: byKey.correct || "", answeredAt: now, ticket };
     if (store.problems[key]) store.setProblem(key, null);
-    // The key's verdict is shown at once; Claude's is waited for, while the
-    // next sentence is ready to type.
-    store.record(keyRow || { key, index, typed: line, pending: true, answeredAt: now, ticket });
-    const hintSent = hint;
-    drafts.delete(draftKey);
-    hintsKept.delete(draftKey);
-    try {
-      const { answer: a, saved, missing } = await markAnswer({ key, typed: line, hints: hintSent, course: P.course }, { supabase, user });
-      if (missing) store.missing = true;
-      store.record({ ...a, index, answeredAt: a.answeredAt || now, ticket, unsaved: !saved && !missing });
-    } catch (e) {
-      if (keyRow) {
-        store.record({ ...keyRow, unsaved: true, unsavedWhy: e?.message || "" });
-      } else {
-        // Nothing was marked: the answer goes back in the box to try again,
-        // and that sentence is the one to answer again.
-        drafts.set(draftKey, line);
-        if (hintSent) hintsKept.set(draftKey, hintSent);
-        store.setProblem(key, { message: e?.message || "Couldn’t mark that. Try again.", code: e?.code || "" });
-        store.forget(key, ticket);
-      }
-    }
+    const hints = hint, sent = typed;
+    // Claude's verdict is waited for while the next sentence is ready to type.
+    await checkAnswer({
+      pack: P, item, key, typed, hints, extra: { index: parseItemKey(key).index }, store, user,
+      onSent: () => {
+        drafts.delete(draftKey);
+        hintsKept.delete(draftKey);
+      },
+      // That sentence is the one to answer again.
+      onBack: (why) => {
+        drafts.set(draftKey, sent);
+        if (hints) hintsKept.set(draftKey, hints);
+        store.setProblem(key, why);
+      },
+    });
   };
 
   const onKeyDown = (e) => {
-    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent?.isComposing) return;
+    if (!isSendingEnter(e)) return;
     e.preventDefault();
     check();
   };
@@ -762,13 +730,9 @@ function SentenceBox({ item, itemKeyValue: key, user, store, onNeedKey, noHint =
 }
 
 
-// What was typed, marked and in its verdict's colour, then under a miss the
-// text's own Spanish in italics, then Why? and My answer should be accepted
-// (owner, 2026-11-07, from a mockup: VerdictMark.jsx). A right answer has
-// nothing under it, however it was worded.
+// A marked sentence (answerItem.jsx). A right answer has nothing under it,
+// however it was worded; under a miss, the text's own words.
 function Marked({ item, answer, user, store }) {
-  const [why, setWhy] = useState(false);
-  const dispute = useAnswerDispute({ user, answer, course: P.course, onAccepted: (line, how) => store.accept(answer.key, line, how) });
   if (answer.pending) {
     return (
       <>
@@ -777,37 +741,9 @@ function Marked({ item, answer, user, store }) {
       </>
     );
   }
-  const v = answer.verdict;
-  const reason = missReason(item, answer);
-  const showWhy = v !== "right" && !!reason && !why;
-  const showDispute = v !== "right" && (!dispute.state || dispute.state.step === "error");
-  const reviewing = dispute.state?.step === "reviewing";
   return (
-    <>
-      <div style={{ ...M.answer, color: VERDICT_INK[v] }} lang={P.lang} data-dialogue-typed data-dialogue-verdict={v}><VerdictMark verdict={v} /><span>{answer.typed}</span></div>
-      {v !== "right" && <div style={M.correct} lang={P.lang} data-dialogue-correct>{item.answer}</div>}
-      {(showWhy || showDispute || reviewing) && (
-        <div style={M.links}>
-          {showWhy && <button type="button" style={S.link} onClick={() => setWhy(true)} data-dialogue-why>Why?</button>}
-          {showDispute && <button type="button" style={S.link} onClick={() => dispute.send()} data-dialogue-dispute>My answer should be accepted</button>}
-          {reviewing && <span style={M.reviewing}>Reviewing your answer…</span>}
-        </div>
-      )}
-      {why && reason && (
-        <div style={M.says} data-dialogue-reason><b>Why:</b> {reason}</div>
-      )}
-      {dispute.state?.step === "declined" && (
-        <div style={M.says} data-dialogue-dispute-reason>
-          {dispute.state.reasoning}{" "}
-          {!dispute.state.decided && <button type="button" style={S.link} onClick={() => dispute.send(true)} data-dialogue-accept-anyway>Accept anyway</button>}
-        </div>
-      )}
-      {(dispute.state?.step === "accepted" || answer.accepted) && (
-        <div style={M.quiet} data-dialogue-accepted>{acceptedLine(dispute.state, answer)}</div>
-      )}
-      {dispute.state?.step === "error" && <div style={M.error} role="alert">{dispute.state.message}</div>}
-      {answer.unsaved && <div style={M.quiet}>This answer was marked but not saved, so it won’t be here next time.{answer.unsavedWhy ? ` ${answer.unsavedWhy}` : ""}</div>}
-    </>
+    <MarkedAnswer name="dialogue" answer={answer} typed={answer.typed} correct={item.answer} reason={missReason(item, answer)}
+      course={P.course} lang={P.lang} user={user} store={store} />
   );
 }
 
@@ -815,9 +751,6 @@ function Marked({ item, answer, user, store }) {
 // The Exercises page's look (src/ExercisesPage.jsx): the same page width,
 // headings, verdict colours and buttons.
 const LINE = "rgba(3,22,50,0.07)";
-
-// A small underlined button that reads as a link: "Hint", "Why?".
-const LINK = { padding: 0, border: "none", background: "transparent", fontFamily: T.font.sans, fontSize: 12, fontWeight: 600, color: T.color.onSurfaceVariant, cursor: "pointer", textDecoration: "underline", textDecorationColor: "rgba(3,22,50,0.25)", textUnderlineOffset: 2 };
 
 const S = {
   scroll: { flex: 1, minHeight: 0, overflowY: "auto", boxSizing: "border-box" },
@@ -879,7 +812,6 @@ const S = {
 
   mine: { marginTop: 4, paddingLeft: 12, borderLeft: `3px solid ${T.color.surfaceHigh}`, fontFamily: T.font.serif, fontSize: 15, lineHeight: 1.6, color: T.color.onSurface, whiteSpace: "pre-wrap" },
   checking: { marginTop: 8, fontSize: 13, color: T.color.onSurfaceVariant, fontStyle: "normal" },
-  link: LINK,
 
   done: { padding: "18px 22px", background: T.color.surfaceLowest, borderWidth: 1, borderStyle: "solid", borderColor: LINE, borderRadius: T.radius.xl, marginBottom: 16 },
   doneLine: { fontSize: 14, lineHeight: 1.55, color: T.color.primary, marginBottom: 4 },

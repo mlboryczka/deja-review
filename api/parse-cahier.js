@@ -32,7 +32,6 @@
 // owner's cards and added 44 they already had. It does neither now.
 
 import { docIdFrom } from "../src/lib/docId.js";
-import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@supabase/supabase-js";
 
 import { requireUser } from "./_lib/auth.js";
@@ -40,7 +39,7 @@ import { requireUser } from "./_lib/auth.js";
 // reading the doc, slicing it into one block per class, and turning a block
 // into cards. They are exported rather than copied, so the two paths can never
 // drift into parsing the same notebook differently.
-import { requireAnthropicKey, resolveAnthropicKey } from "./_lib/anthropicKey.js";
+import { resolveAnthropicKey } from "./_lib/anthropicKey.js";
 // The same two tests the app itself uses, imported rather than copied: what the
 // study screen calls a conjugation drill, and what the Grammar filter calls a
 // rule. If the parser judged cards by different rules from the app, a card it
@@ -99,7 +98,7 @@ export default async function handler(req, res) {
 
   // ANTHROPIC_API_KEY is deliberately NOT required here any more: the key
   // that pays is the caller's own unless they are the deploy owner. The
-  // "extract" action and the commit's question about look-alikes spend it.
+  // commit's question about look-alikes spends it.
   const user = await requireUser(req, res);
   if (!user) return;
   const userId = user.id;
@@ -132,20 +131,12 @@ export default async function handler(req, res) {
   //                         new ones and the lines read, and gives the turn
   //                         back.
   //
-  // "extract" is an older reading step nothing calls now, kept so an upload
-  // dialog left open from before still works.
   // ═════════════════════════════════════════════════════════════════════
 
   const action = req.body?.action || "slice";
 
   if (action === "slice") {
     return await handleSlice(req, res);
-  }
-  if (action === "extract") {
-    // The only action that calls Claude, so the only one that needs a key.
-    const apiKey = requireAnthropicKey(req, res, user);
-    if (!apiKey) return;
-    return await handleExtract(req, res, apiKey);
   }
   if (action === "plan") {
     return await handlePlan(req, res, adminClient, userId);
@@ -198,51 +189,7 @@ export async function handleSlice(req, res) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// ACTION 2: EXTRACT — run Claude on a chunk of blocks, return raw cards
-// ═══════════════════════════════════════════════════════════════════════════
-
-async function handleExtract(req, res, apiKey) {
-  const { blocks } = req.body || {};
-  if (!Array.isArray(blocks) || blocks.length === 0) {
-    return res.status(400).json({ error: "Missing or empty blocks array" });
-  }
-  if (blocks.length > 30) {
-    return res.status(400).json({
-      error: "Chunk too large (max 30 blocks). Split into smaller chunks.",
-    });
-  }
-
-  const anthropic = new Anthropic({ apiKey });
-  const cards = [];
-  const errors = [];
-
-  // All blocks in the chunk run in parallel — the chunk is sized so that
-  // 15 parallel Haiku calls comfortably finish in under 60s even with a
-  // few slow outliers.
-  const results = await Promise.all(
-    blocks.map((b) =>
-      extractCardsFromBlock(anthropic, b).catch((e) => ({
-        error: e.message,
-        block: b,
-      }))
-    )
-  );
-  for (const r of results) {
-    if (r.error) {
-      errors.push({ date: r.block?.date, error: r.error });
-    } else {
-      cards.push(...r);
-    }
-  }
-
-  console.log(
-    `[parse-cahier] extract: ${blocks.length} blocks → ${cards.length} cards (${errors.length} errors)`
-  );
-  return res.status(200).json({ ok: true, cards, errors });
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// ACTION 2b: PLAN — which lines of the upload are new
+// ACTION 2: PLAN — which lines of the upload are new
 // ═══════════════════════════════════════════════════════════════════════════
 
 export const BUSY_MESSAGE =
@@ -638,7 +585,7 @@ export function extractionPrompt(block) {
   return `${prompt}\n\n${NEW_LINES_NOTE.replace("{NEW_LINES}", lines.map((l) => `- ${l.trim()}`).join("\n"))}`;
 }
 
-export async function extractCardsFromBlock(anthropic, block) {
+export async function extractCardsFromBlock(anthropic, block, { signal } = {}) {
   const prompt = extractionPrompt(block);
 
   const response = await anthropic.messages.create({
@@ -649,7 +596,7 @@ export async function extractCardsFromBlock(anthropic, block) {
     max_tokens: 16000,
     output_config: { effort: EXTRACTION_EFFORT },
     messages: [{ role: "user", content: prompt }],
-  });
+  }, { signal });
 
   if (response.stop_reason === "max_tokens") throw new Error("Claude's reading of the class was cut off.");
   const textBlock = response.content.find((c) => c.type === "text");

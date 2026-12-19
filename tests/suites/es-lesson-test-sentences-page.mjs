@@ -15,7 +15,7 @@
 // only the key's own verdict shows, as when the server can't be reached.
 
 import { checker } from "../check.mjs";
-import { openApp, pageOf } from "../harness.mjs";
+import { openApp, pageOf, cardsSaved } from "../harness.mjs";
 import leccion1 from "../../src/data/lessons/es/leccion1.js";
 import { EXERCISES_BY_ID } from "../../src/data/exercises/es/index.js";
 import { findItem } from "../../src/lib/exerciseMarking.js";
@@ -30,11 +30,17 @@ const deck = leccion1.cards.map(([front, back, category], i) => ({
   en_stability: null, en_difficulty: null, en_fsrs_state: 0, en_reps: 0, en_lapses: 0, en_next_due_at: null, en_last_review: null, en_last_answer_correct: null,
 }));
 
+let refuseAccount = false, accountSaves = 0;
 const { browser, page } = await openApp({
   ready: "[data-module]",
   route: async (p) => {
     await p.evaluate((u) => localStorage.setItem(`course:${u}`, "es"), USER);
-    await p.route("**/rest/v1/es_user_cards*", (r) => (r.request().method() === "GET" ? r.fulfill({ json: pageOf(r.request().url(), deck) }) : r.fulfill({ json: [] })));
+    await p.route("**/rest/v1/es_user_cards*", (r) => (r.request().method() === "GET" ? r.fulfill({ json: pageOf(r.request().url(), deck) }) : cardsSaved(r)));
+    await p.route("**/auth/v1/user*", (r) => {
+      if (r.request().method() !== "PUT") return r.continue();
+      accountSaves++;
+      return refuseAccount ? r.fulfill({ status: 503, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: '{"message":"down"}' }) : r.continue();
+    });
     await p.route("**/api/review-answer", (r) => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "not here" }) }));
   },
 });
@@ -45,9 +51,18 @@ try {
   await page.waitForSelector("[data-lesson-test-start]:not([disabled])", { timeout: 10000 });
   const intro = await page.textContent("[data-lesson-test-by-sentences]").catch(() => "");
   ck("before Start: 20 sentences, picked from the ones written for the lesson, 16 to pass", /asks 20 sentences to translate into Spanish, picked from \d+ written for this lesson/.test(intro) && /16 of 20/.test(intro), intro);
+  refuseAccount = true;
   await page.click("[data-lesson-test-start]");
   await page.waitForSelector("[data-lesson-test-part='text'] [data-ex-item]", { timeout: 10000 });
   await page.waitForTimeout(500);
+  // A lesson test is kept on the account. A save that failed used to say
+  // nothing, and the test was gone at the next visit (2026-12-19).
+  await page.waitForSelector("[data-unsaved]", { timeout: 8000 }).catch(() => {});
+  ck("a test that couldn't be saved says so, on the test's own page", !!(await page.$("[data-unsaved]")) && await page.$eval("[data-unsaved]", (e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.bottom <= innerHeight; }));
+  const tries = accountSaves;
+  refuseAccount = false;
+  await page.waitForFunction(() => !document.querySelector("[data-unsaved]"), null, { timeout: 15000 }).catch(() => {});
+  ck("and is saved again by itself, and the notice goes", accountSaves > tries && !(await page.$("[data-unsaved]")), `${accountSaves} saves`);
   const layout = await page.evaluate(() => {
     const part = document.querySelector("[data-lesson-test-part='text']");
     return {
