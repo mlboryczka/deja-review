@@ -59,12 +59,12 @@ try {
     await page.waitForFunction(() => /Continue →/.test(document.body.innerText), null, { timeout: 5000 });
     const after = await page.evaluate(() => document.body.innerText);
     if (q === "to show") {
-      ck("enseñar is right on the mostrar card", /✓ Correct!/.test(after));
+      ck("enseñar is right on the mostrar card", /✓ Right/.test(after));
       ck("and both words are shown, numbered", /\(1\) mostrar\s*\n\s*\(2\) enseñar/.test(after));
       if (process.env.SHOT) { await page.waitForTimeout(700); await page.screenshot({ path: process.env.SHOT }); }
     }
-    if (q === "outside" && questions.filter((x) => x === q).length === 1) ck("afuera is right on the fuera card", /✓ Correct!/.test(after));
-    if (q === "the table" && questions.filter((x) => x === q).length === 1) ck("a wrong word is still wrong", /✗/.test(after) && !/✓ Correct!/.test(after));
+    if (q === "outside" && questions.filter((x) => x === q).length === 1) ck("afuera is right on the fuera card", /✓ Right/.test(after));
+    if (q === "the table" && questions.filter((x) => x === q).length === 1) ck("a wrong word is still wrong", /✗/.test(after) && !/✓ Right/.test(after));
     await page.click('button:has-text("Continue →")');
     await page.waitForTimeout(600);
     if (new Set(questions).size === 3 && questions.length >= 3) break;
@@ -105,11 +105,11 @@ try {
     await fr.page.waitForFunction(() => /Continue →/.test(document.body.innerText), null, { timeout: 5000 });
     const after = await fr.page.evaluate(() => document.body.innerText);
     if (q === "to work") {
-      ck("French: bosser is right on the travailler card", /✓ Correct!/.test(after));
+      ck("French: bosser is right on the travailler card", /✓ Right/.test(after));
       ck("French: both words are shown, numbered", /\(1\) travailler\s*\n\s*\(2\) bosser/.test(after));
       if (process.env.SHOT) { await fr.page.waitForTimeout(700); await fr.page.screenshot({ path: process.env.SHOT }); }
     }
-    if (q === "to break") ck("French: casser is right on the briser card", /✓ Correct!/.test(after));
+    if (q === "to break") ck("French: casser is right on the briser card", /✓ Right/.test(after));
     await fr.page.click('button:has-text("Continue →")');
     await fr.page.waitForTimeout(600);
   }

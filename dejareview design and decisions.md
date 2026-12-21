@@ -657,11 +657,55 @@ Typing is the default for a new student, and the browser remembers the last
 choice (`localStorage` key `study-mode`). Tests open in flip mode unless they
 ask for typing (`openApp({ studyMode })`).
 
-**Typing.** The matcher (`matchAnswer`) grades the typed answer.
+**How a typed answer is marked** (owner, 2026-12-21: one standard for every
+place that marks). Flashcards, Exercises, Dialogues and lesson tests all give
+Right, Almost or Wrong. Podcasts give Right, Partly or Wrong. The rules are
+written once, in `src/lib/markingRules.js`, and everything Claude is told
+about marking is built from that list.
 
-- A small typo counts as right, and the app says "Close enough". The same
-  words in another order also count as close enough, but a wrong or missing
-  word doesn't. A wrong article counts as wrong. Show answer counts as wrong.
+- **Right**: the answer is right apart from capitals, punctuation and accents
+  that change nothing.
+- **Almost**: the only mistakes are misspellings that make no other real word
+  or form, one word written as two or two as one, or the wrong vowel in an
+  infinitive's ending. There may be any number of them. Almost counts as
+  right and moves a card's date as Right does. Stats says how many of today's
+  flashcard answers were Almost.
+- **Wrong**: another real word, the wrong gender or number, another form of
+  the verb, an accent that changes the tense, a made-up form, a wrong
+  article, a word left out or added, or another meaning.
+- **The key marks first**, at once and at no cost (`src/lib/cardMarking.js`
+  for a card). On a card it is `matchAnswer` for the alternatives below, then
+  the Exercises key word by word.
+- **Claude marks what the key can't settle**: an answer near one of the
+  card's answers that may be a misspelling or another word
+  (`api/_lib/cardMark.js`, owner: "Send them to Claude"). The server first
+  tries the key again with full lists of real words, then an earlier decision
+  of the owner's, then Claude's own earlier verdict on the same question and
+  answer. So the same answer always gets the same verdict. The card shows
+  "Claude is marking your answer" meanwhile. If the call fails, the card says
+  why, keeps what was typed and records nothing.
+- **An answer near none of the card's answers is Wrong at once.** It goes to
+  Claude only when the student presses "My answer should be accepted". That
+  button can raise a verdict and never lowers one. An answer accepted with a
+  misspelling in it stays Almost.
+- **A student without a Claude account of their own** gets Almost for an
+  answer only Claude could settle (owner: "Mark them Almost").
+- **Why?** answers at once, at no cost, where the key marked the answer or
+  Claude already said why. Otherwise Claude is asked.
+- **Every typed answer is kept** in `card_answers` (migration_042) with its
+  verdict, who marked it and by which rule. Until the migration is run, the
+  marking is the same and nothing is kept.
+
+The lists of real words are `src/data/lessons/cardWords/` for the cards and
+the two `nearWords.js` files for Exercises and Dialogues.
+`scripts/near-words.mjs` makes them with the Mac's own spelling dictionaries.
+They are large, so the page the app opens with never loads them:
+`src/lib/markingKey.js` and `frenchKey.js` hold the key, and
+`exerciseMarking.js` and `frenchMarking.js` add the lists.
+
+**Typing.** What the key does with a card's answers:
+
+- Show answer counts as wrong.
   Tapping the card with an answer typed checks the answer. Tapping it with
   nothing typed shows the answer, as Show answer does, so it counts as wrong.
   Escape only clears the box.
@@ -679,7 +723,7 @@ ask for typing (`openApp({ studyMode })`).
   only when every piece is under 4 words and under 20 characters. Otherwise
   the part stays whole, so a sentence typed right but for one wrong word
   can't match one of its clauses. Each part is also tried whole before its
-  pieces, so typing all of a list is an exact match and not "Close enough".
+  pieces, so typing all of a list is Right and not Almost.
 - **A list of meanings.** When the French of a word or short phrase is shown,
   its English may be a list of meanings, and any one of them is right,
   however long. This holds only when the French shown is at most 4 words,
@@ -690,12 +734,13 @@ ask for typing (`openApp({ studyMode })`).
 - **Articles.** A leading article may be left off. In French answers, an
   elided l', as in "l'eau", is an article like le and la. A leading "à" is
   never taken for the English article "a", so "maison" isn't right for "à la
-  maison". An article of the wrong gender gives "Wrong article" only after
+  maison". An article of the wrong gender is Wrong, but only after
   every alternative has been tried. So an answer accepted once with the other
   article, such as "une enfant" for "un enfant", stays right.
-- A conjugation drill or lesson card answered in French must be exact, apart
-  from case, accents, punctuation and parentheses. Such a card has a `→` in
-  its front and is shown in French. Typo tolerance accepted the very mistakes
+- A conjugation drill or lesson card answered in French must have every form
+  right. A misspelling that makes no real form is Almost since 2026-12-21,
+  and an accent that changes the tense counts. Such a card has a `→` in
+  its front and is shown in French. A looser rule accepted the very mistakes
   being drilled, such as "je vend" for je vends.
 - An exact answer still allows for how it is written (`drillAlternates`). An
   `il/elle` drill takes either pronoun. A subjunctive is right with or
@@ -1654,6 +1699,8 @@ The files:
   (2026-12-01).
 - `041_spanish_fsrs_settings`: Spanish FSRS settings of their own
   (2026-12-01).
+- `042_card_answers`: every typed flashcard answer with its verdict, and the
+  rule behind a verdict of Claude's in Exercises and Dialogues (2026-12-21).
 
 ---
 
@@ -2489,7 +2536,7 @@ Forty-three of the 70 suites need no browser:
   it.
   - An episode's questions are written once and checked against the
     transcript.
-  - "Got it" is given only when the answer catches every idea. No answer is
+  - "Right" is given only when the answer catches every idea. No answer is
     given a date to come back.
   - A failure is kept as a short code. Anyone but the owner is refused.
   - Add to my cards inserts one new card and touches no other.
@@ -3057,9 +3104,10 @@ per lesson.
 - Without English, a gap often takes two tenses, as in "S'il part à l'heure"
   or "S'il est parti à l'heure, il sera là dans 2 heures". So their gaps
   carry a time word (ce matin, hier, demain, maintenant), as Leçon 19's do.
-- Their phrase cards don't check the subjunctive. Typed in French, "J'ai peur
-  qu'ils sont en retard" passes as close enough for "… soient …". So the
-  exact drills and gaps check the forms, as in Leçon 19.
+- When they were written, their phrase cards didn't check the subjunctive.
+  Typed in French, "J'ai peur qu'ils sont en retard" passed for "… soient
+  …". So the exact drills and gaps check the forms, as in Leçon 19. Since
+  2026-12-21 that answer is Wrong on a phrase card too.
 - Two of her rules were corrected against a source. Il est probable que takes
   the indicative (the CNRTL dictionary, entry "probable"). Si becomes s' only
   before il and ils (French Wiktionary, entry "si").
@@ -3631,7 +3679,8 @@ and sync the transcript "only if you can accurately sync")
 
 **Claude marks each answer**
 
-- The verdict is "Got it", "Partly" or "Missed". Claude says which of the
+- The verdict is "Right", "Partly" or "Wrong" ("Got it" and "Missed" until
+  2026-12-21). Claude says which of the
   passage's ideas the answer holds, judged by meaning rather than wording.
   The server works out the verdict from those ideas, so the verdict pill and
   the sentence under it always agree.
@@ -3925,13 +3974,12 @@ button, Podcasts. Spanish has no Podcasts (owner, 2026-10-22).
   - For a Spanish word card they are el, la, los, las, un, una, unos and
     unas.
   - For a Spanish phrase or grammar answer there are none, because a leading
-    le, la or lo there is a pronoun. A wrong pronoun makes a wrong answer,
-    not "Wrong article".
+    le, la or lo there is a pronoun. A wrong pronoun makes a wrong answer.
   - French answers use both languages' lists together.
 
-  The tolerance for phrase cards lets a slightly shorter answer through as
-  close enough, as in French. For example, "Conozco" passes for "La conozco",
-  and "Hablé por teléfono" passes for "Le hablé por teléfono". The lessons
+  Until 2026-12-21 a slightly shorter answer passed on a phrase card, as in
+  French: "Conozco" for "La conozco", and "Hablé por teléfono" for "Le hablé
+  por teléfono". A word left out is now Wrong. The lessons
   tested pronouns on exact cards until the grammar cards were taken out on
   2026-10-25. Since then only irregular verb forms, numbers and months are
   held exact (see *Words and phrases only*, below).
@@ -3978,7 +4026,7 @@ button, Podcasts. Spanish has no Podcasts (owner, 2026-10-22).
   whole card, so every answer is still accepted (`firstAnswer` in
   `src/lib/cardText.js`). An answer typed exactly as one of the card's
   answers is right, even when an earlier answer was a near match. So
-  "muchas" is right, not close enough, on "mucho / mucha / muchos / muchas"
+  "muchas" is Right, not Almost, on "mucho / mucha / muchos / muchas"
   (feedback #65, owner, 2026-11-18). The matcher (`matchAnswer` in
   `FlashcardApp.jsx`) does the same for French. French cards show the whole
   list.
@@ -4103,7 +4151,7 @@ button, Podcasts. Spanish has no Podcasts (owner, 2026-10-22).
   missing one of these words. When only an accent that changes the tense is
   wrong, it calls the miss a wrong accent. Other accents on these words are
   forgiven, so "pusé" for puse and "se" for sé are right. A slip anywhere
-  else in the answer is still close enough. French marking is unchanged.
+  else in the answer is still Almost. French marking is unchanged.
 
   In a student's deck, the grammar cards never answered are deleted, 200 at a
   time. The answered ones are put away with their answers; there were 14 on
@@ -4306,6 +4354,13 @@ were last on, which is kept in this browser (`es-exercises-place:<user id>`).
   the tutor are all told the same rule. On Stats (see *Spanish lessons on
   Stats*), an Almost counts as right, and the page says how many Almosts
   there were (owner, 2026-11-16).
+
+  Since 2026-12-21 the rules are the shared ones (see *How a typed answer is
+  marked*). The lists of near words hold every real word, not only the
+  course's, so the key no longer calls another word a slip. Claude names the rule it used, and
+  the rule is kept with the answer (`rule`, migration_042). Claude's verdict
+  on the same item and answer is used again. A student without a Claude
+  account gets Almost where only Claude could tell.
 
   A true-or-false answer pressed the wrong way is Wrong. Claude marks
   anything else, free writing included. It gives Right, Almost or Wrong, a

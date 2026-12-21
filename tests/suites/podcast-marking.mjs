@@ -12,7 +12,7 @@
 //     French, so it stays the same if the questions are written again;
 //   - the counts and the gist/translate mix the owner approved reach Claude,
 //     and never more than MAX_PASSAGES are kept;
-//   - a verdict is "Got it" only when every idea was caught; no answer gets a
+//   - a verdict is Right ("got") only when every idea was caught; no answer gets a
 //     come-back date, whatever its verdict (owner, 2026-10-19: nothing comes
 //     back); an answer is saved for the student who wrote it, and nobody
 //     else's answer is ever in a reply;

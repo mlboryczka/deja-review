@@ -11,7 +11,7 @@
 import { checker } from "../check.mjs";
 import {
   runMarksTest, disputeCases, classCases, disputeCall, remark, agrees, marksJudge, summarize, marksSlip,
-  typedFromSpoken, MARKS_KIND, MARKS_VERSION, MARKS_HELPERS, marksVersion, ASKS_PER_CASE, sourceOfKey,
+  typedFromSpoken, cardCases, remarkCard, MARKS_KIND, MARKS_VERSION, MARKS_HELPERS, marksVersion, ASKS_PER_CASE, sourceOfKey,
 } from "../../api/_lib/markingChecks.js";
 import { MARK_SYSTEM, FR_MARK_SYSTEM, REVIEW_SYSTEM, EITHER_YOU_RULE } from "../../api/_lib/exercises.js";
 import { supabaseMarksStore } from "../../api/_lib/markingChecks.js";
@@ -63,6 +63,9 @@ console.log("\n  what the owner counted, from what he already did");
     dispute("bb", "leccion1/4/1", "me llamo nico", { forced: true, accepted: true }),
     dispute("ccc", "dialogo-leccion13/1/3", "Y quieres comprar"),
   ]);
+  ck("a refused press on an Almost is no call: it went on counting as right (owner, 2026-12-21)",
+     disputeCall({ accepted: false, marked: "almost" }) === null && disputeCall({ accepted: true, marked: "almost" }).says === "right" &&
+     disputeCases([dispute("z", "leccion1/4/1", "Me lamo Nico", { marked: "almost" })]).length === 0);
   ck("the same answer disputed twice is one case, with its first press's id and the strongest call",
      grouped.length === 2 && grouped.find((c) => c.key === "leccion1/4/1").id === "a" && grouped.find((c) => c.key === "leccion1/4/1").says === "right",
      JSON.stringify(grouped));
@@ -116,18 +119,20 @@ console.log("\n  tú or usted where the English doesn't say which you");
 
 console.log("\n  agreeing with the owner");
 {
-  ck("Right agrees with right; Almost and Wrong agree with wrong",
-     agrees("right", "right") && !agrees("right", "almost") && !agrees("right", "wrong") && agrees("wrong", "almost") && agrees("wrong", "wrong") && !agrees("wrong", "right"));
+  ck("Right and Almost agree with right, as both count as right; only Wrong agrees with wrong (owner, 2026-12-21)",
+     agrees("right", "right") && agrees("right", "almost") && !agrees("right", "wrong") && !agrees("wrong", "almost") && agrees("wrong", "wrong") && !agrees("wrong", "right"));
   ck("a failed ask counts for nothing", marksJudge({ says: "right", got: ["right", "error", "right"] }) === "pass" && marksJudge({ says: "right", got: ["error"] }) === "untried");
   const s = summarize([
     { source: "exercises", says: "right", got: ["almost", "almost", "almost"] },
     { source: "dialogues", says: "wrong", got: ["right", "right", "wrong"] },
     { source: "class", says: "right", got: ["right"] },
-    { source: "class", says: "wrong", got: ["right", "almost", "wrong"] },
+    { source: "class", says: "wrong", got: ["right", "wrong", "wrong"] },
+    { source: "cards", says: "right", got: ["wrong", "wrong", "wrong"] },
   ]);
-  ck("counted apart for each of the three: right marked down, and wrong marked Right",
-     s.bySource.exercises.rightMarkedDown === 1 && s.bySource.dialogues.wrongMarkedRight === 1 &&
-     s.bySource.class.every === 1 && s.bySource.class.sometimes === 1 && s.cases === 4, JSON.stringify(s.bySource));
+  ck("counted apart for each of the four: right marked down, right marked Almost, and wrong marked Right",
+     s.bySource.exercises.rightMarkedDown === 0 && s.bySource.exercises.rightMarkedAlmost === 1 && s.bySource.exercises.every === 1 &&
+     s.bySource.dialogues.wrongMarkedRight === 1 && s.bySource.cards.rightMarkedDown === 1 &&
+     s.bySource.class.every === 1 && s.bySource.class.sometimes === 1 && s.cases === 5, JSON.stringify(s.bySource));
 }
 
 console.log("\n  the test, as the server runs it");
@@ -149,7 +154,7 @@ console.log("\n  the test, as the server runs it");
      run.kind === MARKS_KIND && run.version === MARKS_VERSION && run.results.find((c) => c.id === "a").by === "claude" &&
      run.results.find((c) => c.id === "bb").by === "key" && run.results.find((c) => c.id === "a").got.length === 3);
   ck("the key's own answer he left wrong is a disagreement: the key marks it Right",
-     run.summary.bySource.dialogues.wrongMarkedRight === 1 && run.summary.bySource.exercises.sometimes === 1 && run.summary.bySource.class.every === 1,
+     run.summary.bySource.dialogues.wrongMarkedRight === 1 && run.summary.bySource.exercises.every === 1 && run.summary.bySource.class.every === 1,
      JSON.stringify(run.summary.bySource));
 }
 
@@ -211,6 +216,27 @@ console.log("\n  French answers, marked the French way (2026-12-01)");
      JSON.stringify(asked) === JSON.stringify(["exercise_disputes", "exercise_answers", "es_exercise_disputes", "es_exercise_answers"]), JSON.stringify(asked));
 }
 
+console.log("\n  his flashcard answers (2026-12-21)");
+{
+  const review = (id, over) => ({ id, user_id: OWNER, user_email: "o@example.com", card_id: "c", direction: "fr", front: "un livre", back: "a book", expected: "a book", typed: "x", verdict: "reject", source: "asked", overridden: false, owner_says: null, created_at: "2026-12-01T10:00:00Z", ...over });
+  const rows = [
+    review("typo", { typed: "a bokk", verdict: "accept" }),
+    review("far", { typed: "a novel", verdict: "accept" }),
+    review("gender", { direction: "en", front: "la maison", back: "the house", expected: "la maison", typed: "le maison" }),
+    review("near", { front: "il s'est énervé", back: "he got annoyed", expected: "he got annoyed", typed: "he was annoyed", overridden: true }),
+  ];
+  const cards = cardCases(rows.map((r) => ({ ...r, course: "fr" })), "O@example.com");
+  ck("each is a case, with his call as the flashcard test reads it", cards.length === 4 && cards.find((c) => c.id === "gender").says === "wrong" && cards.find((c) => c.id === "near").says === "right");
+  const by = (id) => remarkCard(rows.find((r) => r.id === id), "fr");
+  ck("a typo is Almost and a wrong article Wrong, by the key", by("typo").verdict === "almost" && by("gender").verdict === "wrong", JSON.stringify([by("typo"), by("gender")]));
+  ck("a near miss is put to Claude with the card's instructions", by("near").by === "claude" && /flashcard/.test(by("near").system) && by("near").prompt.includes("he was annoyed"));
+  ck("an answer near none of the card's is the button's to settle, so no case here", by("far").by === "press");
+  const store = { ...memoryStore(), cardReviews: async (id, course) => ({ rows: course === "fr" ? rows : [] }) };
+  calls = [];
+  const done = await runMarksTest({ store, apiKey: "k", adminEmail: "o@example.com", ask: asker({ "he was annoyed": ["right"] }) });
+  ck("the run counts them apart, with nothing asked about the far one", done.summary.bySource.cards.cases === 3 && done.summary.bySource.cards.every === 3 && calls.length === ASKS_PER_CASE && done.summary.left_out === 0, JSON.stringify(done.summary.bySource.cards));
+}
+
 console.log("\n  before migration_037, and when Claude can't be asked");
 {
   const store = memoryStore({ disputes: [dispute("a", "leccion1/4/1", "Soy Nicolás.", { accepted: true })], migrated: false });
@@ -226,16 +252,17 @@ console.log("\n  before migration_037, and when Claude can't be asked");
 
 console.log("\n  the red dot: only what a change to the marking broke");
 {
+  // (The mark after the change is Wrong: an Almost agrees with right.)
   const results = (got) => [{ id: "a", source: "class", key: "leccion13/9/8", typed: "Hay luz", says: "right", got }];
   const before = { version: "v1", results: results(["right", "right", "right"]) };
   const sameVersion = { version: "v1", results: results(["wrong", "wrong", "almost"]) };
-  const after = { version: "v2", results: results(["almost", "almost", "almost"]) };
+  const after = { version: "v2", results: results(["wrong", "wrong", "wrong"]) };
   ck("two runs of the same marking light nothing", regressions(sameVersion, before, marksJudge, (c) => c.says).length === 0);
   ck("a case right before a change and wrong after it is named",
      JSON.stringify(regressions(after, before, marksJudge, (c) => c.says)) === '["a"]');
   const line = marksSlip(after.results[0]);
   ck("named in plain words: what he said, the item, the app's mark and his",
-     /class sentence “Hay luz” \(leccion13\/9\/8\) Almost, where you counted it Right/.test(line), line);
+     /class sentence “Hay luz” \(leccion13\/9\/8\) Wrong, where you counted it Right/.test(line), line);
 }
 
 ck.done();

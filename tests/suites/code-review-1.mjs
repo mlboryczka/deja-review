@@ -38,8 +38,11 @@ const key = "leccion2/4/16";
 const item = findItem(EXERCISES_BY_ID, key)?.item;
 const stored = { key, typed: S.typedText(item, "yo tabmién"), verdict: "wrong", markedBy: "key" };
 ck("the key alone calls the line Almost", S.markByKey(item, "yo tabmién")?.verdict === "almost");
-ck("a rejected line is not raised to Almost", S.markedNow(item, stored, { [REJECTED]: { [key]: ["Yo tabmién."] } }).verdict === "wrong");
-ck("a line nobody rejected still is", S.markedNow(item, stored, {}).verdict === "almost");
+// The press can raise a verdict, never lower one (owner, 2026-12-21): a refused
+// typo stays Almost, and only an answer the key can't settle is Wrong by it.
+ck("a refused typo stays Almost, live and after a reload",
+   S.markedNow(item, stored).verdict === "almost" && S.settled(item, "yo tabmién", { rejected: true })?.verdict === "almost");
+ck("a line nobody rejected still is", S.markedNow(item, stored).verdict === "almost");
 ck("lineRejected reads the carried map", lineRejected({ [REJECTED]: { [key]: ["yo tabmién"] } }, key, "Yo tabmién!") && !lineRejected({}, key, "yo tabmién"));
 
 // The browser's copy of the deck: field names once, each card a list of values.

@@ -33,7 +33,7 @@
 // grammar and using both in its text, so one weak part holds it back. The
 // 80% line is the owner's to set.
 
-import { countsAsRight } from "./exerciseMarking.js";
+import { countsAsRight } from "./markingKey.js";
 import { DIALOGUE_PREFIX } from "./dialogueRounds.js";
 import { localISODate } from "./studyDay.js";
 

@@ -1,5 +1,6 @@
 // The pure classifiers. No browser, no fixtures — just the rules, stated as
 // the cases that motivated them.
+import { cardOptions } from "../../src/lib/cardMarking.js";
 import { classifyCard } from "../../src/lib/cardTypes.js";
 import { looksMultiSense } from "../../src/lib/multiSense.js";
 import { cleanFrenchPrompt, cleanEnglishPrompt, dropFinalPeriod, firstAnswer, numberedMeanings, spokenAnswer, withMeaning } from "../../src/lib/cardText.js";
@@ -275,9 +276,9 @@ console.log("\n  buildTutorContext — the card on screen, as the student has it
   const after = buildTutorContext({
     question: "why?",
     cards: D,
-    currentCard: { ...enCard, answered: true, result: "wrongArticle", typed: "le colline" },
+    currentCard: { ...enCard, answered: true, result: "wrong", typed: "le colline" },
   });
-  ck("what they typed and how it was marked are sent", after.currentCard.typed === "le colline" && after.currentCard.result === "wrongArticle", JSON.stringify(after.currentCard));
+  ck("what they typed and how it was marked are sent", after.currentCard.typed === "le colline" && after.currentCard.result === "wrong", JSON.stringify(after.currentCard));
 
   // A follow-up with no content words of its own borrows the last question's.
   const follow = buildTutorContext({ question: "and the plural?", previousQuestion: "what about coteau", cards: D });
@@ -392,16 +393,16 @@ console.log("\n  The Spanish tutor");
 
   // An accent counts only where it changes a verb's tense (owner, 2026-10-26),
   // so the tutor must not call "esta" for "está" a mistake, and a card marked
-  // "✗ The accent changes the tense" reaches it with what was typed.
+  // Wrong for one reaches it with what was typed.
   ck("the Spanish tutor knows an accent counts only where it changes the tense",
      /"hablo" for "habló" is marked wrong, "esta" for "está" is not/.test(es.system) && !/marks "esta" for "está"/.test(es.system));
   const accent = text(buildRequestMessages({
     course: "es",
     messages: [{ role: "user", content: "why?" }],
-    context: { currentCard: { prompt: "I spoke", answer: "hablé", answered: true, result: "wrongAccent", typed: "hable" } },
+    context: { currentCard: { prompt: "I spoke", answer: "hablé", answered: true, result: "wrong", typed: "hable" } },
   }).at(-1));
   ck("a card marked wrong for a tense accent reaches the tutor with what was typed",
-     /They typed "hable", which was marked wrong because an accent that changes the verb's tense/.test(accent), accent);
+     /They typed "hable", which was marked wrong/.test(accent), accent);
 
   // "la", "en" and "qué" match every card; "ya" is the word asked about.
   const ES = [
@@ -746,7 +747,9 @@ console.log("\n  marking — Spanish articles and ¿ ¡, French unchanged");
        !ok("Ils n'ont jamais eu des enfants", "Ils n'ont jamais eu d'enfants", ex) && !ok("Je n'ai aucun idée", "Je n'ai aucune idée", ex) &&
        ok("Il ne m'écoute pas", "Il ne m'écoute plus"));
     ck("but accents, capitals and punctuation are still forgiven", ok("je ne vais jamais au cinema.", "Je ne vais jamais au cinéma", ex));
-    ck("the app marks French typed on such a lesson exactly", /drill \|\| \(!spanish && card\.shownDir === "en" && exactFrench\(card\)\)/.test(readFileSync(new URL("../../src/FlashcardApp.jsx", import.meta.url), "utf8")));
+    ck("the app marks French typed on such a lesson exactly", /exactFrench: exactFrench\(card\)/.test(readFileSync(new URL("../../src/FlashcardApp.jsx", import.meta.url), "utf8")) &&
+       cardOptions({ f: "Je ne vais jamais au cinéma", b: "I never go to the cinema", shownDir: "en" }, { course: "fr", exactFrench: true }).options.exact === true &&
+       cardOptions({ f: "Je ne vais jamais au cinéma", b: "I never go to the cinema", shownDir: "fr" }, { course: "fr", exactFrench: true }).options.exact === false);
   }
   // The owner, 2026-11-29: "any card that asks for american should accept
   // either spanish translation".

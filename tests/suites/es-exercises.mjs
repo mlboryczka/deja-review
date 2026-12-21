@@ -371,7 +371,29 @@ const right = first.item.gaps.map((g) => g[0]);
   const s = store();
   asked.length = 0;
   const { status, json } = await handleExerciseRequest({ body: { action: "answer", key: key1, typed: ["zzz"] }, user, store: s, apiKey: () => ({ error: "Connect", code: "byok_required", status: 402 }), ask: ask({ verdict: "right", note: "", correct: "" }) });
-  ck("no key: nothing asked, nothing kept, and the page is told to connect one", status === 402 && json.code === "byok_required" && asked.length === 0 && s.rows.length === 0);
+  ck("no Claude account: nobody asked, Almost with the key's answer under it, and kept as the key's (owner, 2026-12-21)",
+     status === 200 && asked.length === 0 && json.answer.verdict === "almost" && /isn't connected/.test(json.answer.note) && !!json.answer.correct &&
+     s.rows.length === 1 && s.rows[0].marked_by === "key" && s.rows[0].rule === "no_account", JSON.stringify(json));
+  const locked = store();
+  const refused = await handleExerciseRequest({ body: { action: "answer", key: key1, typed: ["zzz"] }, user, store: locked, apiKey: () => ({ error: "Can't read your key", code: "key_unreadable", status: 500 }), ask: ask(null) });
+  ck("any other trouble with the key is still said, and nothing is kept", refused.status === 500 && refused.json.code === "key_unreadable" && locked.rows.length === 0);
+}
+{
+  // Claude's verdict on an answer is used again when the same answer is typed.
+  const kept = [];
+  const s = { ...store(), async markedBefore(key, version) { return { rows: kept.filter((r) => r.item_key === key && r.prompt_version === version) }; } };
+  const send = (who, typed, reply) => handleExerciseRequest({ body: { action: "answer", key: key1, typed: [typed] }, user: { id: who }, store: s, apiKey: who === "u-3" ? null : () => ({ key: "sk-ant-test" }), ask: ask(reply) });
+  asked.length = 0;
+  await send("u-1", "zzz", { verdict: "wrong", rule: "made_up_form", note: "There is no 'zzz'.", correct: "soy" });
+  kept.push(s.rows[0]);
+  ck("Claude's rule is kept with its verdict", s.rows[0].rule === "made_up_form" && asked.length === 1, JSON.stringify(s.rows[0]));
+  const again = await send("u-2", "Zzz ", null);
+  ck("the same answer from anyone gets the same verdict and note, with nobody asked",
+     asked.length === 1 && again.json.answer.verdict === "wrong" && again.json.answer.note === "There is no 'zzz'." && again.json.answer.markedBy === "claude" && s.rows[1].rule === "made_up_form");
+  const free = await send("u-3", "zzz", null);
+  ck("  even from a student with no Claude account", free.json.answer.verdict === "wrong" && asked.length === 1);
+  await send("u-2", "zzx", { verdict: "wrong", rule: "none", note: "n", correct: "soy" });
+  ck("another answer is asked about, and a rule Claude doesn't name is left out", asked.length === 2 && !("rule" in s.rows.at(-1)));
 }
 {
   const s = store();
@@ -462,7 +484,7 @@ const right = first.item.gaps.map((g) => g[0]);
   const again = await handleExerciseRequest({ body: { action: "answer", key: k, typed: "Después me baño, lavo los dientes, me maquillo y me visto." }, user, store: st, apiKey: null, ask: ask(null) });
   ck("an accepted answer is right from then on, by the key, with no call and no key", again.status === 200 && again.json.answer.verdict === "right" && again.json.answer.markedBy === "key" && asked.length === 0);
   const other = await handleExerciseRequest({ body: { action: "answer", key: k, typed: "Después me baño, lavo los dientes, me maquillo y me visto." }, user: { id: "u-2" }, store: st, apiKey: null, ask: ask(null) });
-  ck("only for the student who had it accepted: another student sending the same line is not let through", other.status === 402);
+  ck("only for the student who had it accepted: another student sending the same line, with no Claude account, gets Almost", other.json.answer.verdict === "almost", JSON.stringify(other.json));
   // The real store reads with the service key, so its own user filter is the
   // only thing keeping one student's acceptance from counting for another.
   {

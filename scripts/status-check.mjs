@@ -342,7 +342,7 @@ if (args.includes("--everyone")) {
     ["answers", "Claude's marking of typed answers"],
     ["notes", "Claude reading class notes into cards"],
     ["repeats", "Claude judging whether two look-alike cards are the same card"],
-    ["marks", "The app's marking of your Spanish exercises, dialogues and class sentences"],
+    ["marks", "The app's marking of your exercises, dialogues, class sentences and flashcards"],
   ]) {
     const e = evals[kind] || {};
     const last = e.latest ? `last tested ${e.latest.ran_at.slice(0, 10)} (version ${e.latest.version}, ${e.latest.passed} of ${e.latest.cases} right every time)` : "not tested yet";
@@ -523,7 +523,7 @@ console.log(statusText(report));
 process.exit(report.ok ? 0 : 1);
 
 // The marking test's counts for each language (since 2026-12-01 it tests
-// French answers too), then for each of the three.
+// French answers too), then for each of the four.
 function marksByLanguage(byCourse) {
   return [["es", "Spanish"], ["fr", "French"]].map(([k, name]) => {
     const c = byCourse[k] || {};
@@ -531,15 +531,15 @@ function marksByLanguage(byCourse) {
   }).join("\n");
 }
 
-// The marking test's counts for each of the three, in words
+// The marking test's counts for each of the four, in words
 // (api/_lib/markingChecks.js).
 function marksLines(bySource) {
-  const name = { exercises: "Exercises answers you disputed", dialogues: "Dialogues sentences you disputed", class: "Class sentences you decided" };
+  const name = { exercises: "Exercises answers you disputed", dialogues: "Dialogues sentences you disputed", class: "Class sentences you decided", cards: "Flashcard answers you disputed" };
   return Object.entries(name).map(([k, label]) => {
     const s = bySource[k] || {};
     if (!s.cases) return `  ${label}: none to test.`;
     return `  ${label}: ${s.cases}, marked as you counted them every time on ${s.every}; ` +
-      `${s.rightMarkedDown} you counted Right marked Wrong or Almost, ${s.wrongMarkedRight} you counted Wrong marked Right` +
+      `${s.rightMarkedDown} you counted Right marked Wrong, ${s.rightMarkedAlmost || 0} marked Almost (which counts as right), ${s.wrongMarkedRight} you counted Wrong marked Right or Almost` +
       `${s.sometimes ? `, ${s.sometimes} marked differently from one try to the next` : ""}.`;
   }).join("\n");
 }

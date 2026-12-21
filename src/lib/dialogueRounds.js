@@ -20,7 +20,7 @@
 // Pure, plain JS: the page imports it, and so do the tests.
 
 import { localISODate } from "./studyDay.js";
-import { countsAsRight } from "./exerciseMarking.js";
+import { countsAsRight } from "./markingKey.js";
 
 // A dialogue's answers are kept under keys starting with this, so they can't
 // be mistaken for an exercise's: "dialogo-leccion12-1/1/5".

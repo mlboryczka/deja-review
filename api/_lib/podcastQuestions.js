@@ -28,8 +28,8 @@
 // and, on the test app, for the accounts named in src/lib/testApp.js. Claude says which of the
 // passage's ideas the answer holds. Meaning counts, wording doesn't: the
 // owner wants a gist answered in the student's own words to count, and a
-// wrong meaning to count as missed. The verdict ("Got it" / "Partly" /
-// "Missed") is worked out from the ideas on the server (readMark below), so
+// wrong meaning to count as missed. The verdict ("Right" / "Partly" /
+// "Wrong") is worked out from the ideas on the server (readMark below), so
 // the pill and the sentence under it can never disagree.
 //
 // Both calls are the house structured-output call for claude-opus-5-5

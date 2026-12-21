@@ -73,7 +73,7 @@
 // as scoreTest already counted a section with no questions.
 
 import { directionsOf, isTwoWay } from "./directions.js";
-import { countsAsRight, kindOf, findItem } from "./exerciseMarking.js";
+import { countsAsRight, kindOf, findItem } from "./markingKey.js";
 import { LEARNED_AT } from "./lessonMastery.js";
 
 export const TESTS_KEY = "es_lesson_tests";

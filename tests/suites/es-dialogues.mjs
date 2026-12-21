@@ -337,7 +337,8 @@ const key = itemKey(d.id, 1, at);
 {
   const s = store();
   const { status, json } = await handleExerciseRequest({ body: { action: "answer", key, typed: "No sé" }, user, store: s, apiKey: () => ({ error: "Connect", code: "byok_required", status: 402 }), ask: ask(null) });
-  ck("with no key to pay for Claude, it's said, and nothing is kept", status === 402 && json.code === "byok_required" && s.rows.length === 0);
+  ck("with no Claude account of their own the answer is Almost, says so, and is kept (owner, 2026-12-21)",
+     status === 200 && json.answer.verdict === "almost" && /isn't connected/.test(json.answer.note) && json.answer.correct === "" + (findItem(DIALOGUES_BY_ID, key)?.item.answer ?? "") && s.rows.length === 1 && s.rows[0].marked_by === "key" && s.rows[0].rule === "no_account", JSON.stringify(json));
 }
 {
   const { status, json } = await handleExerciseRequest({ body: { action: "answer", key: `${DIALOGUE_PREFIX}leccion8-anexo/1/1`, typed: "x" }, user, store: store(), apiKey: () => ({ key: "k" }), ask: ask(null) });

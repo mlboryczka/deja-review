@@ -162,7 +162,7 @@ console.log("\n  an accepted dispute is recorded as right");
   await t.click("Type answer"); await t.wait();
   await t.page.fill("input[placeholder^='Type ']", "zzzz");
   await t.click("Check"); await t.wait(500);
-  ck("the typed answer is marked wrong first", await t.has(/You wrote: zzzz/));
+  ck("the typed answer is marked wrong first", await t.has(/you wrote: zzzz/));
   await t.click("My answer should be accepted"); await t.wait(800);
   ck("the dispute is accepted", await t.has(/Accepted/));
   await t.click("Continue →"); await t.wait(600);
@@ -187,7 +187,7 @@ console.log("\n  Why? under a miss shows the reason under the answer, not the tu
   await t.click("Type answer"); await t.wait();
   await t.page.fill("input[placeholder^='Type ']", "zzzz");
   await t.click("Check"); await t.wait(500);
-  ck("the typed answer is marked wrong", await t.has(/You wrote: zzzz/));
+  ck("the typed answer is marked wrong", await t.has(/you wrote: zzzz/));
   await t.click("Why?"); await t.wait(100);
   ck("while Claude answers, the card says so", await t.has(/Claude is working out why/));
   await t.page.waitForSelector("[data-card-why-reason='shown']", { timeout: 5000 }).catch(() => {});
@@ -200,6 +200,75 @@ console.log("\n  Why? under a miss shows the reason under the answer, not the tu
   ck("and asking records no answer", t.grades().length === 0, JSON.stringify(t.grades()));
   await t.click("Continue →"); await t.wait(600);
   ck("the next card starts without the reason", !(await t.has(/Why: /)) && !(await t.page.$("[data-card-why-reason]")));
+  await t.browser.close();
+}
+
+// A near miss the page's key can't settle is marked by the server, which asks
+// Claude when it has to (owner, 2026-12-21; api/_lib/cardMark.js).
+console.log("\n  a near miss is sent to be marked, and the card waits for the verdict");
+{
+  const deck = frenchSideDeck(4);
+  const t = await open({ rows: deck });
+  const asked = [], kept = [];
+  let answer = null, wait = 500;
+  const counted = [];
+  await t.page.route("**/rest/v1/card_answers*", async (r) => {
+    const m = r.request().method();
+    if (m === "OPTIONS") return r.fulfill({ status: 200, headers: { ...CORS, "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
+    if (m === "POST") { kept.push(JSON.parse(r.request().postData() || "{}")); return r.fulfill({ status: 201, headers: CORS, body: "" }); }
+    counted.push(decodeURIComponent(r.request().url()));
+    return r.fulfill({ status: 200, headers: { ...CORS, "access-control-expose-headers": "content-range", "content-range": "0-0/1" }, body: "" });
+  });
+  await t.page.route("**/api/review-answer", async (r) => {
+    asked.push(JSON.parse(r.request().postData() || "{}"));
+    await new Promise((res) => setTimeout(res, wait));
+    await (answer ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ answer, saved: true }) })
+      : r.fulfill({ status: 529, contentType: "application/json", body: JSON.stringify({ error: "Claude is busy right now. Try again in a minute." }) })).catch(() => {});
+  });
+  await t.click("Type answer"); await t.wait();
+  const input = "input[placeholder^='Type ']";
+  const row = await rowOnScreen(t.page, deck);
+  // Each answer with two letters swapped: no other word, but only the server's
+  // lists can say so.
+  const SWAPPED = { "a hill": "a hlil", "the window": "the widnow", slowly: "slolwy", "the noise": "the nosie" };
+  const off = SWAPPED[row.back];
+  await t.page.fill(input, off);
+  await t.click("Check"); await t.wait(150);
+  ck("the card says it is being marked, and shows no verdict yet", await t.has(/Claude is marking your answer/) && await t.has(/Checking…/) && !(await t.has(/Continue →/)));
+  await t.page.waitForSelector("[data-card-check-error]", { timeout: 5000 }).catch(() => {});
+  ck("when it can't be marked, the card says why and keeps what was typed", await t.has(/Claude is busy right now/) && (await t.page.inputValue(input)) === off);
+  ck("  with nothing recorded", t.grades().length === 0 && kept.length === 0);
+  answer = { verdict: "almost", rule: "misspelling", note: "Two letters are swapped.", correct: row.back, markedBy: "claude" };
+  await t.click("Check");
+  await t.page.waitForFunction(() => /Continue →/.test(document.body.innerText), null, { timeout: 5000 }).catch(() => {});
+  ck("trying again brings the verdict: Almost", (await t.result()).startsWith("✓ Almost"), await t.result());
+  const q = asked.at(-1)?.cardMark;
+  ck("the server is told the card, its answers and what was typed", q?.typed === off && q.lang === "en" && q.course === "fr" && q.correct === row.back && q.french === row.front && q.direction === "fr", JSON.stringify(q));
+  await t.click("Why?"); await t.wait(100);
+  ck("Why? shows the marking's own reason at once, asking nobody", await t.has(/Why: Two letters are swapped\./) && asked.length === 2, String(asked.length));
+  await t.click("Continue →"); await t.wait(600);
+  ck("Almost is recorded as right", JSON.stringify(t.grades()) === "[true]", JSON.stringify(t.grades()));
+
+  // An answer the key settles is marked at once and kept by the page.
+  const second = await rowOnScreen(t.page, deck);
+  await t.page.fill(input, second.back);
+  await t.click("Check"); await t.wait(300);
+  ck("an answer the key has is Right at once, and kept with its verdict", (await t.result()) === "✓ Right" && asked.length === 2 && kept.length === 1 && kept[0].verdict === "right" && kept[0].marked_by === "key" && kept[0].typed === second.back, JSON.stringify(kept));
+  await t.click("Continue →"); await t.wait(600);
+
+  // Leaving the card while its answer is being marked.
+  wait = 900;
+  const third = await rowOnScreen(t.page, deck);
+  await t.page.fill(input, SWAPPED[third.back]);
+  await t.click("Check"); await t.wait(150);
+  await t.click("Previous card"); await t.wait(1500);
+  ck("a verdict that comes back after the card is left marks nothing", (await rowOnScreen(t.page, deck))?.id !== third.id && !(await t.has(/✓ Almost/)) && t.grades().length === 2, `${await t.result()} ${JSON.stringify(t.grades())}`);
+
+  await gotoStats(t.page);
+  await t.page.waitForSelector("[data-stats-almost]", { timeout: 8000 }).catch(() => {});
+  const said = await t.page.evaluate(() => document.querySelector("[data-stats-almost]")?.innerText || "");
+  ck("Stats says how many of today's flashcard answers were Almost", said === "1 flashcard answer was Almost", said);
+  ck("  counting this course's Almosts since the day began", /course=eq\.fr/.test(counted[0]) && /verdict=eq\.almost/.test(counted[0]) && /answered_at=gte\./.test(counted[0]), counted[0]);
   await t.browser.close();
 }
 
@@ -247,7 +316,7 @@ console.log("\n  a typed answer is never thrown away");
   const box = await cardBox(t.page);
   await t.page.mouse.click(box.centreX, Math.round((box.top + box.bottom) / 2));
   await t.wait(600);
-  ck("tapping the card with an answer typed checks that answer", await t.has(/You wrote: zzzz/));
+  ck("tapping the card with an answer typed checks that answer", await t.has(/you wrote: zzzz/));
   await t.browser.close();
 }
 
@@ -499,7 +568,7 @@ console.log("\n  moving on while the check runs: the answer stays wrong, and no 
   const second = await rowOnScreen(t.page, deck);
   await t.wait(2800); // the check comes back, accepting
   await t.typeCheck("qqqq");
-  ck("the next card's wrong answer shows as wrong, with nothing about the last one", /✗ You wrote: qqqq/.test(await t.result()) && !(await t.has(/Accepted/)),
+  ck("the next card's wrong answer shows as wrong, with nothing about the last one", /✗ Wrong — you wrote: qqqq/.test(await t.result()) && !(await t.has(/Accepted/)),
      `"${await t.result()}"`);
   await t.click("Continue →"); await t.wait(500);
   ck("the card moved on from is saved as wrong", JSON.stringify(writesFor(t, first.id)) === "[false]" && recordsFor(t, first.id).every((b) => b.correct === false),
@@ -518,7 +587,7 @@ console.log("\n  Previous card while the check runs: the card gone back to is le
   await t.click("My answer should be accepted"); await t.wait(200);
   await t.click("Previous card"); await t.wait(2800);
   await t.typeCheck("xxxx");
-  ck("the wrong answer there shows as wrong", /✗ You wrote: xxxx/.test(await t.result()) && !(await t.has(/Accepted/)), `"${await t.result()}"`);
+  ck("the wrong answer there shows as wrong", /✗ Wrong — you wrote: xxxx/.test(await t.result()) && !(await t.has(/Accepted/)), `"${await t.result()}"`);
   await t.click("Continue →"); await t.wait(500);
   ck("and stays saved as wrong", JSON.stringify(writesFor(t, first.id)) === "[false]", JSON.stringify(writesFor(t, first.id)));
   await t.browser.close();

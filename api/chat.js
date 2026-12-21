@@ -652,11 +652,8 @@ const clip = (v) => String(v ?? "").trim().slice(0, 200);
 
 const RESULT_TEXT = {
   wrong: "was marked wrong",
-  wrongArticle: "has the right word with the wrong article",
-  // Spanish: "✗ The accent changes the tense" on the card.
-  wrongAccent: "was marked wrong because an accent that changes the verb's tense is missing or misplaced",
-  close: "was accepted as close enough",
-  correct: "was marked correct",
+  close: "was marked Almost: right but for small slips, so it counts as right",
+  correct: "was marked right",
   accepted: "was marked wrong at first, then accepted on review, so it counts as right",
 };
 

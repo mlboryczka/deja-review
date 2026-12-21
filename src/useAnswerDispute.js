@@ -43,5 +43,6 @@ export function acceptedLine(state, answer) {
   const how = state?.missing ? "missing" : state && state.kept === false ? "unkept" : answer?.accepted;
   if (how === "missing") return "Accepted for now, but not kept: the database needs one update (migration_027).";
   if (how === "unkept") return "Accepted for now, but it couldn’t be kept. Try again later.";
+  if (answer?.verdict === "almost") return "This answer counts as right. It stays Almost because of its spelling.";
   return "This answer will be accepted from now on.";
 }

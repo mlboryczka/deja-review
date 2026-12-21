@@ -10,7 +10,7 @@
 // `id` is what its answers are kept under, `lesson` the lesson it belongs to.
 
 import { TITLES } from "./titles.js";
-import { plain } from "../../../lib/exerciseMarking.js";
+import { plain } from "../../../lib/markingKey.js";
 import { DIALOGUE_TEXTS } from "./dialogueTexts.js";
 import { DIALOGUE_PREFIX } from "../../../lib/dialogueRounds.js";
 

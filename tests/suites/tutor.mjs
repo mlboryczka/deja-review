@@ -454,9 +454,9 @@ if (!enCard) {
   await enableTypeMode(page);
   await page.fill("input[placeholder^='Type ']", "zzzz");
   await page.keyboard.press("Enter");
-  await page.waitForFunction(() => /You wrote: zzzz/.test(document.body.innerText), null, { timeout: 8000 }).catch(() => {});
+  await page.waitForFunction(() => /you wrote: zzzz/.test(document.body.innerText), null, { timeout: 8000 }).catch(() => {});
   const removedPrompt = (await chip()).trim();
-  ck("a wrong answer typed for the card on screen shows", await page.evaluate(() => /You wrote: zzzz/.test(document.body.innerText)), removedPrompt);
+  ck("a wrong answer typed for the card on screen shows", await page.evaluate(() => /you wrote: zzzz/.test(document.body.innerText)), removedPrompt);
   await page.fill("[data-tutor-panel] textarea", REMOVE_ASK);
   await page.click("button:text-is('Send')");
   await page.waitForSelector("[data-edit-kind='remove'][data-edit-status='done']", { timeout: 8000 }).catch(() => {});
@@ -472,7 +472,7 @@ if (!enCard) {
   ck("the next card takes its place", nextPrompt && nextPrompt !== removedPrompt, `${removedPrompt} → ${nextPrompt}`);
   ck(
     "and comes up unanswered, without the answer typed for the card removed",
-    !(await page.evaluate(() => /You wrote: zzzz/.test(document.body.innerText))) &&
+    !(await page.evaluate(() => /you wrote: zzzz/.test(document.body.innerText))) &&
       (await page.inputValue("input[placeholder^='Type ']").catch(() => "missing")) === "",
     await page.inputValue("input[placeholder^='Type ']").catch(() => "no answer box")
   );

@@ -1,5 +1,5 @@
 // Spanish words that answer for each other when Spanish is typed on a card
-// or in a lesson's test (markTypedAnswer in src/FlashcardApp.jsx).
+// or in a lesson's test (cardQuestion in src/FlashcardApp.jsx).
 //
 // "American": the lessons teach estadounidense, the RAE's recommended word
 // for someone from the United States, and Laura's class notes use americano

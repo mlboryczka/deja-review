@@ -31,7 +31,7 @@ import {
 //     Give the idea in English." (gist) or "Translate into English."
 //   • Listen plays RFI's recording, not the browser's voice: from 3 s before
 //     the passage to 2 s after it (src/lib/podcastProgress.js listenWindow).
-//   • Claude marks each answer: Got it, Partly or Missed, says what was caught
+//   • Claude marks each answer: Right, Partly or Wrong, says what was caught
 //     and what was missed, then "A good answer: …" and the passage's key
 //     phrases highlighted, each with "Add to my cards".
 //   • An answered passage is done, whatever Claude's verdict: nothing comes
@@ -100,7 +100,7 @@ const INSTRUCTION = {
   gist: "What’s being said here? Give the idea in English.",
   translate: "Translate into English.",
 };
-const VERDICT_LABEL = { got: "Got it", partly: "Partly", missed: "Missed" };
+const VERDICT_LABEL = { got: "Right", partly: "Partly", missed: "Wrong" };
 
 // Episodes already opened, with their transcripts: shared data (every student
 // reads the same episode), kept so going back to one is instant.

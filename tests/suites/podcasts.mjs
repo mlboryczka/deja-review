@@ -591,7 +591,7 @@ await page.waitForSelector("[data-episode-page='e1'] [data-passage]", { timeout:
   ck("the passage missed four days ago stays answered, its come-back date ignored", oldState === "missed", oldState);
   ck("with no answer box", !(await page.$(`[data-passage='${old.key}'] [data-passage-answer]`)));
   const oldFb = await text(page, `[data-passage='${old.key}'] [data-passage-feedback]`);
-  ck("and its marking still shown: a gist missed says what the passage says", oldFb.startsWith("Missed") && oldFb.includes(`The passage says ${old.ideas.join(" and ")}.`), oldFb);
+  ck("and its marking still shown: a gist missed says what the passage says", oldFb.startsWith("Wrong") && oldFb.includes(`The passage says ${old.ideas.join(" and ")}.`), oldFb);
   const instr = await page.$$eval("[data-passage] [data-passage-instruction]", (els) => els.map((e) => e.innerText.trim()));
   ck("each passage says what to do", instr.every((t) => /^(What’s being said here\? Give the idea in English\.|Translate into English\.)$/.test(t)), instr.join(" / "));
   const nums = await page.$$eval("[data-passage] [data-passage-number]", (els) => els.map((e) => e.innerText.trim()));
@@ -824,7 +824,7 @@ console.log("\n  Add to my cards");
   await page.waitForSelector(`[data-passage='${p.key}'] [data-passage-verdict]`, { timeout: 8000 });
   ck("Ctrl+Enter checks an answer too", S.log.api.filter((b) => b.action === "mark").length === marks + 1);
   const fb = await text(page, `[data-passage='${p.key}'] [data-passage-feedback]`);
-  ck("a translation got says which words were got", fb.startsWith("Got it") && p.ideas.every((i) => fb.includes(i)), fb);
+  ck("a translation got says which words were got", fb.startsWith("Right") && p.ideas.every((i) => fb.includes(i)), fb);
   const have = await text(page, `[data-passage='${p.key}'] [data-key-phrase='${haveRow.front}'] [data-add-to-cards]`);
   ck(`a phrase already in the deck (“${haveRow.front}”) says “In your deck”`, have === "In your deck", have);
   const gone = await text(page, `[data-passage='${p.key}'] [data-key-phrase='${REMOVED.front}'] [data-add-to-cards]`);

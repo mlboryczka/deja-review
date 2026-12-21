@@ -414,6 +414,10 @@ function TestCards({ lessonId, test, cards, testCards, entries = test.cards, dea
   const [dispute, setDispute] = useState(null); // null | { state: "asking" | "rejected" | "error", reasoning?, error? }
   const [typed, setTyped] = useState("");
   const [going, setGoing] = useState(false); // answering: the next box takes the cursor
+  const [checking, setChecking] = useState(false); // Claude is marking the answer
+  const [problem, setProblem] = useState(""); // why it couldn't be marked
+  const [why, setWhy] = useState(false); // the marking's reason, shown when asked for
+  const here = useRef(null);
   const inputRef = useRef(null);
   const nextRef = useRef(null);
 
@@ -435,15 +439,30 @@ function TestCards({ lessonId, test, cards, testCards, entries = test.cards, dea
     (shown ? nextRef : inputRef).current?.focus({ preventScroll: true });
   }, [going, shown, entry?.k]);
 
+  // The card on screen, so that a verdict that comes back late marks no other.
+  here.current = entry?.k ?? null;
   if (!asked.length) return null;
   if (!card) {
     return <p style={S.note} data-test-cards-done>{`All ${plural(asked.length, "card", "cards")} asked here are answered.`}</p>;
   }
   const p = testCards.promptOf(card, dir);
-  const check = (giveUp = false) => {
-    if (!giveUp && !typed.trim()) return;
-    const { result, got } = giveUp ? { result: "revealed", got: false } : testCards.mark(card, dir, typed);
-    setShown({ k: entry.k, result, typed: typed.trim(), got, accepted: false });
+  const check = async (giveUp = false) => {
+    if (checking || (!giveUp && !typed.trim())) return;
+    setProblem("");
+    let marked = { result: "revealed", got: false };
+    if (!giveUp) {
+      // At once when the key settles it; otherwise Claude's verdict, awaited.
+      marked = testCards.mark(card, dir, typed);
+      if (marked instanceof Promise) {
+        const asked = entry.k;
+        setChecking(true);
+        try { marked = await marked; } catch (e) { marked = null; if (here.current === asked) setProblem(e?.message || "Couldn’t mark that just now. Try again."); }
+        setChecking(false);
+        if (!marked || here.current !== asked) return;
+      }
+    }
+    setShown({ k: entry.k, result: marked.result, note: marked.note || "", rule: marked.rule || null, typed: typed.trim(), got: marked.got, accepted: false });
+    setWhy(false);
     setDispute(null);
     setGoing(true);
   };
@@ -478,29 +497,37 @@ function TestCards({ lessonId, test, cards, testCards, entries = test.cards, dea
               ref={inputRef}
               style={S.cardInput}
               value={typed}
-              onChange={(e) => setTyped(e.target.value)}
+              readOnly={checking}
+              onChange={(e) => { setTyped(e.target.value); setProblem(""); }}
               onKeyDown={(e) => { if (isSendingEnter(e)) { e.preventDefault(); check(); } }}
               onFocus={() => setGoing(true)}
               placeholder={`Type ${p.lang}…`}
               autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
               data-test-card-input
             />
-            <button type="button" style={{ ...S.primary, ...(typed.trim() ? null : S.off) }} disabled={!typed.trim()} onClick={() => check()} data-test-card-check>Check</button>
+            <button type="button" style={{ ...S.primary, ...(typed.trim() ? null : S.off) }} disabled={!typed.trim() || checking} onClick={() => check()} data-test-card-check>{checking ? "Checking…" : "Check"}</button>
           </div>
-          <button type="button" style={{ ...S.link, marginTop: 10 }} onClick={() => check(true)} data-test-card-dontknow>I don't know</button>
+          {checking
+            ? <div style={{ marginTop: 10, fontSize: 13, color: T.color.onSurfaceVariant }} role="status">Claude is marking your answer…</div>
+            : <button type="button" style={{ ...S.link, marginTop: 10 }} onClick={() => check(true)} data-test-card-dontknow>I don't know</button>}
+          {problem && <div style={{ marginTop: 8, fontSize: 13, color: RED }} role="alert" data-test-card-problem>{problem}</div>}
         </>
       ) : (
         <>
           <div style={{ ...S.verdict, color: ok ? GREEN : RED }} data-test-card-verdict={shown.accepted ? "accepted" : shown.result}>
             {shown.accepted && `✓ Accepted — you wrote: ${shown.typed}`}
-            {!shown.accepted && shown.result === "correct" && "✓ Correct!"}
-            {!shown.accepted && shown.result === "close" && `✓ Close enough — you wrote: ${shown.typed}`}
-            {!shown.accepted && shown.result === "wrongArticle" && `✗ Wrong article — you wrote: ${shown.typed}`}
-            {!shown.accepted && shown.result === "wrongAccent" && `✗ The accent changes the tense — you wrote: ${shown.typed}`}
-            {!shown.accepted && shown.result === "wrong" && `✗ You wrote: ${shown.typed}`}
+            {!shown.accepted && shown.result === "correct" && "✓ Right"}
+            {!shown.accepted && shown.result === "close" && `✓ Almost — you wrote: ${shown.typed}`}
+            {!shown.accepted && shown.result === "wrong" && `✗ Wrong — you wrote: ${shown.typed}`}
             {shown.result === "revealed" && "Not answered"}
           </div>
           <div style={S.cardBack}>{`Answer: ${p.back}`}</div>
+          {shown.note && shown.result !== "correct" && (
+            <div style={{ marginTop: 8, fontSize: 13, lineHeight: 1.5 }}>
+              {why ? <span data-test-card-reason><b>Why:</b> {shown.note}</span>
+                : <button type="button" style={S.link} onClick={() => setWhy(true)} data-test-card-why>Why?</button>}
+            </div>
+          )}
           {!ok && shown.result !== "revealed" && (
             <div style={{ marginTop: 8, fontSize: 13 }} data-test-card-dispute={dispute?.state || "none"}>
               {!dispute && <button type="button" style={S.link} onClick={() => askAccept(false)} data-test-card-accept>My answer should be accepted</button>}

@@ -502,7 +502,10 @@ suite needs and sends nothing outside the machine.
     house.", "quieres" stays Wrong. Another form of the verb is still Wrong
     by the key. "LA" for Los Ángeles is Right by the key, after the owner's
     Accept anyway.
-  - The counts are kept apart for Exercises, Dialogues and class sentences.
+  - The counts are kept apart for Exercises, Dialogues, Flashcards and class
+    sentences. Flashcards joined on 2026-12-21, French and Spanish, from the
+    owner's disputes on cards. An Almost agrees with the owner's "right", and
+    is counted. A refusal of an answer already marked Almost is no call.
   - Nothing is asked or kept before `migration_037`.
   - The red dot shows only for a case that passed before a change to the
     marking, and the case is named in plain words.
@@ -622,7 +625,7 @@ suite needs and sends nothing outside the machine.
   - Claude's passages are checked against the transcript. They are keyed by
     their own French and kept in the episode's order. There are never more
     than `MAX_PASSAGES` of them.
-  - The verdict is "Got it" only when every idea was caught.
+  - The verdict is "Right" only when every idea was caught.
   - No answer is given a come-back date, whatever its verdict.
   - An answer is saved for its own student only.
   - A reply that can't be read saves nothing.
@@ -849,11 +852,24 @@ suite needs and sends nothing outside the machine.
     `exercise_disputes`. A request with no course is treated as Spanish.
   - The Spanish marking still marks as before. `src/lib/exerciseMarking.js`
     builds the marking for both languages.
-- `near-words` tests that the two lists of words one letter apart are what
-  the lessons give today (2026-12-19). A word that is one letter away from
-  another word of the course, such as "buen" beside "bien", may be the wrong
-  word and not a slip, so the answer key leaves it to Claude. If this suite
-  fails after a lesson changes, run `node scripts/near-words.mjs`.
+- `card-marking` tests how a typed flashcard answer is marked (2026-12-21):
+  `src/lib/markingRules.js`, `src/lib/cardMarking.js`,
+  `src/lib/cardAnswers.js` and `api/_lib/cardMark.js`, with a stand-in for
+  Claude and for the database.
+  - Every ruling of the owner's on a card is a case.
+  - The key settles what it can, and only a near miss goes to Claude.
+  - The server tries the full word lists, the owner's decisions and an
+    earlier verdict before it asks Claude.
+  - A student without a Claude account gets Almost.
+  - `migration_042` runs twice on a throwaway Postgres database. A student
+    can't write a verdict in Claude's name or read another student's answers.
+- `near-words` tests that the lists of real words one letter from the
+  course's words cover what the lessons have today (2026-12-19, and full word
+  lists since 2026-12-21). A word that is one letter away from another word,
+  such as "buen" beside "bien", may be the wrong word and not a slip, so the
+  answer key leaves it to Claude. If this suite fails after a lesson changes,
+  run `node scripts/near-words.mjs` on a Mac: the lists come from the Mac's
+  own spelling dictionaries.
 - `fr-lesson-test` tests a French lesson's test, and French Stats by part
   (2026-12-01). The owner asked for French and Spanish with "the same
   components at the same level of completion, same evaluation frameworks".
@@ -1377,7 +1393,7 @@ The second group writes files in the repository and touches no database.
 
 | Script | What it does |
 |---|---|
-| `near-words.mjs` | It writes `src/data/lessons/es/nearWords.js` and `src/data/exercises/fr/nearWords.js`. For every word of the exercises' and dialogues' answers, they list the course's other words one letter away. Run it again when the lessons, the exercises or the dialogues change, or the `near-words` suite fails. |
+| `near-words.mjs` | It writes `src/data/lessons/es/nearWords.js` and `src/data/exercises/fr/nearWords.js`. For every word of the exercises' and dialogues' answers, they list the other real words one letter away. It also writes the same lists for the cards' words, in `src/data/lessons/cardWords/`. It runs only on a Mac, with the Mac's own spelling dictionaries (`scripts/real-words.swift`), and takes 10–15 minutes. Run it again when the lessons, the exercises or the dialogues change, or the `near-words` suite fails. |
 | `release-lesson-cards.mjs` | It records new lesson cards in `tests/released-lesson-cards.json`. Run it after adding lesson cards, or the `logic` suite fails. |
 | `es-dialogues.mjs` | It writes `src/data/exercises/es/dialogueTexts.js`: each Spanish lesson's text with the sheet's own English, sentence by sentence, for the Dialogues module. It reads the lesson sheets' HTML, which is kept outside the repository, by default in the main checkout's `.claude/spanish-lessons/source`. It stops when the two sides of a line don't come out with the same number of sentences. |
 | `es-exercise-texts.mjs` | It writes `src/data/exercises/es/texts.js`: each Spanish lesson's text, for the tutor and for Claude when it marks a question about the text. It reads the same lesson sheets. |

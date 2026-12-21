@@ -52,6 +52,7 @@ import { DIALOGUES_BY_ID as FR_DIALOGUES_BY_ID } from "../../src/data/exercises/
 import { LESSON_TEXTS as FR_LESSON_TEXTS } from "../../src/data/exercises/fr/texts.js";
 import { aboutTheText, lessonTextOf, findItem, kindOf, hintLevels, plain, VERDICTS, SPANISH_MARKING } from "../../src/lib/exerciseMarking.js";
 import { FRENCH_MARKING } from "../../src/lib/frenchMarking.js";
+import { rulesText, RULE_IDS } from "../../src/lib/markingRules.js";
 import { UnreadableReply } from "./podcastQuestions.js";
 import { claudeError } from "./podcasts.js";
 import { missingTable } from "../../src/lib/dealLog.js"; // migration_022 missing
@@ -78,18 +79,13 @@ You are given the lesson, the exercise's instruction in Spanish and in English, 
 Verdicts:
 - 'right': correct Spanish (or correct English, where the item asks for English) that does exactly what the item and the instruction ask: the right verb, tense, person and form, and the right meaning. A wording different from the key's is right whenever a Latin American Spanish teacher would accept it. Judge by the English the learner is shown: a correct Spanish translation of those English words is right, even where the key's wording or the lesson's text fits the conversation better ('Veo' for 'I see', where the text says 'Ya veo'). For free writing, any correct sentence that does what is asked is right, whatever it is about.
 - ${EITHER_YOU_RULE}
-- 'almost': with its slips corrected, the answer would be 'right'. Any number of slips is still 'almost'. A slip is one of these:
-  - A typo: a word of three letters or more off by one letter (one wrong, missing, extra or swapped letter) where the right word is plainly meant ('dabe' for 'debe', 'elle' for 'ella', 'caminaro' for 'caminaron', 'escribaieron' for 'escribieron'). A word off by one letter is no typo when the word it makes is another real word that says something else: another form of the verb, a made-up verb form from a wrong stem or ending, or a word of another gender, number or distance. Those are 'wrong' (below).
-  - One word written as two, or two as one ('por que' for 'porque', 'aveces' for 'a veces').
-- Any other missing or wrong accent, and a missing ñ, is no slip at all: the answer is 'right' if it is otherwise right ('estan' for 'están', 'esta' for the verb 'está', 'tu' for 'tú', 'como' for 'cómo', 'manana' for 'mañana'). But an accent that changes a verb's tense or person is never forgiven: see 'wrong'.
-- 'wrong': anything else: a different word, including a different one- or two-letter word ('me' for 'se', 'de' for 'en'), a word left out or added, a word off by more than one letter, which isn't two slips ('suena' for 'sonó', 'eres' for 'es', 'despertes' for 'despiertas'), a wrong meaning, or an answer that doesn't do what the instruction asks (for example the present when the exercise asks for the preterite).
-- A verb in the wrong form is always 'wrong', even one letter off, because it is not a misspelling: another real form of the verb, in another person, tense or mood ('pones' for 'pone' with 'usted', 'trabajo' for 'trabajé', 'se vistan' for 'se visten', 'despiertes' for 'despiertas'); an accent that changes the verb's tense or person ('hablo' for 'habló', 'llego' for 'llegó', 'busque' for 'busqué'); and a made-up form that comes from a wrong stem or ending ('fuemos' for 'fuimos', 'tuvio' for 'tuvo', 'pongio' for 'pongo', 'venemos' for 'venimos', 'hize' for 'hizo', 'dormo' for 'duermo').
-- A word of the wrong gender or number is always 'wrong', even one letter off, because it is not a misspelling: an article, a demonstrative, an adjective or a noun that doesn't agree ('la mapa' for 'el mapa', 'las problemas' for 'los problemas', 'la despertador' for 'el despertador', 'este días' for 'estos días', 'a la seis' for 'a las seis', 'de la' for 'del', 'agotado' for 'agotada' about a woman, 'son nuevo' for 'son nuevos'). So is a demonstrative of the wrong distance ('estos', near the speaker, for 'esos', near the person spoken to, where the sentence puts it near the person spoken to ('que tienes ahí')). But where the item doesn't say whether a man or a woman is meant, either gender is right ('cansado' or 'cansada' for 'I am tired').
+${rulesText("es")}
 - ${PUNCTUATION_RULE}
 - For a gap item the learner typed only the words in [brackets]; judge those words in their sentence.
 - For a true-or-false item the learner already chose Verdadero or Falso correctly; judge the sentence that confirms or corrects the statement: it must agree with the lesson's text and be correct Spanish.
 
 Write:
+- 'rule': the id of the rule above that decided the verdict ('misspelling', 'verb_form' and so on): for a wrong answer the 'wrong' rule it breaks most plainly, for an almost its main slip, and 'none' for a right answer.
 - 'note': one or two short sentences to the learner ('you'), in plain English, saying what is wrong in their answer, why (the rule behind it, tied to the item's own words, such as a hint like '(cerca de ti)'), and what the right word or words are, with Spanish words in single quotation marks, for example: 'Eres' is the 'tú' form of ser; with 'ella' it is 'es'. Never give only the right word: say why theirs is wrong. For a right answer that differs from the key, say in a few words why it is also fine, or leave the note empty. No praise, don't repeat the whole answer, and don't talk about the marking itself (the verdict, or what counts as a slip).
 - 'correct': the learner's answer with only its mistakes fixed (for a gap item, only the fixed words, one blank after another separated by ' / '). Empty for a right answer.
 
@@ -106,18 +102,13 @@ You are given the lesson, the exercise's instruction in French and in English, t
 
 Verdicts:
 - 'right': correct French (or correct English, where the item asks for English) that does exactly what the item and the instruction ask: the right verb, tense, person and form, and the right meaning. A wording different from the key's is right whenever a French teacher in France would accept it: 'nous' for the key's 'on', and either 'tu' or 'vous', where the item doesn't say who is spoken to. Judge by the English the learner is shown: a correct French translation of those English words is right, even where the key's wording or the lesson's text fits the conversation better.
-- 'almost': with its slips corrected, the answer would be 'right'. Any number of slips is still 'almost'. A slip is one of these:
-  - A typo: a word of three letters or more off by one letter (one wrong, missing, extra or swapped letter) where the right word is plainly meant ('maisn' for 'maison', 'quand' for 'quant', 'françias' for 'français'). A word off by one letter is no typo when the word it makes is another real word that says something else: another form of the verb, a made-up verb form from a wrong stem or ending, or a word of another gender or number. Those are 'wrong' (below).
-  - One word written as two, or two as one ('parce que' for 'parceque', 'peut être' for 'peut-être').
-- A missing or wrong accent, a ç written as c, and a hyphen or apostrophe missing or added are no slip at all: the answer is 'right' if it is otherwise right ('ete' for 'été', 'a' for 'à', 'ou' for 'où', 'ca' for 'ça', 'francais' for 'français', 'est ce que' for 'est-ce que'). But an accent that makes another form of the same verb is never forgiven: see 'wrong'.
-- 'wrong': anything else: a different word, including a different one- or two-letter word ('me' for 'te', 'de' for 'en'), a word left out or added, a word off by more than one letter, which isn't two slips ('parlons' for 'parlez'), a wrong meaning, a missing elision ('je ai' for 'j'ai', 'le ami' for 'l'ami'), or an answer that doesn't do what the instruction asks (for example the present when the exercise asks for the passé composé).
-- A verb in the wrong form is always 'wrong', even one letter off, because it is not a misspelling: another real form of the verb, in another person, tense or mood ('parles' for 'parle' with 'il', 'je parle' for 'j'ai parlé', 'ils finissent' for 'nous finissons'); an accent that makes another form of the verb ('parle' for 'parlé', 'achète' for 'acheté'); and a made-up form that comes from a wrong stem or ending ('je suis alli' for 'je suis allé', 'ils faisent' for 'ils font', 'nous voulons' typed 'nous voulont'). A past participle that does not agree where the key's does ('elle est allé' for 'elle est allée') is wrong too, unless the item doesn't say whether a man or a woman speaks, and then either is right.
-- A word of the wrong gender or number is always 'wrong', even one letter off, because it is not a misspelling: an article, a determiner, an adjective or a noun that doesn't agree ('le maison' for 'la maison', 'ces livre' for 'ce livre', 'une grand maison' for 'une grande maison', 'ce ami' for 'cet ami', 'ma amie' for 'mon amie'). But where the item doesn't say whether a man or a woman is meant, either gender is right ('content' or 'contente' for 'I am happy').
+${rulesText("fr")}
 - ${PUNCTUATION_RULE_FR}
 - For a gap item the learner typed only the words in [brackets]; judge those words in their sentence.
 - For a true-or-false item the learner already chose Vrai or Faux correctly; judge the sentence that confirms or corrects the statement: it must agree with the lesson's text and be correct French.
 
 Write:
+- 'rule': the id of the rule above that decided the verdict ('misspelling', 'verb_form' and so on): for a wrong answer the 'wrong' rule it breaks most plainly, for an almost its main slip, and 'none' for a right answer.
 - 'note': one or two short sentences to the learner ('you'), in plain English, saying what is wrong in their answer, why (the rule behind it, tied to the item's own words), and what the right word or words are, with French words in single quotation marks, for example: 'As' is the 'tu' form of avoir; with 'elle' it is 'a'. Never give only the right word: say why theirs is wrong. For a right answer that differs from the key, say in a few words why it is also fine, or leave the note empty. No praise, don't repeat the whole answer, and don't talk about the marking itself (the verdict, or what counts as a slip).
 - 'correct': the learner's answer with only its mistakes fixed (for a gap item, only the fixed words, one blank after another separated by ' / '). Empty for a right answer.
 
@@ -171,10 +162,11 @@ export const MARK_SCHEMA = {
   type: "object",
   properties: {
     verdict: { type: "string", enum: VERDICTS },
+    rule: { type: "string", enum: [...RULE_IDS, "none"] },
     note: { type: "string" },
     correct: { type: "string" },
   },
-  required: ["verdict", "note", "correct"],
+  required: ["verdict", "rule", "note", "correct"],
   additionalProperties: false,
 };
 
@@ -235,10 +227,24 @@ export function readMark(raw) {
     note: tidy(raw.note, 400),
     // A right answer needs no correction, whatever came back.
     correct: raw.verdict === "right" ? "" : tidy(raw.correct, 1200),
+    // Which rule decided it (src/lib/markingRules.js), when it named one.
+    rule: raw.verdict !== "right" && RULE_IDS.includes(raw.rule) ? raw.rule : null,
   };
 }
 
 const reply = (status, json) => ({ status, json });
+
+// An answer only Claude could settle, from a student with no Claude account of
+// their own: Almost, in every place (owner, 2026-12-21), with the key's answer
+// under it. Kept as the key's, under a rule of its own, so it can be told from
+// the slips the key found. Null for any other trouble with the key, which the
+// student is told of.
+export const NO_ACCOUNT = "no_account";
+export const NO_ACCOUNT_NOTE = "This is close to the answer or another way to say it, but only Claude can tell, and your Claude account isn't connected. It counts as right.";
+export const almostWithoutAccount = (paying, correct) =>
+  (!paying?.key && (paying?.code || "byok_required") === "byok_required"
+    ? { verdict: "almost", note: NO_ACCOUNT_NOTE, correct: correct || "", rule: NO_ACCOUNT, markedBy: "key" }
+    : null);
 
 // How much of the hint showed, as a whole number from none (0) to the whole
 // answer (hintLevels), or null when the page didn't say: a page loaded before
@@ -255,7 +261,7 @@ export async function handleExerciseRequest({ body, user, store, apiKey, ask = a
   if (body?.action === "dispute") return handleDispute({ body, user, store, apiKey, review, isOwner });
   if (body?.action !== "answer") return reply(400, { error: "Unknown request.", code: "bad_request" });
   const C = courseOf(body.course);
-  const { isAnswered, settled, typedText, matchesAccepted } = C.marking;
+  const { isAnswered, settled, typedText, matchesAccepted, keyAnswer } = C.marking;
   const found = findItem(C.exercises, body.key) || findItem(C.dialogues, body.key);
   if (!found) return reply(400, { error: "That exercise isn’t in the app any more. Reload the page.", code: "no_item" });
   const { lesson, exercise, item } = found;
@@ -276,14 +282,15 @@ export async function handleExerciseRequest({ body, user, store, apiKey, ask = a
   });
   if (byKey) {
     answer = { verdict: byKey.verdict, note: "", correct: byKey.correct || "", markedBy: "key" };
-  } else {
-    const paying = typeof apiKey === "function" ? apiKey() : apiKey ? { key: apiKey } : null;
-    if (!paying?.key) {
-      return reply(paying?.status || 402, {
-        error: paying?.error || "Connect your own Claude account to have this answer marked.",
-        code: paying?.code || "byok_required",
-      });
-    }
+  } else answer = await markedBefore(store, C, body.key, line);
+  // Claude marked this very answer before, by the same rules: the same verdict,
+  // for whoever types it, with nobody asked (owner, 2026-12-21).
+  const paying = answer ? null : typeof apiKey === "function" ? apiKey() : apiKey ? { key: apiKey } : null;
+  if (!answer && !paying?.key) {
+    answer = almostWithoutAccount(paying, keyAnswer(item));
+    if (!answer) return reply(paying.status || 400, { error: paying.error, code: paying.code });
+  }
+  if (!answer) {
     let raw;
     try {
       raw = await ask({ apiKey: paying.key, system: C.markSystem, prompt: markPrompt({ lesson, exercise, item, typed: line, course: C.id }) });
@@ -308,6 +315,7 @@ export async function handleExerciseRequest({ body, user, store, apiKey, ask = a
     correct: answer.correct,
     model: answer.markedBy === "claude" ? MARK_MODEL : null,
     prompt_version: answer.markedBy === "claude" ? C.markVersion : null,
+    ...(answer.rule ? { rule: answer.rule } : null),
   };
   const hints = hintsShown(item, body.hints);
   if (hints !== null) row.hints = hints;
@@ -330,6 +338,19 @@ export async function handleExerciseRequest({ body, user, store, apiKey, ask = a
   });
 }
 
+// Claude's verdict on the same answer to the same item, from anyone, marked by
+// today's instructions, or null. Compared as the key compares: capitals,
+// punctuation and spaces aside, accents not.
+async function markedBefore(store, C, key, line) {
+  try {
+    const got = await store?.markedBefore?.(key, C.markVersion);
+    const same = (got?.rows || []).find((r) => plain(r.typed) === plain(line));
+    return same ? { verdict: same.verdict, note: same.note || "", correct: same.correct || "", rule: same.rule || null, markedBy: "claude" } : null;
+  } catch {
+    return null;
+  }
+}
+
 // ── "My answer should be accepted" ───────────────────────────────────────
 
 export const REVIEW_SYSTEM = `You look again at one answer from an English-speaking beginner learning Latin American Spanish ('ustedes' for 'you' to several people, never 'vosotros' or 'vos'; the preterite as the everyday past). The learner did a written exercise from their course's worksheet, one item at a time. The app marked their answer, and the learner pressed 'My answer should be accepted'. Decide whether it should have been accepted as right. The earlier marking may have been wrong: look at the answer afresh.
@@ -337,11 +358,14 @@ export const REVIEW_SYSTEM = `You look again at one answer from an English-speak
 You are given the lesson, the exercise's instruction in Spanish and in English, the sheet's example if it has one, the item, the answers the key accepts (for free writing, one example of a good answer), the lesson's text when the exercise is about it, the learner's answer, and how the app marked it.
 
 Verdicts:
-- 'accept': correct Spanish (or correct English, where the item asks for English) that does what the item and the instruction ask, which a Latin American Spanish teacher would accept, even if it differs from the key. Judge by the English the learner is shown: a correct translation of those English words is fine even where the key's wording or the lesson's text fits the conversation better ('Veo' for 'I see', where the text says 'Ya veo'). A missing or wrong accent, and a missing ñ, never count against it unless the accent changes a verb's tense or person. A word of the wrong gender or number ('la mapa' for 'el mapa'), or a demonstrative of the wrong distance ('estos' for 'esos' where the sentence puts it near the person spoken to ('que tienes ahí')), is a real mistake, even one letter off. ${PUNCTUATION_RULE}
+- 'accept': correct Spanish (or correct English, where the item asks for English) that does what the item and the instruction ask, which a Latin American Spanish teacher would accept, even if it differs from the key. Judge by the English the learner is shown: a correct translation of those English words is fine even where the key's wording or the lesson's text fits the conversation better ('Veo' for 'I see', where the text says 'Ya veo'). An answer that has only slips is accepted too: it already counts as right. ${PUNCTUATION_RULE}
 - ${EITHER_YOU_RULE}
-- 'reject': it has a real mistake.
+- 'reject': it has a real mistake, one of the 'wrong' ones below.
 - 'uncertain': whether it is right depends on something the item doesn't settle.
 - For a gap item the learner typed only the words in [brackets]; judge those words in their sentence.
+
+How the app marks, which you go by as well ('almost' and 'right' are both accepted):
+${rulesText("es")}
 
 Write 'reasoning': one or two short sentences to the learner ('you'), in plain English: for 'accept', why it is fine; otherwise, what is wrong in their answer, why (the rule behind it), and what the right word or words are. Put Spanish words in single quotation marks, and never write a double quotation mark. No praise.
 
@@ -352,10 +376,13 @@ export const FR_REVIEW_SYSTEM = `You look again at one answer from an English-sp
 You are given the lesson, the exercise's instruction in French and in English, the sheet's example if it has one, the item, the answers the key accepts (for free writing, one example of a good answer), the lesson's text when the exercise is about it, the learner's answer, and how the app marked it.
 
 Verdicts:
-- 'accept': correct French (or correct English, where the item asks for English) that does what the item and the instruction ask, which a French teacher in France would accept, even if it differs from the key: 'nous' for the key's 'on', and either 'tu' or 'vous' where the item doesn't say who is spoken to. Judge by the English the learner is shown: a correct translation of those English words is fine even where the key's wording or the lesson's text fits the conversation better. A missing or wrong accent, a ç written as c, and a hyphen or apostrophe missing or added never count against it unless the accent makes another form of the same verb. A word of the wrong gender or number ('le maison' for 'la maison') is a real mistake, even one letter off. ${PUNCTUATION_RULE_FR}
-- 'reject': it has a real mistake.
+- 'accept': correct French (or correct English, where the item asks for English) that does what the item and the instruction ask, which a French teacher in France would accept, even if it differs from the key: 'nous' for the key's 'on', and either 'tu' or 'vous' where the item doesn't say who is spoken to. Judge by the English the learner is shown: a correct translation of those English words is fine even where the key's wording or the lesson's text fits the conversation better. An answer that has only slips is accepted too: it already counts as right. ${PUNCTUATION_RULE_FR}
+- 'reject': it has a real mistake, one of the 'wrong' ones below.
 - 'uncertain': whether it is right depends on something the item doesn't settle.
 - For a gap item the learner typed only the words in [brackets]; judge those words in their sentence.
+
+How the app marks, which you go by as well ('almost' and 'right' are both accepted):
+${rulesText("fr")}
 
 Write 'reasoning': one or two short sentences to the learner ('you'), in plain English: for 'accept', why it is fine; otherwise, what is wrong in their answer, why (the rule behind it), and what the right word or words are. Put French words in single quotation marks, and never write a double quotation mark. No praise.
 
@@ -497,8 +524,10 @@ async function handleDispute({ body, user, store, apiKey, review, isOwner = fals
   }
   if (saved?.error) console.error(`[exercises] ${C.disputes} write failed:`, saved.error?.message || saved.error);
   // The owner's own press is their decision for every student: accepted means
-  // right, a refusal wrong until they press Accept anyway.
-  if (isOwner && store?.decide) {
+  // right, a refusal wrong until they press Accept anyway. A refused press on an
+  // Almost decides nothing: the press can raise a verdict, never lower one
+  // (owner, 2026-12-21).
+  if (isOwner && store?.decide && (result.accepted || marked !== "almost")) {
     const kept = await store.decide(decisionRow({
       course: C.id, kind: "exercise", item: body.key, answer: line,
       says: result.accepted ? "accept" : "reject", from_table: C.disputes,
@@ -514,9 +543,9 @@ async function handleDispute({ body, user, store, apiKey, review, isOwner = fals
   });
 }
 
-// Whether an insert was refused because the hints column isn't there yet.
-const isMissingHints = (error) =>
-  /PGRST204|42703/.test(String(error?.code || "")) && /hints/.test(String(error?.message || ""));
+// Whether an insert was refused because a column isn't there yet.
+const lacks = (error, column) =>
+  /PGRST204|42703/.test(String(error?.code || "")) && new RegExp(column).test(String(error?.message || ""));
 
 // `course` is "es" or "fr": which tables the answers are in.
 export function supabaseExerciseStore(db, course = "es") {
@@ -525,14 +554,28 @@ export function supabaseExerciseStore(db, course = "es") {
   return {
     async save(row) {
       let { data, error } = await insert(row);
-      // Before migration_026 the answer is kept without its hints rather than
-      // not at all.
-      if (error && "hints" in row && isMissingHints(error)) {
-        const { hints: _notYet, ...rest } = row;
+      // Before migration_026 (hints) or migration_042 (rule) the answer is kept
+      // without the column rather than not at all.
+      let kept = row;
+      for (const column of ["rule", "hints"]) {
+        if (!error || !(column in kept) || !lacks(error, column)) continue;
+        const { [column]: _notYet, ...rest } = kept;
+        kept = rest;
+        ({ data, error } = await insert(kept));
+      }
+      // Whichever column the database named first, the other may be missing too.
+      if (error && "rule" in kept && lacks(error, "rule")) {
+        const { rule: _notYet, ...rest } = kept;
         ({ data, error } = await insert(rest));
-        if (!error) console.warn(`[exercises] ${answersTable} has no hints column yet (migration_026): kept without it`);
       }
       return { row: data, error };
+    },
+    // What Claude has marked for one item by these instructions, latest first.
+    async markedBefore(key, version) {
+      const { data, error } = await db.from(answersTable).select("*")
+        .eq("item_key", key).eq("marked_by", "claude").eq("prompt_version", version)
+        .order("answered_at", { ascending: false }).limit(300);
+      return { rows: data || [], error };
     },
     async accepted(userId, key) {
       const { data, error } = await db.from(disputesTable).select("typed").eq("user_id", userId).eq("item_key", key).eq("accepted", true);

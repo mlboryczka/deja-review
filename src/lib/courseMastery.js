@@ -24,7 +24,7 @@
 //   marking         the course's marking (SPANISH_MARKING, FRENCH_MARKING), whose
 //                   markedNow and acceptedNow re-mark an answer
 
-import { findItem } from "./exerciseMarking.js";
+import { findItem } from "./markingKey.js";
 import { DIALOGUE_PREFIX } from "./dialogueRounds.js";
 import { loadAccepted, answersTable } from "./exerciseApi.js";
 import { masteryByLesson, answerDays, lessonRating, lessonOfKey, lessonOfSheet } from "./lessonMastery.js";
@@ -151,7 +151,7 @@ export function answerForStatsOf(side, r, accepted) {
   const a = { key: r.item_key, typed: r.typed, verdict: r.verdict, markedBy: r.marked_by, answeredAt: r.answered_at, hints: r.hints ?? null };
   if (r.marked_by === "class") return a;
   const found = findItem(r.item_key.startsWith(DIALOGUE_PREFIX) ? side.dialoguesById : side.exercisesById, r.item_key);
-  return side.marking.acceptedNow(side.marking.markedNow(found?.item, a, accepted), accepted);
+  return side.marking.acceptedNow(side.marking.markedNow(found?.item, a), accepted, found?.item);
 }
 
 export async function loadMastery(side, { supabase, userId }) {

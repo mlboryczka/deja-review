@@ -46,7 +46,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { supabase } from "./supabase";
 import { T } from "./theme";
 import { stageIds } from "./data/lessons/es/stages.js";
-import { aboutTheText, lessonTextOf, itemKey, kindOf, hintText, hintLevels, findItem, countsAsRight } from "./lib/exerciseMarking.js";
+import { aboutTheText, lessonTextOf, itemKey, kindOf, hintText, hintLevels, findItem, countsAsRight } from "./lib/markingKey.js";
 import { loadAnswers, loadAccepted } from "./lib/exerciseApi.js";
 import { readAnswersCopy, writeAnswersCopy, keptAnswer } from "./lib/answersCopy.js";
 import { MarkedAnswer, checkAnswer, isSendingEnter, LINK } from "./answerItem";
@@ -112,7 +112,7 @@ function storeFor(userId) {
       for (const a of answers) kept[a.key] = a;
       const latest = {};
       for (const a of Object.values(kept)) {
-        const now = acceptedNow(markedNow(findItem(byId, a.key)?.item, a, s.accepted), s.accepted);
+        const now = acceptedNow(markedNow(findItem(byId, a.key)?.item, a), s.accepted, findItem(byId, a.key)?.item);
         // "Start again", pressed while the copy was on the page, still hides
         // the same answer when the server sends it.
         const was = s.latest[a.key];
@@ -146,7 +146,7 @@ function storeFor(userId) {
       }
       s.accepted = { ...s.accepted, [key]: new Set([...(s.accepted[key] || []), line]) };
       s.acceptedHere[key] = new Set([...(s.acceptedHere[key] || []), line]);
-      if (s.latest[key]) s.latest = { ...s.latest, [key]: acceptedNow(s.latest[key], s.accepted) };
+      if (s.latest[key]) s.latest = { ...s.latest, [key]: acceptedNow(s.latest[key], s.accepted, findItem(byId, key)?.item) };
       s.keepCopy();
       s.emit();
     };

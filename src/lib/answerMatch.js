@@ -57,8 +57,8 @@ const ARTICLES = {
 // `graveA`: the text began with "à", which normalize() has made an "a": a
 // French preposition, never the English article (code check 2026-11-07, no.
 // 13), so "maison" is not "à la maison".
-const startsWithGraveA = (raw) => /^\s*à(\s|$)/i.test(String(raw || ""));
-function splitArticle(s, articles = "fr", graveA = false) {
+export const startsWithGraveA = (raw) => /^\s*à(\s|$)/i.test(String(raw || ""));
+export function splitArticle(s, articles = "fr", graveA = false) {
   const re = ARTICLES[articles];
   const m = re && !(graveA && /^a /.test(s)) ? s.match(re) : null;
   if (m) {
@@ -258,7 +258,7 @@ function pronounsOf(text, lang, answer = "") {
     .filter((w) => PRONOUNS[lang].has(w));
 }
 const keepPunctuated = (x) => (stripParens(x) || "").toLowerCase().replace(/[\u2018\u2019\u02bc`]/g, "'");
-const pronounsRight = (typed, answer, lang) =>
+export const pronounsRight = (typed, answer, lang) =>
   pronounsOf(typed, lang, answer).join(" ") === pronounsOf(answer, lang).join(" ");
 
 // Match typed answer against correct answer, handling alternatives and fuzz.
@@ -320,14 +320,11 @@ function spellOutLA(typed, answers) {
   return name ? String(typed).replace(/(^|[^\p{L}])L\.? ?A\.?(?!\p{L})/gu, `$1${name}`) : typed;
 }
 
-export function matchAnswer(typed, correct, extraAlts = [], { exact = false, meanings = false, articles = "fr", accents = false, exactWords = null, pronouns = null } = {}) {
-  typed = spellOutLA(typed, [correct, ...extraAlts]);
-  const t = normalize(typed);
-  if (!t) return { match: false };
-
+// Every answer that `sources` (a card's answer and its alternates) hold, each on
+// its own. cardMarking.js marks a near miss against the same ones.
+export function answersIn(sources, meanings = false) {
   // Build list of valid answers: the correct one plus any alternates, plus
   // slash-separated synonyms like "mémoriser / retenir" or "un vendeur / une vendeuse"
-  const sources = [correct, ...extraAlts];
   const alternatives = [];
   for (const src of sources) {
     // Split on / , ; | to get individual acceptable answers — BUT only if
@@ -357,6 +354,16 @@ export function matchAnswer(typed, correct, extraAlts = [], { exact = false, mea
       }
     }
   }
+  return alternatives;
+}
+
+export function matchAnswer(typed, correct, extraAlts = [], { exact = false, meanings = false, articles = "fr", accents = false, exactWords = null, pronouns = null } = {}) {
+  typed = spellOutLA(typed, [correct, ...extraAlts]);
+  const t = normalize(typed);
+  if (!t) return { match: false };
+
+  const sources = [correct, ...extraAlts];
+  const alternatives = answersIn(sources, meanings);
 
   if (exact) {
     // Only "/" separates answers here. The comma/semicolon split above is for

@@ -19,7 +19,9 @@
 // them: see _lib/answerChecks.js. One with `exercise` is an answer to the
 // Spanish Exercises, or the French ones when it says `course: "fr"`, marked and kept: see _lib/exercises.js. One with
 // `why` is "Why?" under a missed flashcard: Claude's reason, shown under the
-// answer and saved nowhere (see _lib/cardWhy.js). They live here
+// answer and saved nowhere (see _lib/cardWhy.js). One with `cardMark` is a
+// typed flashcard answer the page's key couldn't settle, marked and kept (see
+// _lib/cardMark.js). They live here
 // because the Hobby plan deploys at most 12 routes.
 //
 // Every verdict is saved (answer_reviews, migration_015; es_answer_reviews
@@ -41,6 +43,7 @@ import { handleFeedbackRequest, supabaseFeedbackStore } from "./_lib/feedbackRev
 import { MAX_ANSWER_CHARS, askClaude, isDrillCard, verdictRow, handleAnswerChecks, supabaseAnswerStore } from "./_lib/answerChecks.js";
 import { handleExerciseRequest, supabaseExerciseStore } from "./_lib/exercises.js";
 import { askWhy } from "./_lib/cardWhy.js";
+import { handleCardMark, supabaseCardAnswerStore } from "./_lib/cardMark.js";
 import { allowIphoneApp } from "./_lib/cors.js";
 import { claudeError } from "./_lib/podcasts.js";
 import { decisionFor, decisionRow, saveDecision, DECIDED_RIGHT, DECIDED_WRONG } from "../src/lib/answerDecisions.js";
@@ -90,6 +93,7 @@ export default async function handler(req, res) {
   if (req.body?.answerChecks) return answerChecks(req, res, user);
   if (req.body?.exercise) return exercises(req, res, user);
   if (req.body?.why) return cardWhy(req, res, user);
+  if (req.body?.cardMark) return cardMark(req, res, user);
 
   const {
     card_id,
@@ -101,6 +105,7 @@ export default async function handler(req, res) {
     force,
     course,
     drill,
+    marked,
   } = req.body || {};
   // A Spanish card (the Spanish module, 2026-10-22): judged as Spanish, an
   // accepted answer kept with the Spanish deck, and its verdict kept in
@@ -143,6 +148,9 @@ export default async function handler(req, res) {
   // _lib/answerChecks.js reads their presses the same way).
   const ownerDecides = async (says) => {
     if (!owner || !db || !card_id) return;
+    // A refused press on an Almost decides nothing: the press can raise a
+    // verdict, never lower one (owner, 2026-12-21).
+    if (says === "reject" && marked === "close") return;
     const saved = await saveDecision(db, decisionRow({ ...card, says, from_table: spanish ? "es_answer_reviews" : "answer_reviews" }));
     if (saved.error) console.error("answer_decisions write failed:", saved.error);
   };
@@ -272,6 +280,24 @@ async function exercises(req, res, user) {
   } catch (err) {
     // The raw message is for the log, never for the page.
     console.error("exercise answer failed:", err);
+    return res.status(500).json({ error: "Couldn’t mark that just now. Try again.", code: "server_error" });
+  }
+}
+
+// A typed flashcard answer the page's key couldn't settle. The key that pays is
+// worked out only if Claude has to mark it.
+async function cardMark(req, res, user) {
+  const db = serviceDb();
+  try {
+    const { status, json } = await handleCardMark({
+      body: req.body.cardMark,
+      user,
+      store: db ? supabaseCardAnswerStore(db) : null,
+      apiKey: () => resolveAnthropicKey(req, user),
+    });
+    return res.status(status).json(json);
+  } catch (err) {
+    console.error("card marking failed:", err);
     return res.status(500).json({ error: "Couldn’t mark that just now. Try again.", code: "server_error" });
   }
 }

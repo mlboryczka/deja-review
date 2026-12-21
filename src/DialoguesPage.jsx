@@ -33,7 +33,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { supabase } from "./supabase";
 import { T } from "./theme";
 import { stageIds } from "./data/lessons/es/stages.js";
-import { itemKey, parseItemKey, hintText, hintLevels, findItem, countsAsRight } from "./lib/exerciseMarking.js";
+import { itemKey, parseItemKey, hintText, hintLevels, findItem, countsAsRight } from "./lib/markingKey.js";
 import { loadAnswers, loadAccepted } from "./lib/exerciseApi.js";
 import { readAnswersCopy, writeAnswersCopy, keptAnswer } from "./lib/answersCopy.js";
 import { MarkedAnswer, checkAnswer, isSendingEnter, LINK } from "./answerItem";
@@ -103,7 +103,7 @@ function storeFor(userId) {
       const rows = {};
       for (const a of answers) {
         const k = parseItemKey(a.key);
-        if (k) (rows[k.lesson] ||= []).push({ ...acceptedNow(markedNow(findItem(byId, a.key)?.item, a, s.accepted), s.accepted), index: k.index, keptVerdict: a.verdict });
+        if (k) (rows[k.lesson] ||= []).push({ ...acceptedNow(markedNow(findItem(byId, a.key)?.item, a), s.accepted, findItem(byId, a.key)?.item), index: k.index, keptVerdict: a.verdict });
       }
       for (const [id, list] of Object.entries(s.rows)) {
         for (const r of list) {
@@ -127,7 +127,7 @@ function storeFor(userId) {
       s.acceptedHere[key] = new Set([...(s.acceptedHere[key] || []), line]);
       s.keepCopy();
       const id = parseItemKey(key)?.lesson;
-      if (id) s.rows = { ...s.rows, [id]: (s.rows[id] || []).map((r) => (r.key === key ? { ...acceptedNow(r, s.accepted), keptVerdict: r.keptVerdict ?? r.verdict } : r)) };
+      if (id) s.rows = { ...s.rows, [id]: (s.rows[id] || []).map((r) => (r.key === key ? { ...acceptedNow(r, s.accepted, findItem(byId, key)?.item), keptVerdict: r.keptVerdict ?? r.verdict } : r)) };
       s.emit();
     };
     s.forget = (key, ticket) => {

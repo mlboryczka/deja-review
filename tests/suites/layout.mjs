@@ -140,7 +140,7 @@ await page.waitForSelector('input[placeholder^="Type"]');
   ck("type mode: the card does not move when graded", after.top === before.top, `${before.top} → ${after.top}`);
   // The answer was marked: the typed text is shown back and Continue is offered.
   const graded = await page.evaluate(() =>
-    /You wrote: zzzqqq/.test(document.body.innerText) || [...document.querySelectorAll("button")].some((b) => /Continue/.test(b.innerText))
+    /you wrote: zzzqqq/.test(document.body.innerText) || [...document.querySelectorAll("button")].some((b) => /Continue/.test(b.innerText))
   );
   ck("but the controls below it did change: the answer was marked", graded);
   const cont = await page.$('button:has-text("Continue")');

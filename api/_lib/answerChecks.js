@@ -37,6 +37,7 @@ import { createHash } from "node:crypto";
 import { shownPrompt } from "../../src/lib/cardText.js";
 import Anthropic from "@anthropic-ai/sdk";
 import { missingTable } from "../../src/lib/dealLog.js";
+import { rulesText } from "../../src/lib/markingRules.js";
 import { pooled, outcome, tally } from "./evalRuns.js";
 
 export const ANSWER_MODEL = "claude-opus-5";
@@ -99,13 +100,12 @@ Consider:
 - Synonyms and near-synonyms (e.g., "instead of" vs "in place of", "salesperson" vs "salesman")
 - Minor phrasing variations that preserve meaning
 - Whether the user's answer demonstrates correct understanding
-- For ${language} answers, grammatical gender must be correct (${language === "Spanish" ? "un vs una, el vs la" : "un vs une, le vs la"})${language === "Spanish" ? "\n- For Spanish answers, an accent counts only where it changes a verb's tense or person (habló vs hablo, hablé vs hable); any other missing or wrong accent, and a missing ñ, is no mistake (estan for están, esta for the verb está, tu for tú, ano for año)" : ""}
-- For English answers, articles (a/an/the) are interchangeable
-- For English answers, "got", "became" and "was" before a word for a feeling or state are interchangeable ("he got annoyed", "he became annoyed" and "he was annoyed" are all right)
+
+How the app marks an answer typed in ${expectedSide}. Accept what these rules call 'right' or 'almost', as both count as right, and never accept what they call 'wrong':
+${rulesText(expectedSide === "English" ? "en" : language === "Spanish" ? "es" : "fr")}
 
 Do NOT accept:
 - Answers in the wrong language
-- Answers with wrong grammatical gender in ${language}${language === "Spanish" ? "\n- Spanish answers with an accent that changes a verb's tense or person (hablo for habló)" : ""}
 - Answers that mean something different from the words the card showed
 - Answers that are partially correct but miss the core meaning
 
@@ -260,7 +260,7 @@ export const answerPasses = (c) => answerJudge(c) === "pass";
 // owner moved on from), so a later "Accept anyway" isn't outvoted by an
 // earlier time they moved on.
 const STRENGTH = { marked: 3, "accept-anyway": 2, kept: 2, asked: 2, left: 1 };
-function cases(rows, adminEmail) {
+export function cases(rows, adminEmail) {
   const groups = new Map();
   for (const r of rows) {
     const call = ownerCall(r, adminEmail);

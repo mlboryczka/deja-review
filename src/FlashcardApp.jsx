@@ -4,9 +4,11 @@ import { createPortal } from "react-dom";
 import { lessonIdOf } from "./lib/lessonSource.js";
 import { catalogueFor } from "./data/lessons/byCourse";
 import { SPANISH_EXACT, ENGLISH_EXACT } from "./data/lessons/es/exactWords.js";
+import { markCard, cardOptions, RESULT_OF, SPELLING_RULES } from "./lib/cardMarking.js";
+import { keepCardAnswer, cardAnswerRow, countAlmost } from "./lib/cardAnswers.js";
 import { withSameWords } from "./lib/spanishSameWords.js";
 import { sharedEnglish, asOneCard, askedOnce } from "./lib/sharedEnglish.js";
-import { matchAnswer, hasMeaningList, stripParens, isDrill } from "./lib/answerMatch.js";
+import { isDrill } from "./lib/answerMatch.js";
 import { courseOf } from "./lib/course";
 import { reconcileLessons, ADOPTED_SOURCE } from "./lib/lessonSync";
 import { archivedSource } from "./lib/archive";
@@ -82,7 +84,7 @@ import {
   CORRECTION_ACTIONS,
 } from "./lib/parseCorrections";
 import { CAT_UI_TO_DB } from "./lib/cardCategories";
-import { localISODate, reviewedToday, endOfLocalDay, browserTimeZone } from "./lib/studyDay";
+import { localISODate, reviewedToday, endOfLocalDay, startOfLocalDay, browserTimeZone } from "./lib/studyDay";
 import { progressByArea, progressChanges, aboutRemembered, areaDates, isSeen } from "./lib/progress";
 import { statsOverTime, HISTORY_COLUMNS, endOfDayAgo, allSeenBy } from "./lib/progressHistory";
 import { readHistoryCopy, writeHistoryCopy, keepAnswer, isOld } from "./lib/historyCopy";
@@ -356,16 +358,11 @@ function cahierArrivalText({ dates = [], cards = 0 } = {}, caderno = false) {
 // A typed answer counts as recalled unless the user gave up ("revealed") or
 // got it wrong. Shared by the Continue button and by tapping the card, which
 // does the same thing.
+const STAYS_ALMOST = "This answer counts as right. It stays Almost because of its spelling.";
 function typedGotIt(typeResult) {
-  // "wrongArticle" is NOT recall.
-  //
-  // It used to be, which meant the banner said "✗ Wrong article" and the
-  // scheduler was then told you knew the card and pushed it further out. The
-  // matcher is deliberately strict about French gender — `articlesCompatible`
-  // (lib/answerMatch.js) refuses le/la and un/une outright — and grading it as a hit threw away the
-  // one distinction it was being strict about, quietly teaching the wrong
-  // gender. If you disagree on a given card, the "should have been accepted"
-  // link is still right there.
+  // Right ("correct") and Almost ("close") count alike in every place (owner,
+  // 2026-11-07 and 2026-12-21). A wrong article is Wrong, not recall: it once
+  // counted as recall, which quietly taught the wrong gender.
   return typeResult === "correct" || typeResult === "close";
 }
 
@@ -589,7 +586,15 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     try { localStorage.setItem(SET_SIZE_KEY, String(setSize)); } catch { /* storage blocked */ }
   }, [setSize]);
   const [typedAnswer, setTypedAnswer] = useState("");
-  const [typeResult, setTypeResult] = useState(null); // null | 'correct' | 'close' | 'wrong' | 'wrongArticle' | 'wrongAccent' | 'revealed'
+  const [typeResult, setTypeResult] = useState(null); // null | 'correct' (Right) | 'close' (Almost) | 'wrong' | 'revealed'
+  // What the marking said of the answer on screen: { rule, note, correct,
+  // markedBy } (lib/cardMarking.js, api/_lib/cardMark.js).
+  const [cardMark, setCardMark] = useState(null);
+  // An answer the key can't settle, on its way to Claude: true until it is
+  // marked. `checkRef` is that request, dropped when the card is left.
+  const [checking, setChecking] = useState(false);
+  const [checkError, setCheckError] = useState("");
+  const checkRef = useRef(null);
   const studyInputRef = useRef(null);
 
   // Upload & onboarding state
@@ -1654,6 +1659,15 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   const historyKeptRef = useRef(null);
   const historyCopyRef = useRef(null); // { key, read }, read a promise
   const historyKey = `${user?.id}:${course.id}`;
+  // How many typed flashcard answers today were Almost (card_answers), or null.
+  const [almostToday, setAlmostToday] = useState(null);
+  useEffect(() => {
+    setAlmostToday(null);
+    if (mode !== "stats" || !user?.id) return;
+    let live = true;
+    countAlmost(supabase, { userId: user.id, course: course.id, since: startOfLocalDay() }).then((n) => { if (live) setAlmostToday(n); });
+    return () => { live = false; };
+  }, [mode, user?.id, course.id]);
   useEffect(() => {
     if (!user?.id) return;
     const key = historyKey;
@@ -1838,6 +1852,8 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // or "Show answer" (a miss), switch to flipping, and press Got It. Before
   // the answer is seen, the switch is immediate.
   const [pendingTypeMode, setPendingTypeMode] = useState(null);
+  // The card left while its answer was being marked: the verdict changes nothing.
+  useEffect(() => { checkRef.current = null; setChecking(false); setCheckError(""); }, [cardSlot, typeMode]);
   const answerSeen = !!card && (flipped || !!typeResult || revealedSlot === cardSlot);
 
   // ── The first-visit tour (src/Tour.jsx; its steps are lib/tourSteps.js) ──
@@ -1947,6 +1963,8 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     feedbackState === "accepted" ||
     (feedbackState === "submitted" && feedbackVerdict?.verdict === "accept");
   const typedRecalled = typedGotIt(typeResult) || disputeAccepted;
+  // An answer accepted with only spelling slips stays Almost (owner, 2026-12-21).
+  const staysAlmost = typeResult === "close" && SPELLING_RULES.has(cardMark?.rule);
 
   // Keep the set on screen, and which set it is, as it changes: every answer,
   // every card and the checkpoint. See lib/studyPlace.js; the deck-build effect
@@ -2316,7 +2334,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
 
   // ── A lesson's test: its flashcards (lib/lessonTest.js) ──
   // Asked on the test page itself, marked as Cards marks them
-  // (markTypedAnswer), and kept as practice, as the test's rules say: the
+  // (markTyped), and kept as practice, as the test's rules say: the
   // answer is recorded and changes no schedule. The status check wants every
   // answer to come from a set dealt that day, so the cards asked are recorded
   // as one (`deal`), as Cards records each set it deals.
@@ -2327,9 +2345,11 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
       instruction: dir === "fr" ? cardInstructionFor(c) : null,
       lang: answerLang({ ...c, shownDir: dir }),
     }),
+    // The verdict, or a promise of it when Claude has to say (markTyped).
     mark: (c, dir, typed) => {
-      const result = markTypedAnswer({ ...c, shownDir: dir }, typed);
-      return { result, got: typedGotIt(result) };
+      const said = (m) => ({ ...m, got: typedGotIt(m.result) });
+      const marked = markTyped({ ...c, shownDir: dir }, typed, "test");
+      return marked instanceof Promise ? marked.then(said) : said(marked);
     },
     // "My answer should be accepted", as on Cards (submitFeedback and
     // forceAcceptAnswer): Claude judges the answer, and an accepted one is
@@ -2607,19 +2627,18 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   };
 
   // Submit typed answer
-  // The verdict on `typed`, an answer to card `card` shown `card.shownDir` up:
-  // "correct", "close", "wrongAccent", "wrongArticle" or "wrong". Cards and a
-  // lesson's test (LessonTestPage) mark with it, so both mark alike.
-  const markTypedAnswer = (card, typedAnswer) => {
-    const correctText = card.shownDir === "fr" ? card.b : card.f;
-    const altKey = `${card.id}:${card.shownDir}`;
-    // A drill is marked exactly (isDrill, matchAnswer). An "il/elle" drill takes
-    // either pronoun, and a subjunctive is right with or without its que.
+  // What a card shown `card.shownDir` up takes, and how it is marked
+  // (lib/cardMarking.js). Cards and a lesson's test (LessonTestPage) mark with
+  // it, so both mark alike.
+  const cardQuestion = (card) => {
+    const correct = card.shownDir === "fr" ? card.b : card.f;
+    // An "il/elle" drill takes either pronoun, and a subjunctive is right with
+    // or without its que.
     const drill = isDrill(card, card.shownDir);
-    const extraAlts = [
-      // The student's own accepted answers, less any the owner marked wrong,
-      // plus every answer the owner accepted for this card.
-      ...cardAlternates(alternates[altKey], decided.cards, card),
+    // The student's own accepted answers, less any the owner marked wrong,
+    // plus every answer the owner accepted for this card.
+    const accepted = cardAlternates(alternates[`${card.id}:${card.shownDir}`], decided.cards, card);
+    const alts = [
       ...(drill ? drillAlternates(card.f, card.b) : []),
       // The lesson's current answer, which a deck synced before a lesson
       // widened it doesn't have on its row.
@@ -2631,51 +2650,64 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     // (owner, 2026-11-29; src/lib/spanishSameWords.js).
     // And in both languages, every other word the deck has for the English on
     // screen (src/lib/sharedEnglish.js).
-    if (card.shownDir === "en") extraAlts.push(...shared.othersFor(card).map((o) => o.f));
-    if (spanish && card.shownDir === "en") extraAlts.push(...withSameWords([correctText, ...extraAlts]));
-    // English typed for a word or phrase whose French has no comma: the
-    // answer's commas separate meanings (see matchAnswer). A grammar card
-    // too, when its French is a few words and its answer a ";" list: "en même
-    // temps" = "at the same time; meanwhile" refused "at the same time"
-    // (feedback #44, the owner, 2026-10-14). A rule's prose answer stays whole.
-    const frShown = stripParens(card.f) || "";
-    const meaningList = isTwoWay(card) ||
-      (/;/.test(String(card.b || "")) && frShown.trim().split(/\s+/).length <= 4);
-    const meanings = card.shownDir === "fr" && !drill && meaningList && hasMeaningList(frShown);
-    // In Spanish, which leading words are articles depends on the answer's
-    // language and the kind of card (see matchAnswer).
-    const articles = !spanish ? "fr"
-      : card.shownDir === "fr" ? "en"
-      : card.cat === "vocab" ? "es" : "none";
-    // Spanish answers have their accents checked: a drill's and any card's
-    // asked English side up (owner, 2026-10-22).
-    const accents = spanish && (card.shownDir === "en" || drill);
-    // And on a Spanish card the irregular verb forms, numbers and months are
-    // marked exactly, whichever side is typed (owner, 2026-10-25; see
-    // matchAnswer).
-    const exactWords = !spanish ? null : card.shownDir === "en" ? SPANISH_EXACT : ENGLISH_EXACT;
-    // A lesson about pronouns has them marked exactly, both ways round.
-    const pronouns = !spanish && !drill && exactPronouns(card) ? (card.shownDir === "fr" ? "en" : "fr") : null;
-    // A lesson whose French must be exact (La négation) marks French typed
-    // as a drill is marked.
-    const exact = drill || (!spanish && card.shownDir === "en" && exactFrench(card));
-    const result = matchAnswer(typedAnswer, correctText, extraAlts, { exact, meanings, articles, accents, exactWords, pronouns });
-    return result.match ? (result.close ? "close" : "correct")
-      : result.wrongAccent ? "wrongAccent"
-      : result.wrongArticle ? "wrongArticle"
-      : "wrong";
+    if (card.shownDir === "en") alts.push(...shared.othersFor(card).map((o) => o.f));
+    if (spanish && card.shownDir === "en") {
+      alts.push(...withSameWords([correct, ...alts]));
+      accepted.push(...withSameWords(accepted));
+    }
+    const how = cardOptions(card, { course: course.id, twoWay: isTwoWay(card), exactFrench: exactFrench(card), exactPronouns: exactPronouns(card) });
+    return { ...how, correct, alts, accepted };
   };
-  const submitTyped = () => {
-    if (!card || !typedAnswer.trim()) return;
-    setTypeResult(markTypedAnswer(card, typedAnswer));
+  // The verdict on `typed`: { result ("correct", "close" or "wrong"), rule,
+  // note, correct, markedBy }. At once when the key settles it; otherwise a
+  // promise of the server's (api/_lib/cardMark.js), which throws a plain sentence
+  // when it can't be marked. Every answer is kept (card_answers): the ones the
+  // key settles here, the others by the server.
+  const markTyped = (card, typed, place = "cards") => {
+    const q = cardQuestion(card);
+    const exactWords = { es: SPANISH_EXACT, en: ENGLISH_EXACT }[q.options.exactWords] || null;
+    const keyed = markCard({ ...q, typed, options: { ...q.options, exactWords } });
+    const about = { card_id: card.id, direction: card.shownDir, french: card.f, english: card.b, typed: typed.trim(), place };
+    if (keyed.verdict) {
+      const mark = { verdict: keyed.verdict, rule: keyed.rule, note: keyed.reason || "", correct: keyed.verdict === "right" ? "" : keyed.answer || "", markedBy: "key" };
+      if (user?.id) keepCardAnswer(supabase, cardAnswerRow({ userId: user.id, course: course.id, ...about, expected: q.correct, mark }));
+      return { result: RESULT_OF[mark.verdict], ...mark };
+    }
+    return askReview({ cardMark: { ...q, ...about, course: course.id } }).then(({ ok, data }) => {
+      const mark = data?.answer;
+      if (!ok || !RESULT_OF[mark?.verdict]) throw new Error(data?.error || "Couldn’t mark that just now. Try again.");
+      return { result: RESULT_OF[mark.verdict], ...mark };
+    }, () => { throw new Error("Couldn’t mark that just now. Check your connection and try again."); });
+  };
+  const showMark = (mark) => {
+    setCardMark(mark);
+    setTypeResult(mark.result);
     setFlipped(true);
+  };
+  const submitTyped = async () => {
+    if (!card || !typedAnswer.trim() || checking) return;
+    setCheckError("");
+    const marked = markTyped(card, typedAnswer);
+    if (!(marked instanceof Promise)) return showMark(marked);
+    const ticket = {};
+    checkRef.current = ticket;
+    setChecking(true);
+    try {
+      const mark = await marked;
+      if (checkRef.current === ticket) showMark(mark);
+    } catch (e) {
+      if (checkRef.current === ticket) setCheckError(e.message);
+    } finally {
+      if (checkRef.current === ticket) { checkRef.current = null; setChecking(false); }
+    }
   };
 
   // Give up: reveal the answer without typing. Still counts as wrong for
   // scoring (user couldn't recall it), but displayed neutrally — not framed
   // as "you typed the wrong answer", since no answer was typed.
   const giveUpTyped = () => {
-    if (!card) return;
+    if (!card || checking) return;
+    setCardMark(null);
     setTypeResult("revealed");
     setFlipped(true);
   };
@@ -2898,7 +2930,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
     setFeedbackErrMsg("");
     setFeedbackVerdict(null);
     try {
-      const { ok, status, data } = await askReview(aboutAnswer(card, card.shownDir, typed));
+      const { ok, status, data } = await askReview({ ...aboutAnswer(card, card.shownDir, typed), marked: typeResult });
       if (ok && data?.verdict === "accept") {
         // Update local alternates so the matcher accepts it from now on. Done
         // even if the student has moved on: the server has saved it anyway.
@@ -2928,6 +2960,9 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
   // doesn't change. A reply for a card already left changes nothing.
   const askCardWhy = async () => {
     if (!card || !typedAnswer.trim()) return;
+    // The marking's own reason, at once: the key's, or Claude's from when it
+    // marked the answer. Only a miss with none asks Claude.
+    if (cardMark?.note) { setCardWhy({ step: "shown", reason: cardMark.note }); return; }
     const ticket = {};
     whyRef.current = ticket;
     setCardWhy({ step: "asking" });
@@ -4677,6 +4712,9 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                 <div style={S.metricSub}>
                   {today.cards === 0 ? (todayAnswers ? "" : "nothing studied yet today") : today.fresh == null ? "" : splitText(today)}
                 </div>
+                {almostToday > 0 && (
+                  <div style={S.metricSub} data-stats-almost>{`${almostToday.toLocaleString()} flashcard ${almostToday === 1 ? "answer was" : "answers were"} Almost`}</div>
+                )}
                 {todayAnswers && (
                   <div style={S.metricSub} data-stats-today-answers>
                     {[todayAnswers.items && `${todayAnswers.items.toLocaleString()} exercise ${todayAnswers.items === 1 ? "item" : "items"}`,
@@ -5141,7 +5179,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
               {effectiveTypeMode ? (
                 typeResult ? (
                   <div style={S.typeFeedback}>
-                    <div style={disputeAccepted || typeResult==="correct" ? S.typeCorrect : typeResult==="close" ? S.typeClose : typeResult==="revealed" ? S.typeRevealed : S.typeWrong}>
+                    <div style={(disputeAccepted && !staysAlmost) || typeResult==="correct" ? S.typeCorrect : typeResult==="close" ? S.typeClose : typeResult==="revealed" ? S.typeRevealed : S.typeWrong}>
                       {/* The card has already flipped to the correct answer, so
                           repeating it here wastes the line. Show what you
                           actually typed instead — that's the useful comparison.
@@ -5149,20 +5187,18 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                           An answer "My answer should be accepted" got accepted
                           turns green: it stayed a red ✗ and looked like a miss
                           still, though Continue saves it as right. */}
-                      {disputeAccepted ? `✓ Accepted — you wrote: ${typedAnswer.trim()}` : (
+                      {disputeAccepted && !staysAlmost ? `✓ Accepted — you wrote: ${typedAnswer.trim()}` : (
                         <>
-                          {typeResult==="correct" && "✓ Correct!"}
-                          {typeResult==="close" && (typedAnswer.trim() ? `✓ Close enough — you wrote: ${typedAnswer.trim()}` : "✓ Close enough")}
-                          {typeResult==="wrongArticle" && (typedAnswer.trim() ? `✗ Wrong article — you wrote: ${typedAnswer.trim()}` : `✗ Wrong article — answer: ${back}`)}
-                          {typeResult==="wrongAccent" && `✗ The accent changes the tense — you wrote: ${typedAnswer.trim()}`}
-                          {typeResult==="wrong" && (typedAnswer.trim() ? `✗ You wrote: ${typedAnswer.trim()}` : `✗ Answer: ${back}`)}
+                          {typeResult==="correct" && "✓ Right"}
+                          {typeResult==="close" && `✓ Almost — you wrote: ${typedAnswer.trim()}`}
+                          {typeResult==="wrong" && `✗ Wrong — you wrote: ${typedAnswer.trim()}`}
                           {typeResult==="revealed" && `Answer: ${back}`}
                         </>
                       )}
                     </div>
                     {(() => {
                       const gotIt = typedRecalled;
-                      const missed = typeResult === "wrong" || typeResult === "close" || typeResult === "wrongArticle" || typeResult === "wrongAccent";
+                      const missed = typeResult === "wrong" || typeResult === "close";
                       return (
                         <>
                           {/* Beside the result, at its own size. Stacked under
@@ -5212,7 +5248,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                             <div style={S.feedbackRow}>
                               {feedbackState === "submitting" && <span style={S.feedbackPending}>Reviewing your answer…</span>}
                               {feedbackState === "submitted" && feedbackVerdict?.verdict === "accept" && (
-                                <div style={S.feedbackMsg}>{feedbackVerdict.kept === false ? "Accepted this time, but it couldn’t be saved. Try again later." : "This answer will be accepted from now on."}</div>
+                                <div style={S.feedbackMsg}>{feedbackVerdict.kept === false ? "Accepted this time, but it couldn’t be saved. Try again later." : staysAlmost ? STAYS_ALMOST : "This answer will be accepted from now on."}</div>
                               )}
                               {feedbackState === "submitted" && (feedbackVerdict?.verdict === "reject" || feedbackVerdict?.verdict === "uncertain") && (
                                 <div style={S.feedbackMsg}>
@@ -5226,7 +5262,7 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                                 </div>
                               )}
                               {feedbackState === "accepted" && (
-                                <div style={S.feedbackMsg}>This answer will be accepted from now on.</div>
+                                <div style={S.feedbackMsg}>{staysAlmost ? STAYS_ALMOST : "This answer will be accepted from now on."}</div>
                               )}
                               {feedbackState === "error" && <span style={S.feedbackErr}>{feedbackErrMsg || "Couldn't send — try again"}</span>}
                             </div>
@@ -5253,13 +5289,14 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                         ref={studyInputRef}
                         style={S.typeInput}
                         value={typedAnswer}
-                        onChange={e => setTypedAnswer(e.target.value)}
+                        readOnly={checking}
+                        onChange={e => { setTypedAnswer(e.target.value); if (checkError) setCheckError(""); }}
                         onKeyDown={e => {
                           if (e.key === "Enter") submitTyped();
                           // Escape clears the box. It used to be Show answer,
                           // which threw away what was typed and recorded a
                           // miss — and Escape is the reflex for clearing a field.
-                          else if (e.key === "Escape") setTypedAnswer("");
+                          else if (e.key === "Escape" && !checking) setTypedAnswer("");
                         }}
                         placeholder={`Type ${answerLang(card)}…`}
                         autoFocus
@@ -5268,12 +5305,17 @@ export default function FlashcardApp({ user, onSignOut: rawSignOut, course: cour
                         // and the phone keyboard turning French into English.
                         autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
                       />
-                      <button style={S.typeSubmit} onClick={submitTyped}>Check</button>
+                      <button style={S.typeSubmit} onClick={submitTyped} disabled={checking} data-card-checking={checking || undefined}>{checking ? "Checking…" : "Check"}</button>
                     </div>
                     <div style={S.giveUpRow}>
-                      <button style={S.giveUpBtn} onClick={giveUpTyped} data-tour="show-answer">
-                        Show answer
-                      </button>
+                      {checking ? <span style={{ ...S.feedbackPending, ...S.checkNote }} role="status">Claude is marking your answer…</span> : (
+                        <>
+                          {checkError && <span style={{ ...S.feedbackErr, ...S.checkNote }} role="alert" data-card-check-error>{checkError}</span>}
+                          <button style={S.giveUpBtn} onClick={giveUpTyped} data-tour="show-answer">
+                            Show answer
+                          </button>
+                        </>
+                      )}
                     </div>
                   </>
                 )
@@ -6691,7 +6733,7 @@ const S = {
   cardActionBtn: { width:30, height:30, display:"flex", alignItems:"center", justifyContent:"center", background:T.color.surfaceLow, border:"none", borderRadius:"50%", padding:0, fontSize:13, cursor:"pointer", color:T.color.onSurfaceVariant, fontFamily:T.font.sans, fontWeight:600, letterSpacing:"0.02em" },
   // Type mode (study input)
   typeInputRow: { display:"flex", gap:10, justifyContent:"center", marginBottom:10 },
-  giveUpRow: { display:"flex", justifyContent:"center", marginBottom:4, flexShrink:0 },
+  giveUpRow: { display:"flex", flexWrap:"wrap", justifyContent:"center", marginBottom:4, flexShrink:0 },
   giveUpBtn: { padding:"6px 14px", background:"transparent", border:"none", cursor:"pointer", fontSize:11, color:T.color.onSurfaceVariant, fontFamily:T.font.sans, fontWeight:600, letterSpacing:"0.02em", textDecoration:"underline" },
   typeInput: { flex:1, maxWidth:280, padding:"11px 15px", border:"none", background:T.color.surfaceLowest, borderRadius:T.radius.lg, fontSize:16, fontFamily:T.font.serif, outline:"none", color:T.color.primary, boxShadow:T.shadow.focus },
   typeSubmit: { padding:"11px 22px", border:"none", borderRadius:T.radius.md, background:T.gradient.ink, color:T.color.onPrimary, fontSize:14, fontWeight:600, cursor:"pointer", fontFamily:T.font.sans, letterSpacing:"0.01em" },
@@ -6712,6 +6754,8 @@ const S = {
   typeLinkMuted: { color:T.color.onSurfaceVariant, fontWeight:500, opacity:0.8 },
   feedbackRow: { gridColumn:"1 / -1", textAlign:"center", fontFamily:T.font.sans, fontSize:12 },
   feedbackPending: { color:T.color.onSurfaceVariant },
+  // Under the answer box while Claude marks, or when it couldn't: a line of its own.
+  checkNote: { flexBasis:"100%", textAlign:"center", fontFamily:T.font.sans, fontSize:12, lineHeight:1.5, padding:"4px 0" },
   feedbackMsg: { textAlign:"center", fontSize:12, fontFamily:T.font.sans, color:T.color.onSurfaceVariant, lineHeight:1.5, maxWidth:480, margin:"0 auto" },
   feedbackReasoning: { padding:"10px 16px", background:T.color.surfaceLow, borderRadius:T.radius.lg, marginBottom:8, fontSize:12, lineHeight:1.5 },
   // Claude's reason for a miss, under the answer: the dispute's box, without

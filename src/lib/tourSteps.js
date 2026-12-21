@@ -45,7 +45,7 @@ const SHOW_ANSWER = '[data-tour="show-answer"]';
 const CONTINUE = '[data-tour="continue"]';
 const GRADE = '[data-tour="grade"]';
 
-const MISSES = new Set(["wrong", "wrongArticle", "revealed"]);
+const MISSES = new Set(["wrong", "revealed"]);
 
 export function tourSteps(act, lesson, serverPays = false) {
   const id = lesson.id;
@@ -100,7 +100,7 @@ export function tourSteps(act, lesson, serverPays = false) {
       enter: (a) => ({ key: a.cardKey, result: a.result, front: a.front, typeMode: a.typeMode }),
       title: (a, was) => !was.typeMode ? "Did you know it?"
         : was.result === "correct" ? "That’s right"
-        : was.result === "close" ? "Close enough"
+        : was.result === "close" ? "Almost right"
         : was.result === "revealed" ? "Here’s the answer"
         : "Not this time",
       body: (a, was) => !was.typeMode ? "Press **Got It** if you knew it before turning the card, or **Again** if you didn’t."
