@@ -48,6 +48,27 @@ console.log("\n  Wrong, with the reason");
 const why = (c, typed, rule) => { const m = mark(c, typed); return m.verdict === "wrong" && m.rule === rule && !!m.reason; };
 ck("an accent that makes another tense, in Spanish and French", why(es("Habló con ella"), "hablo con ella", "tense_accent") && why(fr("j'en ai acheté hier"), "j'en ai achete hier", "tense_accent"));
 ck("the wrong article", why(es("el mapa", "x", "vocab"), "la mapa", "agreement") && why(fr("la maison", "x", "vocab"), "le maison", "agreement"));
+ck("celle for celles, and celles for celle (owner, 2026-12-26)",
+   why(fr("J'aime bien ta montre mais celle-là est mieux"), "j'aime bien ta montre mais celles-là est mieux", "agreement") &&
+   why(fr("Ses chansons sont meilleures que celles de Jess"), "ses chansons sont meilleures que celle de Jess", "agreement"));
+{
+  // Les démonstratifs: every listed answer is Right, another demonstrative Wrong.
+  const { LESSON } = await import("../../src/data/lessons/demonstratifs.js");
+  const sets = [["ce", "cet", "cette", "ces"], ["celui", "celle", "ceux", "celles"]];
+  const missed = [], passed = [];
+  for (const [f, b] of LESSON.cards) {
+    const { fr: alsoFr = [], en: alsoEn = [] } = LESSON.alsoRight[f] || {};
+    for (const t of [f, ...alsoFr]) if (says(fr(f, b), t, { alts: alsoFr }) !== "right") missed.push(t);
+    for (const t of [b, ...alsoEn]) if (says(en(b, f, "fr"), t, { alts: alsoEn }) !== "right") missed.push(t);
+    for (const set of sets) for (const w of set) for (const other of set) {
+      const t = f.replace(new RegExp(`(^| )${w}(?=[ -])`, "i"), `$1${other}`);
+      if (t.toLowerCase() === f.toLowerCase() || alsoFr.some((x) => x.toLowerCase() === t.toLowerCase())) continue;
+      if (says(fr(f, b), t, { alts: alsoFr }) !== "wrong") passed.push(t);
+    }
+  }
+  ck("Les démonstratifs: every listed answer is Right", !missed.length, missed.join(" | "));
+  ck("  and another demonstrative is Wrong", !passed.length, passed.join(" | "));
+}
 ck("a word left out: 'no sé manejar' without its no", why(es("no sé manejar"), "sé manejar", "missing_or_added") && why(en("I can't go"), "I can go", "missing_or_added"));
 ck("near none of the card's answers: Wrong at once", mark(es("atrasado", "late"), "tarde").rule === "meaning");
 

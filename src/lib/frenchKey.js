@@ -51,7 +51,9 @@ export const accentSlip = (typed, right) => {
 // or number: "la" where the key has "le", "ces" where it has "cette". ("Le",
 // "la" and "les" are pronouns too, as "la" and "las" are in Spanish: the same
 // mistake either way.) "cet", "mon", "ton" and "son" are also the words before
-// a vowel or a silent h ("cet ami", "mon amie").
+// a vowel or a silent h ("cet ami", "mon amie"). "Celle" and "celles" are here
+// because they are one letter apart (owner, 2026-12-26); "celui" and "ceux"
+// are never near enough to be taken for a slip.
 const FR_DETERMINERS = new Map(
   [
     ["le", "m", "s", 0], ["la", "f", "s", 0], ["les", null, "p", 0],
@@ -64,6 +66,7 @@ const FR_DETERMINERS = new Map(
     ["au", "m", "s", 8], ["aux", null, "p", 8],
     ["quel", "m", "s", 9], ["quelle", "f", "s", 9], ["quels", "m", "p", 9], ["quelles", "f", "p", 9],
     ["tout", "m", "s", 10], ["toute", "f", "s", 10], ["tous", "m", "p", 10], ["toutes", "f", "p", 10],
+    ["celle", "f", "s", 11], ["celles", "f", "p", 11],
   ].map(([w, gender, number, set]) => [w, { set, gender: gender || undefined, number }])
 );
 const FR_NOT_NOUNS = new Set(["est", "sont", "etait", "et", "ou", "de", "du", "des", "que", "qui", "tres", "plus", "ne", "pas", "en", "a", "au", "y", "me", "te", "se", "nous", "vous", "lui", "leur"]);
@@ -74,6 +77,9 @@ const frSpecial = (t, r, after, T, R) => {
   const like = after ? `, like "${after}"` : "";
   if (r === "cet" && t === "ce") return `"ce" becomes "cet" before a word that starts with a vowel or a silent h${like}, so it's "cet".`;
   if (r === "ce" && t === "cet") return `"cet" is only for a word that starts with a vowel or a silent h, so here it's "ce".`;
+  // No noun follows these two: they stand for one.
+  if (r === "celles" && t === "celle") return `"${T}" stands for one thing, but here it's more than one, so it's "${R}".`;
+  if (r === "celle" && t === "celles") return `"${T}" stands for more than one thing, but here it's only one, so it's "${R}".`;
   if (["mon", "ton", "son"].includes(r) && ["ma", "ta", "sa"].includes(t) && vowelStart(after)) return `"${T}" becomes "${R}" before a word that starts with a vowel or a silent h${like}, so it's "${R}".`;
   return null;
 };

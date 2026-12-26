@@ -3139,9 +3139,6 @@ the same way.
   sentences replaced its 29 grammar cards, its 17 phrases and expressions
   stayed with one English translation each, and its pronouns are exact.
 - No front is shared with another lesson.
-- Typo tolerance on a phrase card lets "Je suis né cette année" pass for
-  "… cette année-là", and "personne jamais" pass for "jamais personne". So
-  those points have exact choice cards.
 - **La négation was rebuilt the same way on 2026-12-17** (owner). 38 short
   sentences replaced its 41 drill cards, and 3 cards were dropped as repeats
   of another card. Its French is marked exactly (`exactFrench`), apart from
@@ -3152,6 +3149,11 @@ the same way.
   sentences replaced its 22 gap cards, and its French is marked exactly. Its
   12 -ant form cards stay, because they ask for one verb form, as the verb
   drills do.
+- **Les démonstratifs was rebuilt the same way on 2026-12-26** (owner). 34
+  full sentences replaced its 34 pick-a-word cards, and its nine phrase cards
+  stay with one English translation each. "Celle" typed for "celles", or the
+  other way round, is now Wrong everywhere French is marked
+  (`src/lib/frenchKey.js`). Another demonstrative was already Wrong.
 - In La négation, only the five sentences from her exercise 1 accept an
   answer without ne, as her sheet allows. The rest need ne.
 - Long French in the first column of a notes table doesn't wrap, and it

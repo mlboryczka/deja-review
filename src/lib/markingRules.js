@@ -61,7 +61,7 @@ export const RULES = [
   {
     id: "agreement", verdict: "wrong", name: "the wrong gender, number or distance",
     es: "a word of the wrong gender or number, even one letter off, because it is not a misspelling: an article, a demonstrative, an adjective or a noun that doesn't agree ('la mapa' for 'el mapa', 'las problemas' for 'los problemas', 'este días' for 'estos días', 'a la seis' for 'a las seis', 'de la' for 'del', 'españoles' for 'españolas' about women, 'son nuevo' for 'son nuevos'); and a demonstrative of the wrong distance ('estos', near the speaker, for 'esos', near the person spoken to, where the sentence puts it there ('que tienes ahí'))",
-    fr: "a word of the wrong gender or number, even one letter off, because it is not a misspelling: an article, a determiner, an adjective or a noun that doesn't agree ('le maison' for 'la maison', 'ces livre' for 'ce livre', 'une grand maison' for 'une grande maison', 'ce ami' for 'cet ami', 'ma amie' for 'mon amie')",
+    fr: "a word of the wrong gender or number, even one letter off, because it is not a misspelling: an article, a determiner, an adjective or a noun that doesn't agree ('le maison' for 'la maison', 'ces livre' for 'ce livre', 'une grand maison' for 'une grande maison', 'ce ami' for 'cet ami', 'celle' for 'celles', 'ma amie' for 'mon amie')",
   },
   {
     id: "missing_or_added", verdict: "wrong", name: "a word left out or added",

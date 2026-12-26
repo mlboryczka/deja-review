@@ -5,6 +5,29 @@
 // lessons, in no stage (owner, 2026-11-13). She has no answer key for it:
 // every answer here was written for the app and checked.
 //
+// THE CARDS (rebuilt 2026-12-26, owner: "Yes, replace the 34"). The owner
+// rejected Les pronoms' drill cards on 2026-12-15, and the same shape, pick a
+// word from a list to fill a gap, made up 34 of this lesson's 43 cards. Each
+// became the plain sentence it asked for, asked both ways, with one English
+// translation on the card and the other right answers in ALSO_RIGHT. No
+// student had answered any of the 34. Reworded on the way:
+//   - "Tu as fait cet exercice ?", without her "ou ces exercices".
+//   - The L'Oréal sentences lost the sentence about London, and "Il est parti
+//     ce jour-là" lost "C'était le 3 mai": the English says this or that year.
+//   - "Ce n'est pas loin", for "Ce n'est pas ici", because "It's not here" can
+//     also be "Il n'est pas ici".
+//   - The Carcassonne sentence is about trains, because "chemin" and "route"
+//     both fitted the old one and take different words.
+// The 9 phrase cards stay, with one English translation shown and no hint.
+//
+// MARKING. As on every card (src/lib/markingRules.js): another demonstrative
+// is Wrong, "celle" for "celles" included (src/lib/frenchKey.js), and so is
+// "cette année" for "cette année-là". "Celui-ci" counts for "celui-là", which
+// her advanced remark allows, and "cela" for "ça". Section names end in
+// "phrases" so the lesson test counts every card as a sentence.
+//
+// The earlier history of the lesson, below, describes the drill cards.
+//
 // Each entry is [front, back, category, section].
 //
 // Card shapes:
@@ -83,62 +106,109 @@
 //   - Celui: the table of which form goes with which noun is hers; the
 //     sentence "it takes the form of the noun it stands for" is not.
 
+// Other right answers, counted without being shown: the card shows one
+// translation each way (as in Les pronoms).
+export const ALSO_RIGHT = {
+  "J'aime ce pull": {en: ["I like that sweater", "I like this jumper", "I love this sweater"], fr: ["J'aime bien ce pull", "Ce pull me plaît"]},
+  "Je connais cette librairie": {en: ["I know this bookshop", "I know that bookshop", "I know that bookstore"]},
+  "Tu aimes ces chaussures ?": {en: ["Do you like those shoes?"], fr: ["Est-ce que tu aimes ces chaussures ?", "Aimes-tu ces chaussures ?", "Vous aimez ces chaussures ?", "Est-ce que vous aimez ces chaussures ?", "Aimez-vous ces chaussures ?"]},
+  "Je ne sais pas vraiment quoi penser de ce nouveau projet": {en: ["I don't really know what to think about this new project", "I'm not really sure what to think of this new project"], fr: ["Je sais pas vraiment quoi penser de ce nouveau projet", "Je ne sais pas vraiment que penser de ce nouveau projet"]},
+  "Cette situation commence vraiment à devenir compliquée": {en: ["This situation is really starting to become complicated", "This situation is really beginning to get complicated", "This situation is really beginning to become complicated"], fr: ["Cette situation commence vraiment à être compliquée"]},
+  "Ce café est beaucoup trop froid pour moi": {en: ["This coffee is way too cold for me", "This coffee is far too cold for me"], fr: ["Ce café est bien trop froid pour moi"]},
+  "Cet ordinateur est cassé": {en: ["That computer is broken"]},
+  "Tu as fait cet exercice ?": {en: ["Have you done this exercise?", "Did you do that exercise?"], fr: ["Est-ce que tu as fait cet exercice ?", "As-tu fait cet exercice ?", "Vous avez fait cet exercice ?", "Est-ce que vous avez fait cet exercice ?", "Avez-vous fait cet exercice ?"]},
+  "Je n'oublierai jamais cet été-là": {en: ["I will never forget that summer"], fr: ["J'oublierai jamais cet été-là", "Je n'oublierai jamais cet été"]},
+  "J'ai travaillé chez L'Oréal cette année-là": {en: ["I worked for L'Oréal that year", "That year, I worked at L'Oréal"], fr: ["Cette année-là, j'ai travaillé chez L'Oréal", "Je travaillais chez L'Oréal cette année-là", "Cette année-là, je travaillais chez L'Oréal"]},
+  "Je travaille chez L'Oréal cette année": {en: ["I work at L'Oréal this year", "This year, I'm working at L'Oréal"], fr: ["Cette année, je travaille chez L'Oréal"]},
+  "Il est parti ce jour-là et je ne l'ai jamais revu": {en: ["He left that day and I've never seen him again"], fr: ["Il est parti ce jour-là et je l'ai jamais revu", "Ce jour-là, il est parti et je ne l'ai jamais revu"]},
+  "Tu as vu ça ?": {en: ["Have you seen that?", "Did you see this?"], fr: ["Tu as vu cela ?", "Est-ce que tu as vu ça ?", "As-tu vu ça ?", "As-tu vu cela ?", "Vous avez vu ça ?", "Avez-vous vu ça ?", "Est-ce que vous avez vu ça ?", "T'as vu ça ?"]},
+  "C'est vraiment génial": {en: ["It's really great", "This is really great", "That's really awesome"], fr: ["C'est vraiment super"]},
+  "Ce n'est pas loin": {en: ["It isn't far", "That's not far"], fr: ["C'est pas loin"]},
+  "C'était intéressant": {en: ["That was interesting"]},
+  "C'est devenu plus facile": {en: ["It has become easier", "It became easier", "It got easier", "It's gotten easier"]},
+  "Ça a été difficile": {en: ["It has been difficult", "It was difficult", "It's been hard"], fr: ["Cela a été difficile", "Ç'a été difficile"]},
+  "Ça va être facile": {en: ["That's going to be easy", "It will be easy"], fr: ["Cela va être facile"]},
+  "Ça me rappelle ma mère": {en: ["It reminds me of my mother", "This reminds me of my mother", "That reminds me of my mom"], fr: ["Cela me rappelle ma mère", "Ça me fait penser à ma mère", "Cela me fait penser à ma mère"]},
+  "C'est ta chemise ? Non, c'est celle de Jess": {en: ["Is it your shirt? No, it's Jess's", "Is this your shirt? No, it's Jess's"], fr: ["Est-ce que c'est ta chemise ? Non, c'est celle de Jess", "C'est votre chemise ? Non, c'est celle de Jess"]},
+  "Regarde ce livre, c'est celui que j'ai lu l'année dernière": {en: ["Look at that book, it's the one I read last year", "Look at this book, it's the one that I read last year"], fr: ["Regarde ce livre, c'est celui que j'ai lu l'an dernier", "Regardez ce livre, c'est celui que j'ai lu l'année dernière"]},
+  "J'aime bien ta voiture mais je préfère celle de ta sœur": {en: ["I like your car but I prefer your sister's car", "I like your car but I like your sister's better"], fr: ["J'aime ta voiture mais je préfère celle de ta sœur", "J'aime bien votre voiture mais je préfère celle de votre sœur"]},
+  "Ces légumes sont meilleurs que ceux du marché": {en: ["These vegetables are better than those from the market", "These vegetables are better than the ones at the market"], fr: ["Ces légumes sont meilleurs que ceux qui viennent du marché"]},
+  "Ses nouvelles chansons sont meilleures que celles qu'elle a écrites l'année dernière": {en: ["Her new songs are better than those she wrote last year", "Her new songs are better than the ones that she wrote last year"], fr: ["Ses nouvelles chansons sont meilleures que celles qu'elle a écrites l'an dernier"]},
+  "Ton texte est plus intéressant que celui de Melissa": {en: ["Your text is more interesting than Melissa's text"], fr: ["Votre texte est plus intéressant que celui de Melissa"]},
+  "Ce train est plus rapide que celui qui passe par Carcassonne": {en: ["This train is quicker than the one that goes through Carcassonne", "This train is faster than the one which goes through Carcassonne", "This train is faster than the one going through Carcassonne"]},
+  "Ceux qui n'ont pas encore rendu leur dossier doivent le faire avant demain": {en: ["Those who haven't handed in their file yet have to do it before tomorrow", "The ones who haven't handed in their file yet must do it before tomorrow"], fr: ["Celles qui n'ont pas encore rendu leur dossier doivent le faire avant demain"]},
+  "J'aime bien ta montre mais celle-là est mieux": {en: ["I like your watch but this one is better"], fr: ["J'aime bien ta montre mais celle-ci est mieux", "J'aime ta montre mais celle-là est mieux", "J'aime bien votre montre mais celle-là est mieux"]},
+  "Ces lunettes sont plus jolies mais celles-là sont moins chères": {en: ["These glasses are prettier but those ones are cheaper", "These glasses are nicer but those are cheaper", "These glasses are prettier but those are less expensive"], fr: ["Ces lunettes sont plus jolies mais celles-ci sont moins chères", "Ces lunettes sont plus belles mais celles-là sont moins chères"]},
+  "Ces biscuits sont trop sucrés, tu devrais acheter ceux-là": {en: ["These biscuits are too sweet, you should buy those", "These cookies are too sweet, you should buy those ones"], fr: ["Ces biscuits sont trop sucrés, tu devrais acheter ceux-ci", "Ces biscuits sont trop sucrés, vous devriez acheter ceux-là"]},
+  "Les chevaux sont tellement beaux, regarde celui-là !": {en: ["The horses are so beautiful, look at this one!"], fr: ["Les chevaux sont tellement beaux, regarde celui-ci !", "Les chevaux sont si beaux, regarde celui-là !", "Les chevaux sont tellement beaux, regardez celui-là !"]},
+  "Entre tous ces gâteaux, je vais choisir celui-là, il a l'air délicieux": {en: ["Out of all these cakes, I'm going to choose that one, it looks delicious", "Of all these cakes, I'm going to choose this one, it looks delicious"], fr: ["Entre tous ces gâteaux, je vais choisir celui-ci, il a l'air délicieux", "De tous ces gâteaux, je vais choisir celui-là, il a l'air délicieux", "Parmi tous ces gâteaux, je vais choisir celui-là, il a l'air délicieux"]},
+  "J'aime beaucoup ces chaussures, mais je préfère nettement celles-là": {en: ["I really like these shoes, but I much prefer those ones", "I like these shoes a lot, but I much prefer those"], fr: ["J'aime beaucoup ces chaussures, mais je préfère nettement celles-ci", "J'aime beaucoup ces chaussures, mais je préfère largement celles-là"]},
+  "J'étais vraiment épuisé ce jour-là": {en: ["I was so exhausted that day", "I was really worn out that day"], fr: ["J'étais vraiment épuisée ce jour-là", "Ce jour-là, j'étais vraiment épuisé", "Ce jour-là, j'étais vraiment épuisée"]},
+  "Je suis né cette année-là": {fr: ["Je suis née cette année-là"]},
+  "On n'est pas partis en vacances cette année-là": {en: ["We didn't go on holiday that year", "We did not go on holiday that year", "We didn't go away on holiday that year", "We didn't go away on vacation that year"], fr: ["On n'est pas parti en vacances cette année-là", "On n'est pas parties en vacances cette année-là", "Nous ne sommes pas partis en vacances cette année-là", "Nous ne sommes pas parties en vacances cette année-là"]},
+  "Je n'aime pas trop ces gens-là, ils passent leur temps à se plaindre": {en: ["I don't really like those people, they spend all their time complaining", "I don't like those people much, they spend their time complaining", "I don't really like those people, they're always complaining"]},
+  "Est-ce que tu pourrais me passer ça ? C'est un peu trop loin pour moi": {en: ["Can you pass me that? It's a bit too far for me", "Could you pass me that? It's a little too far for me", "Could you hand me that? It's a bit too far for me"], fr: ["Tu pourrais me passer ça ? C'est un peu trop loin pour moi", "Pourrais-tu me passer ça ? C'est un peu trop loin pour moi", "Est-ce que tu pourrais me passer cela ? C'est un peu trop loin pour moi", "Est-ce que vous pourriez me passer ça ? C'est un peu trop loin pour moi", "Vous pourriez me passer ça ? C'est un peu trop loin pour moi", "Pourriez-vous me passer ça ? C'est un peu trop loin pour moi"]},
+  "Ça ne me dérange pas du tout de t'aider pour ton déménagement": {en: ["I don't mind helping you with your move at all", "I don't mind at all helping you with your move", "It's no trouble at all to help you with your move", "I don't mind helping you move at all"], fr: ["Cela ne me dérange pas du tout de t'aider pour ton déménagement", "Ça ne me dérange pas du tout de t'aider avec ton déménagement", "Ça ne me dérange pas du tout de vous aider pour votre déménagement"]},
+  "Celle qui porte un manteau rouge là-bas, c'est ma cousine": {en: ["The one who's wearing a red coat over there is my cousin", "The girl in the red coat over there is my cousin", "The woman in the red coat over there is my cousin", "The one in the red coat over there is my cousin"], fr: ["Celle qui porte un manteau rouge là-bas est ma cousine", "Celui qui porte un manteau rouge là-bas, c'est mon cousin", "Celui qui porte un manteau rouge là-bas est mon cousin"]},
+  "Celui qui a volé mon stylo a intérêt à me le rendre rapidement": {en: ["Whoever stole my pen had better give it back to me quickly", "Whoever stole my pen had better give it back quickly", "Whoever stole my pen better give it back to me fast", "The person who stole my pen had better give it back to me quickly"], fr: ["Celle qui a volé mon stylo a intérêt à me le rendre rapidement"]},
+  "De tous mes souvenirs d'enfance, celui-là est mon préféré": {en: ["Of all my childhood memories, that one is my favourite", "Of all my childhood memories, this one is my favorite", "Of all my childhood memories, this one is my favourite", "Of all my childhood memories, that's my favorite", "Of all my childhood memories, that's my favourite"], fr: ["De tous mes souvenirs d'enfance, celui-ci est mon préféré", "De tous mes souvenirs d'enfance, c'est celui-là mon préféré"]},
+};
+
 export const CARDS = [
   // ── This + noun: ce, cet, cette, ces (her table, ex. 1 and 2)
-  ["ce, cet, cette ou ces → J'aime ___ pull", "ce", "G", "determiners"],
-  ["ce, cet, cette ou ces → Je connais ___ librairie", "cette", "G", "determiners"],
-  ["ce, cet, cette ou ces → Tu aimes ___ chaussures ?", "ces", "G", "determiners"],
-  ["ce, cet, cette ou ces → Je ne sais pas vraiment quoi penser de ___ nouveau projet", "ce", "G", "determiners"],
-  ["ce, cet, cette ou ces → ___ situation commence vraiment à devenir compliquée", "cette", "G", "determiners"],
-  ["ce, cet, cette ou ces → ___ café est beaucoup trop froid pour moi", "ce", "G", "determiners"],
-  ["ce, cet, cette ou ces → ___ ordinateur est cassé", "cet", "G", "determiners"],
-  ["ce, cet, cette ou ces → Tu as fait ___ exercice ou ces exercices ?", "cet", "G", "determiners"],
-  ["ce, cet, cette ou ces → Je n'oublierai jamais ___ été-là", "cet", "G", "determiners"],
+  ["J'aime ce pull", "I like this sweater", "E", "determinersphrases"],
+  ["Je connais cette librairie", "I know this bookstore", "E", "determinersphrases"],
+  ["Tu aimes ces chaussures ?", "Do you like these shoes?", "E", "determinersphrases"],
+  ["Je ne sais pas vraiment quoi penser de ce nouveau projet", "I don't really know what to think of this new project", "E", "determinersphrases"],
+  ["Cette situation commence vraiment à devenir compliquée", "This situation is really starting to get complicated", "E", "determinersphrases"],
+  ["Ce café est beaucoup trop froid pour moi", "This coffee is much too cold for me", "E", "determinersphrases"],
+  ["Cet ordinateur est cassé", "This computer is broken", "E", "determinersphrases"],
+  ["Tu as fait cet exercice ?", "Did you do this exercise?", "E", "determinersphrases"],
+  ["Je n'oublierai jamais cet été-là", "I'll never forget that summer", "E", "determinersphrases"],
 
-  // ── That + noun: ce …-là (her ex. 2). Exact cards first: typo tolerance
-  // on a phrase card lets "ce jour" pass for "ce jour-là".
-  ["cette année ou cette année-là → En 2015, j'habitais à Londres. ___, j'ai travaillé chez L'Oréal", "cette année-là", "G", "la"],
-  ["cette année ou cette année-là → ___, je travaille chez L'Oréal", "cette année", "G", "la"],
-  ["ce jour ou ce jour-là → C'était le 3 mai. Il est parti ___ et je ne l'ai jamais revu", "ce jour-là", "G", "la"],
-  ["J'étais vraiment épuisé ce jour-là", "I was really exhausted that day / I was so exhausted that day / I was really worn out that day (said by a man, with -là)", "E", "lasentences"],
-  ["Je suis né cette année-là", "I was born that year (said by a man, with -là)", "E", "lasentences"],
-  ["On n'est pas partis en vacances cette année-là", "We didn't go on holiday that year / We didn't go on vacation that year / We did not go on holiday that year / We didn't go away on holiday that year / We didn't go away on vacation that year (with on and -là)", "E", "lasentences"],
-  ["Je n'aime pas trop ces gens-là, ils passent leur temps à se plaindre", "I don't really like those people, they spend their time complaining / I don't really like those people, they spend all their time complaining / I don't like those people much, they spend their time complaining / I don't really like those people, they're always complaining (with -là)", "E", "lasentences"],
+  // ── That + noun: ce …-là, and cette année for this year (her ex. 2)
+  ["J'ai travaillé chez L'Oréal cette année-là", "I worked at L'Oréal that year", "E", "laphrases"],
+  ["Je travaille chez L'Oréal cette année", "I'm working at L'Oréal this year", "E", "laphrases"],
+  ["Il est parti ce jour-là et je ne l'ai jamais revu", "He left that day and I never saw him again", "E", "laphrases"],
+  ["J'étais vraiment épuisé ce jour-là", "I was really exhausted that day", "E", "lasentences", null, "I was really exhausted that day / I was so exhausted that day / I was really worn out that day (said by a man, with -là)"],
+  ["Je suis né cette année-là", "I was born that year", "E", "lasentences", null, "I was born that year (said by a man, with -là)"],
+  ["On n'est pas partis en vacances cette année-là", "We didn't go on vacation that year", "E", "lasentences", null, "We didn't go on holiday that year / We didn't go on vacation that year / We did not go on holiday that year / We didn't go away on holiday that year / We didn't go away on vacation that year (with on and -là)"],
+  ["Je n'aime pas trop ces gens-là, ils passent leur temps à se plaindre", "I don't really like those people, they spend their time complaining", "E", "lasentences", null, "I don't really like those people, they spend their time complaining / I don't really like those people, they spend all their time complaining / I don't like those people much, they spend their time complaining / I don't really like those people, they're always complaining (with -là)"],
 
   // ── Ça, ce or c' (her ex. 3 and her lesson's remark)
-  ["ça, ce ou c' → Tu as vu ___ ?", "ça / cela", "G", "ca"],
-  ["ça, ce ou c' → ___ est vraiment génial", "c'", "G", "ca"],
-  ["ça, ce ou c' → ___ n'est pas ici", "ce", "G", "ca"],
-  ["ça, ce ou c' → ___ était intéressant", "c'", "G", "ca"],
-  ["ça, ce ou c' → ___ est devenu plus facile", "c'", "G", "ca"],
-  ["ça, ce ou c' → ___ a été difficile", "ça / cela", "G", "ca"],
-  ["ça, ce ou c' → ___ va être facile", "ça / cela", "G", "ca"],
-  ["ça, ce ou c' → ___ me rappelle ma mère", "ça / cela", "G", "ca"],
+  ["Tu as vu ça ?", "Did you see that?", "E", "caphrases"],
+  ["C'est vraiment génial", "That's really great", "E", "caphrases"],
+  ["Ce n'est pas loin", "It's not far", "E", "caphrases"],
+  ["C'était intéressant", "It was interesting", "E", "caphrases"],
+  ["C'est devenu plus facile", "It's become easier", "E", "caphrases"],
+  ["Ça a été difficile", "It's been difficult", "E", "caphrases"],
+  ["Ça va être facile", "It's going to be easy", "E", "caphrases"],
+  ["Ça me rappelle ma mère", "That reminds me of my mother", "E", "caphrases"],
 
   // ── The one(s): celui, celle, ceux, celles (her lesson, ex. 1 and 5)
-  ["celui, celle, ceux ou celles → C'est ta chemise ? Non, c'est ___ de Jess", "celle", "G", "celui"],
-  ["celui, celle, ceux ou celles → Regarde ce livre, c'est ___ que j'ai lu l'année dernière", "celui", "G", "celui"],
-  ["celui, celle, ceux ou celles → J'aime bien ta voiture mais je préfère ___ de ta sœur", "celle", "G", "celui"],
-  ["celui, celle, ceux ou celles → Ces légumes sont meilleurs que ___ du marché", "ceux", "G", "celui"],
-  ["celui, celle, ceux ou celles → Ses nouvelles chansons sont meilleures que ___ qu'elle a écrites l'année dernière", "celles", "G", "celui"],
-  ["celui, celle, ceux ou celles → Ton texte est plus intéressant que ___ de Melissa", "celui", "G", "celui"],
-  ["celui, celle, ceux ou celles → Tu vas prendre quel chemin ? Moi, je vais prendre ___ qui passe par Carcassonne", "celui", "G", "celui"],
-  ["celui, celle, ceux ou celles → ___ qui n'ont pas encore rendu leur dossier doivent le faire avant demain", "ceux / celles", "G", "celui"],
+  ["C'est ta chemise ? Non, c'est celle de Jess", "Is that your shirt? No, it's Jess's", "E", "celuiphrases"],
+  ["Regarde ce livre, c'est celui que j'ai lu l'année dernière", "Look at this book, it's the one I read last year", "E", "celuiphrases"],
+  ["J'aime bien ta voiture mais je préfère celle de ta sœur", "I like your car but I prefer your sister's", "E", "celuiphrases"],
+  ["Ces légumes sont meilleurs que ceux du marché", "These vegetables are better than the ones from the market", "E", "celuiphrases"],
+  ["Ses nouvelles chansons sont meilleures que celles qu'elle a écrites l'année dernière", "Her new songs are better than the ones she wrote last year", "E", "celuiphrases"],
+  ["Ton texte est plus intéressant que celui de Melissa", "Your text is more interesting than Melissa's", "E", "celuiphrases"],
+  ["Ce train est plus rapide que celui qui passe par Carcassonne", "This train is faster than the one that goes through Carcassonne", "E", "celuiphrases"],
+  ["Ceux qui n'ont pas encore rendu leur dossier doivent le faire avant demain", "Those who haven't handed in their file yet must do it before tomorrow", "E", "celuiphrases"],
 
-  // ── This one, that one: celui-là and its forms (her ex. 4), with the -ci form she calls rarer
-  ["celui-là, celle-là, ceux-là ou celles-là → J'aime bien ta montre mais ___ est mieux", "celle-là / celle-ci", "G", "celuila"],
-  ["celui-là, celle-là, ceux-là ou celles-là → Ces lunettes sont plus jolies mais ___ sont moins chères", "celles-là / celles-ci", "G", "celuila"],
-  ["celui-là, celle-là, ceux-là ou celles-là → Ces biscuits sont trop sucrés, tu devrais acheter ___", "ceux-là / ceux-ci", "G", "celuila"],
-  ["celui-là, celle-là, ceux-là ou celles-là → Les chevaux sont tellement beaux, regarde ___ !", "celui-là / celui-ci / ceux-là / ceux-ci", "G", "celuila"],
-  ["celui-là, celle-là, ceux-là ou celles-là → Entre tous ces gâteaux, je vais choisir ___, il a l'air délicieux", "celui-là / celui-ci", "G", "celuila"],
-  ["celui-là, celle-là, ceux-là ou celles-là → J'aime beaucoup ces chaussures, mais je préfère nettement ___", "celles-là / celles-ci", "G", "celuila"],
+  // ── This one, that one: celui-là and its forms (her ex. 4)
+  ["J'aime bien ta montre mais celle-là est mieux", "I like your watch but that one is better", "E", "celuilaphrases"],
+  ["Ces lunettes sont plus jolies mais celles-là sont moins chères", "These glasses are prettier but those are cheaper", "E", "celuilaphrases"],
+  ["Ces biscuits sont trop sucrés, tu devrais acheter ceux-là", "These cookies are too sweet, you should buy those", "E", "celuilaphrases"],
+  ["Les chevaux sont tellement beaux, regarde celui-là !", "The horses are so beautiful, look at that one!", "E", "celuilaphrases"],
+  ["Entre tous ces gâteaux, je vais choisir celui-là, il a l'air délicieux", "Of all these cakes, I'm going to choose that one, it looks delicious", "E", "celuilaphrases"],
+  ["J'aime beaucoup ces chaussures, mais je préfère nettement celles-là", "I really like these shoes, but I much prefer those", "E", "celuilaphrases"],
 
-  // ── Her ex. 1 sentences, both ways round
-  ["Est-ce que tu pourrais me passer ça ? C'est un peu trop loin pour moi", "Could you pass me that? It's a bit too far for me / Can you pass me that? It's a bit too far for me / Could you pass me that? It's a little too far for me / Could you hand me that? It's a bit too far for me (tu)", "E", "phrases"],
-  ["Ça ne me dérange pas du tout de t'aider pour ton déménagement", "It doesn't bother me at all to help you with your move / I don't mind helping you with your move at all / I don't mind at all helping you with your move / It's no trouble at all to help you with your move / I don't mind helping you move at all (tu)", "E", "phrases"],
-  ["Celle qui porte un manteau rouge là-bas, c'est ma cousine", "The one wearing a red coat over there is my cousin / The one who's wearing a red coat over there is my cousin / The girl in the red coat over there is my cousin / The woman in the red coat over there is my cousin / The one in the red coat over there is my cousin (with celle)", "E", "phrases"],
-  ["Celui qui a volé mon stylo a intérêt à me le rendre rapidement", "Whoever stole my pen had better give it back to me quickly / The one who stole my pen had better give it back to me quickly / Whoever stole my pen had better give it back quickly / Whoever stole my pen better give it back to me fast / The person who stole my pen had better give it back to me quickly (with celui)", "E", "phrases"],
-  ["De tous mes souvenirs d'enfance, celui-là est mon préféré", "Of all my childhood memories, that one is my favorite / Of all my childhood memories, that one is my favourite / Of all my childhood memories, this one is my favorite / Of all my childhood memories, this one is my favourite / Of all my childhood memories, that's my favorite / Of all my childhood memories, that's my favourite", "E", "phrases"],
+  // ── Her ex. 1 sentences
+  ["Est-ce que tu pourrais me passer ça ? C'est un peu trop loin pour moi", "Could you pass me that? It's a bit too far for me", "E", "phrases", null, "Could you pass me that? It's a bit too far for me / Can you pass me that? It's a bit too far for me / Could you pass me that? It's a little too far for me / Could you hand me that? It's a bit too far for me (tu)"],
+  ["Ça ne me dérange pas du tout de t'aider pour ton déménagement", "It doesn't bother me at all to help you with your move", "E", "phrases", null, "It doesn't bother me at all to help you with your move / I don't mind helping you with your move at all / I don't mind at all helping you with your move / It's no trouble at all to help you with your move / I don't mind helping you move at all (tu)"],
+  ["Celle qui porte un manteau rouge là-bas, c'est ma cousine", "The one wearing a red coat over there is my cousin", "E", "phrases", null, "The one wearing a red coat over there is my cousin / The one who's wearing a red coat over there is my cousin / The girl in the red coat over there is my cousin / The woman in the red coat over there is my cousin / The one in the red coat over there is my cousin (with celle)"],
+  ["Celui qui a volé mon stylo a intérêt à me le rendre rapidement", "The one who stole my pen had better give it back to me quickly", "E", "phrases", null, "Whoever stole my pen had better give it back to me quickly / The one who stole my pen had better give it back to me quickly / Whoever stole my pen had better give it back quickly / Whoever stole my pen better give it back to me fast / The person who stole my pen had better give it back to me quickly (with celui)"],
+  ["De tous mes souvenirs d'enfance, celui-là est mon préféré", "Of all my childhood memories, that one is my favorite", "E", "phrases", null, "Of all my childhood memories, that one is my favorite / Of all my childhood memories, that one is my favourite / Of all my childhood memories, this one is my favorite / Of all my childhood memories, this one is my favourite / Of all my childhood memories, that's my favorite / Of all my childhood memories, that's my favourite"],
 ];
 
 export const NOTES = [
@@ -237,19 +307,10 @@ export const LESSON = {
   source: "LFL METHOD by Laura Caufour",
   cards: CARDS,
   notes: NOTES,
+  alsoRight: ALSO_RIGHT,
   // The order a student meets NEW cards in (reviews are FSRS's), as the
   // notes tabs run, her sentences last.
-  teachingOrder: ["determiners", "la", "lasentences", "ca", "celui", "celuila", "phrases"],
-  // The line shown above a grammar card saying what to type (see
-  // src/lib/cardInstruction.js). The same line for every choice, so it
-  // never says which one fits.
-  instructions: {
-    determiners: "Fill the gap with one of the words given",
-    la: "Fill the gap with one of the words given",
-    ca: "Fill the gap with one of the words given",
-    celui: "Fill the gap with one of the words given",
-    celuila: "Fill the gap with one of the words given",
-  },
+  teachingOrder: ["determinersphrases", "laphrases", "lasentences", "caphrases", "celuiphrases", "celuilaphrases", "phrases"],
 };
 
 export default LESSON;
