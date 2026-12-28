@@ -5,6 +5,41 @@
 // lessons, in no stage (owner, 2026-11-13). She has no answer key for it:
 // every answer here was written for the app and checked.
 //
+// THE CARDS (rebuilt 2026-12-28, owner: "Yes, replace the 27"). The owner
+// rejected Les pronoms' drill cards on 2026-12-15, and the same shapes made
+// up 27 of this lesson's 31 grammar cards: fill a gap with the verb given
+// (21) and say what is really true (6). Each gap became her whole sentence,
+// with her English from ex. 2, 4, 6 and 9, asked both ways, with one English
+// translation on the card and the other right answers in ALSO_RIGHT. No
+// student had answered any of the 27. Changed on the way:
+//   - The time words added so a gap took one tense (demain, ce matin, hier,
+//     hier soir, maintenant, de l'été dernier) are gone: the English now
+//     says which tense. Her own hier and maintenant stay.
+//   - What is really true: her si sentence, then what is true after mais, as
+//     in her ex. 8 example, which is one of them ("Si tu étais parti plus
+//     tôt, …, mais tu es parti en retard"). "Si j'étais français" has no
+//     second half in her lesson, so her ex. 6 no. 8 takes its place ("Si
+//     elle était américaine, elle pourrait travailler aux États-Unis").
+//   - Three were dropped as repeats: "Si tu as le temps → en réalité" (its
+//     sentence, "Tu as peut-être le temps", has no si, and every si +
+//     présent sentence says maybe), "S'il est parti à l'heure → en réalité"
+//     and "Si j'avais su → en réalité" (their full sentences are the partir
+//     and savoir sentences).
+//   - Her English made American where it read oddly: "get to work", "If she
+//     were American", "hadn't". Her wording still counts.
+// The 7 phrase cards stay, with one English translation shown and no hint
+// ("(tu)", "(tu, to a man)", "(said by a man)"): the vous forms and the
+// feminine endings count instead. The 4 conditionnel passé drills stay.
+//
+// MARKING. As on every card (src/lib/markingRules.js): another form of the
+// verb is Wrong, so the future or the conditional after si ("si tu
+// rateras", "si j'aurais su"), "appelles-moi" for "appelle-moi" and "je
+// serai arrivé" for "je serais arrivé" are Wrong, and so is "ce chemise".
+// Section names end in "phrases" so the lesson test counts every card as a
+// sentence.
+//
+// The earlier history of the lesson, below, describes the drill cards.
+//
 // Each entry is [front, back, category, section].
 //
 // Card shapes:
@@ -73,20 +108,56 @@
 //   - Didn't happen: how the plus-que-parfait is made, its participles and
 //     which verbs take être.
 
+// Other right answers, counted without being shown: the card shows one
+// translation each way (as in Les pronoms).
+export const ALSO_RIGHT = {
+  "Si tu es libre pour déjeuner, on peut aller chez Georges": {en: ["If you are free for lunch, we can go to Chez Georges", "If you're free for lunch, we can go to Georges's", "If you're free for lunch, we can go to Georges'", "If you're free for lunch we can go to Chez Georges", "If you're free for lunch, we could go to Chez Georges"], fr: ["Si tu es libre pour déjeuner, on peut aller Chez Georges", "Si t'es libre pour déjeuner, on peut aller chez Georges", "Si tu es libre pour déjeuner, nous pouvons aller chez Georges", "Si tu es libre pour le déjeuner, on peut aller chez Georges", "Si tu es libre à midi, on peut aller chez Georges", "Si vous êtes libre pour déjeuner, on peut aller chez Georges", "Si vous êtes libres pour déjeuner, on peut aller chez Georges", "Si vous êtes libre pour déjeuner, nous pouvons aller chez Georges", "Si vous êtes libres pour déjeuner, nous pouvons aller chez Georges"]},
+  "Qu'est-ce que tu vas faire si tu rates ton train ?": {en: ["What are you gonna do if you miss your train?", "What will you do if you miss your train?", "What are you going to do if you miss the train?"], fr: ["Qu'est-ce que tu vas faire si tu manques ton train ?", "Que vas-tu faire si tu rates ton train ?", "Que vas-tu faire si tu manques ton train ?", "Tu vas faire quoi si tu rates ton train ?", "Qu'est-ce que tu feras si tu rates ton train ?", "Que feras-tu si tu rates ton train ?", "Qu'est-ce que vous allez faire si vous ratez votre train ?", "Qu'est-ce que vous allez faire si vous manquez votre train ?", "Qu'allez-vous faire si vous ratez votre train ?", "Que ferez-vous si vous ratez votre train ?"]},
+  "Comment tu vas aller au travail si ta voiture ne marche pas ?": {en: ["How are you going to go to work if your car doesn't work?", "How are you going to get to work if your car isn't working?", "How will you get to work if your car doesn't work?", "How are you going to get to work if your car does not work?"], fr: ["Comment vas-tu aller au travail si ta voiture ne marche pas ?", "Comment est-ce que tu vas aller au travail si ta voiture ne marche pas ?", "Comment tu vas aller au travail si ta voiture marche pas ?", "Comment tu vas aller au travail si ta voiture ne fonctionne pas ?", "Comment vas-tu aller au travail si ta voiture ne fonctionne pas ?", "Comment tu iras au travail si ta voiture ne marche pas ?", "Comment iras-tu au travail si ta voiture ne marche pas ?", "Comment tu vas aller au boulot si ta voiture ne marche pas ?", "Comment allez-vous aller au travail si votre voiture ne marche pas ?", "Comment est-ce que vous allez aller au travail si votre voiture ne marche pas ?", "Comment vous allez aller au travail si votre voiture ne marche pas ?"]},
+  "Si ton professeur est absent, appelle-moi": {en: ["If your teacher's absent, call me", "If your teacher isn't there, call me", "If your teacher is away, call me", "If your teacher is out, call me"], fr: ["Si ton prof est absent, appelle-moi", "Si ton professeur n'est pas là, appelle-moi", "Si ta professeure est absente, appelle-moi", "Si votre professeur est absent, appelez-moi", "Si votre prof est absent, appelez-moi"]},
+  "Si tu lui dis ça, il va être très en colère": {en: ["If you tell him that, he is going to be very angry", "If you tell him that, he'll be very angry", "If you tell him that, he will be very angry", "If you tell him that, he's going to be really angry", "If you tell him that, he's gonna be very angry"], fr: ["Si tu lui dis ça, il sera très en colère", "Si tu lui dis cela, il va être très en colère", "Si tu lui dis cela, il sera très en colère", "Si tu lui dis ça, il va être vraiment en colère", "Si vous lui dites ça, il va être très en colère", "Si vous lui dites ça, il sera très en colère", "Si vous lui dites cela, il sera très en colère"]},
+  "S'il est parti à l'heure, il sera là dans 2 heures": {en: ["If he left on time, he'll be here in two hours", "If he left on time, he will be here in 2 hours", "If he left on time, he will be here in two hours", "If he left on time, he's going to be here in 2 hours", "If he left on time, he'll be there in 2 hours", "If he left on time, he'll be there in two hours"], fr: ["S'il est parti à l'heure, il sera là dans deux heures", "S'il est parti à l'heure, il va être là dans 2 heures", "S'il est parti à l'heure, il va être là dans deux heures", "S'il est parti à l'heure, il sera ici dans 2 heures", "S'il est parti à l'heure, il sera ici dans deux heures", "S'il est parti à l'heure, il arrivera dans 2 heures", "S'il est parti à l'heure, il arrivera dans deux heures"]},
+  "S'ils ont envoyé la lettre hier, tu vas la recevoir demain": {en: ["If they sent the letter yesterday, you're going to receive it tomorrow", "If they sent the letter yesterday, you'll get it tomorrow", "If they sent the letter yesterday, you will get it tomorrow", "If they sent the letter yesterday, you'll receive it tomorrow", "If they sent the letter yesterday, you are going to get it tomorrow", "If they mailed the letter yesterday, you're going to get it tomorrow", "If they mailed the letter yesterday, you'll get it tomorrow"], fr: ["S'ils ont envoyé la lettre hier, tu la recevras demain", "S'ils ont envoyé la lettre hier, tu vas l'avoir demain", "S'ils ont posté la lettre hier, tu vas la recevoir demain", "S'ils ont envoyé la lettre hier, vous allez la recevoir demain", "S'ils ont envoyé la lettre hier, vous la recevrez demain", "Si elles ont envoyé la lettre hier, tu vas la recevoir demain", "Si elles ont envoyé la lettre hier, tu la recevras demain"]},
+  "S'il n'a pas compris ça, il ne va pas comprendre le film": {en: ["If he didn't understand that, he isn't going to understand the movie", "If he didn't understand that, he is not going to understand the movie", "If he didn't understand that, he won't understand the movie", "If he didn't understand that, he's not going to understand the film", "If he didn't understand that, he won't understand the film"], fr: ["S'il n'a pas compris cela, il ne va pas comprendre le film", "S'il n'a pas compris ça, il ne comprendra pas le film", "S'il n'a pas compris cela, il ne comprendra pas le film", "S'il a pas compris ça, il va pas comprendre le film"]},
+  "S'ils n'ont rien dit, c'est mieux d'attendre ici": {en: ["If they didn't say anything, it is better to wait here", "If they didn't say anything, it's best to wait here", "If they said nothing, it's better to wait here", "If they didn't say anything, we'd better wait here", "If they didn't say anything, better to wait here"], fr: ["S'ils n'ont rien dit, il vaut mieux attendre ici", "S'ils n'ont rien dit, c'est mieux d'attendre là", "S'ils n'ont rien dit, il vaut mieux attendre là", "S'ils ont rien dit, c'est mieux d'attendre ici", "Si elles n'ont rien dit, c'est mieux d'attendre ici", "Si elles n'ont rien dit, il vaut mieux attendre ici"]},
+  "Si tu as déjà regardé la première partie, regarde la deuxième maintenant !": {en: ["If you have already watched the first part, watch the second one now!", "If you already watched the first part, watch the second one now!", "If you've already watched the first part, watch the second part now!", "If you've already seen the first part, watch the second one now!", "If you've already watched the first part, now watch the second one!", "If you've already watched the first part, watch the second now!"], fr: ["Si tu as déjà regardé la première partie, regarde la seconde maintenant !", "Si tu as déjà vu la première partie, regarde la deuxième maintenant !", "Si tu as déjà regardé la première partie, regarde la deuxième partie maintenant !", "Si tu as déjà regardé la première partie, regarde maintenant la deuxième !", "Si vous avez déjà regardé la première partie, regardez la deuxième maintenant !", "Si vous avez déjà vu la première partie, regardez la deuxième maintenant !", "Si vous avez déjà regardé la première partie, regardez la seconde maintenant !"]},
+  "Si j'avais plus d'argent, je voyagerais plus": {en: ["If I had more money, I'd travel more"], fr: ["Si j'avais plus d'argent, je voyagerais davantage", "Si j'avais davantage d'argent, je voyagerais plus"]},
+  "Si tu ne fumais pas, tu pourrais courir plus": {en: ["If you didn't smoke, you'd be able to run more", "If you didn't smoke, you could run more", "If you did not smoke, you would be able to run more", "If you didn't smoke, you would be able to run longer", "If you didn't smoke, you'd be able to run longer", "If you didn't smoke, you could run longer"], fr: ["Si tu ne fumais pas, tu pourrais courir davantage", "Si tu fumais pas, tu pourrais courir plus", "Si tu ne fumais pas, tu pourrais courir plus longtemps", "Si vous ne fumiez pas, vous pourriez courir plus", "Si vous ne fumiez pas, vous pourriez courir davantage"]},
+  "S'il savait nager, il pourrait surfer avec moi": {en: ["If he could swim, he could surf with me", "If he knew how to swim, he would be able to surf with me", "If he knew how to swim, he'd be able to surf with me", "If he could swim, he would be able to surf with me", "If he could swim, he'd be able to surf with me", "If he knew how to swim, he could go surfing with me", "If he could swim, he could go surfing with me"], fr: ["S'il savait nager, il pourrait faire du surf avec moi"]},
+  "S'ils n'étaient pas ensemble, ils ne vivraient pas à la campagne": {en: ["If they were not together, they would not live in the countryside", "If they were not together, they wouldn't live in the countryside", "If they weren't together, they would not live in the countryside", "If they weren't together, they wouldn't live in the country", "If they weren't together, they wouldn't be living in the countryside"], fr: ["S'ils n'étaient pas ensemble, ils n'habiteraient pas à la campagne", "S'ils étaient pas ensemble, ils vivraient pas à la campagne", "Si elles n'étaient pas ensemble, elles ne vivraient pas à la campagne", "Si elles n'étaient pas ensemble, elles n'habiteraient pas à la campagne"]},
+  "Si j'aimais l'électro, j'aurais acheté des billets pour le festival": {en: ["If I liked EDM, I'd have bought tickets for the festival", "If I liked electro, I would have bought tickets for the festival", "If I liked electro, I'd have bought tickets for the festival", "If I liked electronic music, I would have bought tickets for the festival", "If I liked electronic music, I'd have bought tickets for the festival", "If I liked EDM, I would've bought tickets for the festival"], fr: ["Si j'aimais la musique électro, j'aurais acheté des billets pour le festival", "Si j'aimais l'électro, j'aurais pris des billets pour le festival", "Si j'aimais l'électro, j'aurais acheté des places pour le festival"]},
+  "Si j'avais su, je ne serais pas allé là-bas": {en: ["If I'd known, I wouldn't have gone there", "If I had known, I would not have gone there", "If I'd known, I would not have gone there", "If I had known, I wouldn't have gone"], fr: ["Si j'avais su, je ne serais pas allée là-bas", "Si j'avais su, je n'y serais pas allé", "Si j'avais su, je n'y serais pas allée", "Si j'avais su, je serais pas allé là-bas", "Si j'avais su, je serais pas allée là-bas", "Si j'avais su, j'y serais pas allé", "Si j'avais su, j'y serais pas allée"]},
+  "Si elle n'était pas rentrée à la maison, j'aurais appelé la police": {en: ["If she had not come home, I would have called the police", "If she had not come home, I'd have called the police", "If she hadn't come home, I'd have called the police", "If she hadn't come back home, I would have called the police", "If she hadn't gotten home, I would have called the police", "If she hadn't come home, I would've called the police"], fr: ["Si elle n'était pas rentrée chez elle, j'aurais appelé la police", "Si elle n'était pas rentrée, j'aurais appelé la police", "Si elle n'était pas revenue à la maison, j'aurais appelé la police", "Si elle était pas rentrée à la maison, j'aurais appelé la police"]},
+  "Si tu l'avais appelé, il te l'aurait dit": {en: ["If you'd called him, he would have told you", "If you'd called him, he'd have told you", "If you had called him, he'd have told you", "If you had called him, he would've told you", "If you had phoned him, he would have told you"], fr: ["Si vous l'aviez appelé, il vous l'aurait dit", "Si tu l'avais appelé, il te l'aurait expliqué"]},
+  "Si j'avais pu partir à l'heure, je serais arrivé à l'heure": {en: ["If I'd been able to leave on time, I would have arrived on time", "If I'd been able to leave on time, I'd have arrived on time", "If I had been able to leave on time, I'd have arrived on time", "If I had been able to leave on time, I would have gotten there on time", "If I could have left on time, I would have arrived on time", "If I had been able to leave on time, I would've arrived on time"], fr: ["Si j'avais pu partir à l'heure, je serais arrivée à l'heure", "Si j'avais pu partir à temps, je serais arrivé à temps", "Si j'avais pu partir à temps, je serais arrivée à temps", "Si j'avais pu partir à l'heure, je serais arrivé à temps", "Si j'avais pu partir à l'heure, je serais arrivée à temps"]},
+  "Si tu ne m'avais pas montré le chemin, je n'aurais pas trouvé ta maison": {en: ["If you had not shown me the way, I would not have found your house", "If you hadn't shown me the way, I would not have found your house", "If you had not shown me the way, I wouldn't have found your house", "If you hadn't shown me the way, I wouldn't have found your place", "If you hadn't shown me the way, I wouldn't have found your home"], fr: ["Si tu ne m'avais pas indiqué le chemin, je n'aurais pas trouvé ta maison", "Si tu m'avais pas montré le chemin, j'aurais pas trouvé ta maison", "Si tu ne m'avais pas montré le chemin, je n'aurais pas trouvé chez toi", "Si vous ne m'aviez pas montré le chemin, je n'aurais pas trouvé votre maison", "Si vous ne m'aviez pas indiqué le chemin, je n'aurais pas trouvé votre maison"]},
+  "Si je n'avais pas porté cette chemise hier, je pourrais la mettre aujourd'hui": {en: ["If I had not worn that shirt yesterday, I could wear it today", "If I hadn't worn this shirt yesterday, I could wear it today", "If I hadn't worn that shirt yesterday, I would be able to wear it today", "If I hadn't worn that shirt yesterday, I'd be able to wear it today", "If I hadn't worn that shirt yesterday, I could put it on today"], fr: ["Si je n'avais pas porté cette chemise hier, je pourrais la porter aujourd'hui", "Si je n'avais pas mis cette chemise hier, je pourrais la mettre aujourd'hui", "Si je n'avais pas mis cette chemise hier, je pourrais la porter aujourd'hui", "Si j'avais pas porté cette chemise hier, je pourrais la mettre aujourd'hui"]},
+  "Si elle était américaine, elle pourrait travailler aux États-Unis, mais elle n'est pas américaine": {en: ["If she were American, she could work in the US, but she's not", "If she was American, she could work in the US, but she isn't", "If she was American, she could work in the US, but she's not", "If she were American, she could work in the US, but she isn't American", "If she were American, she could work in the US, but she's not American", "If she were American, she could work in the United States, but she isn't", "If she were American, she would be able to work in the US, but she isn't", "If she were American, she could work in the U.S., but she isn't"], fr: ["Si elle était américaine, elle pourrait travailler aux États-Unis, mais elle ne l'est pas", "Si elle était américaine, elle pourrait travailler aux USA, mais elle n'est pas américaine", "Si elle était américaine, elle pourrait travailler aux USA, mais elle ne l'est pas", "Si elle était américaine, elle pourrait travailler aux États-Unis mais elle n'est pas américaine", "Si elle était américaine, elle pourrait travailler aux États-Unis mais elle ne l'est pas"]},
+  "Si j'avais un four, je ferais une tarte, mais je n'ai pas de four": {en: ["If I had an oven, I'd make a tart, but I don't have one", "If I had an oven, I would make a tart, but I don't have an oven", "If I had an oven, I'd make a tart, but I don't have an oven", "If I had an oven, I would make a pie, but I don't have one", "If I had an oven, I'd make a pie, but I don't have one", "If I had an oven, I would bake a tart, but I don't have one", "If I had an oven, I'd bake a pie, but I don't have one", "If I had an oven, I would make a tart, but I haven't got one"], fr: ["Si j'avais un four, je ferais une tarte, mais je n'en ai pas", "Si j'avais un four, je ferais une tarte mais je n'ai pas de four", "Si j'avais un four, je ferais une tarte mais je n'en ai pas", "Si j'avais un four, je ferais une tarte, mais j'ai pas de four", "Si j'avais un four, je ferais une tarte, mais j'en ai pas"]},
+  "Si tu étais parti plus tôt, tu serais arrivé à l'heure, mais tu es parti en retard": {en: ["If you'd left earlier, you would have arrived on time, but you left late", "If you'd left earlier, you'd have arrived on time, but you left late", "If you had left earlier, you'd have arrived on time, but you left late", "If you had left earlier, you would have been on time, but you left late", "If you'd left earlier, you'd have been on time, but you left late", "If you had left earlier, you would have gotten there on time, but you left late", "If you had left earlier, you would've arrived on time, but you left late"], fr: ["Si tu étais partie plus tôt, tu serais arrivée à l'heure, mais tu es partie en retard", "Si tu étais parti plus tôt, tu serais arrivé à temps, mais tu es parti en retard", "Si tu étais partie plus tôt, tu serais arrivée à temps, mais tu es partie en retard", "Si tu étais parti plus tôt, tu serais arrivé à l'heure, mais tu es parti tard", "Si tu étais partie plus tôt, tu serais arrivée à l'heure, mais tu es partie tard", "Si vous étiez parti plus tôt, vous seriez arrivé à l'heure, mais vous êtes parti en retard", "Si vous étiez partie plus tôt, vous seriez arrivée à l'heure, mais vous êtes partie en retard", "Si vous étiez partis plus tôt, vous seriez arrivés à l'heure, mais vous êtes partis en retard", "Si vous étiez parties plus tôt, vous seriez arrivées à l'heure, mais vous êtes parties en retard"]},
+  "Si tu veux savoir, appelle-moi": {en: ["If you want to find out, call me"], fr: ["Si vous voulez savoir, appelez-moi", "Appelle-moi si tu veux savoir"]},
+  "Prends du pain si tu as très faim": {en: ["Have some bread if you're very hungry", "Take some bread if you're really hungry", "Have some bread if you're really hungry"], fr: ["Prenez du pain si vous avez très faim", "Prends du pain si t'as très faim", "Prends du pain si tu as vraiment faim", "Si tu as très faim, prends du pain"]},
+  "Si tu n'as pas entendu, je peux répéter": {en: ["If you didn't hear, I can repeat", "If you didn't hear me, I can repeat", "If you didn't hear me, I can repeat it", "If you didn't hear, I can say it again"], fr: ["Si tu n'as pas entendu, je peux le répéter", "Si tu as pas entendu, je peux répéter", "Si vous n'avez pas entendu, je peux répéter", "Si vous n'avez pas entendu, je peux le répéter", "Si tu n'as pas entendu, je peux redire", "Si tu n'as pas entendu, je peux le redire"]},
+  "Si j'avais le temps, je viendrais te voir": {en: ["If I had time, I'd come to see you", "If I had time, I would come and see you", "If I had time, I'd come and see you", "If I had the time, I would come to see you", "If I had the time, I'd come and see you", "If I had time, I'd come see you", "If I had time, I would come see you"], fr: ["Si j'avais le temps, je viendrais vous voir", "Si j'avais du temps, je viendrais te voir", "Si j'avais le temps, je passerais te voir"]},
+  "Si j'avais eu le temps, je t'aurais appelé": {en: ["If I'd had the time, I would have called you", "If I had had time, I would have called you", "If I'd had time, I would have called you", "If I'd had time, I'd have called you", "If I'd had the time, I'd have called you"], fr: ["Si j'avais eu le temps, je t'aurais appelée", "Si j'avais eu le temps, je vous aurais appelé", "Si j'avais eu le temps, je vous aurais appelée", "Si j'avais eu le temps, je vous aurais appelés", "Si j'avais eu le temps, je vous aurais appelées", "Si j'avais eu du temps, je t'aurais appelé", "Si j'avais eu du temps, je t'aurais appelée"]},
+  "Si tu avais été plus gentil avec lui, il aurait été plus gentil avec toi": {en: ["If you'd been nicer to him, he would have been nicer to you", "If you'd been nicer to him, he'd have been nicer to you", "If you had been kinder to him, he would have been kinder to you", "If you'd been kinder to him, he'd have been kinder to you"], fr: ["Si tu avais été plus gentille avec lui, il aurait été plus gentil avec toi", "Si vous aviez été plus gentil avec lui, il aurait été plus gentil avec vous", "Si vous aviez été plus gentille avec lui, il aurait été plus gentil avec vous", "Si vous aviez été plus gentils avec lui, il aurait été plus gentil avec vous", "Si vous aviez été plus gentilles avec lui, il aurait été plus gentil avec vous"]},
+  "Je parlerais couramment français si je l'avais appris quand j'étais petit": {en: ["I'd be fluent in French if I had learned it when I was a kid", "I would speak French fluently if I had learned it when I was little", "I'd speak French fluently if I'd learned it as a child", "I would be fluent in French if I had learnt it when I was a child", "I would speak fluent French if I had learned it as a child"], fr: ["Je parlerais couramment français si je l'avais appris quand j'étais petite", "Je parlerais couramment français si je l'avais appris quand j'étais enfant", "Je parlerais couramment le français si je l'avais appris quand j'étais petit", "Je parlerais couramment le français si je l'avais appris quand j'étais petite", "Je parlerais français couramment si je l'avais appris quand j'étais petit", "Je parlerais français couramment si je l'avais appris quand j'étais petite"]},
+};
+
 export const CARDS = [
   // ── Si + présent (her ex. 2)
-  ["être → Si tu ___ libre pour déjeuner, on peut aller chez Georges", "es", "G", "maybe"],
-  ["rater → Qu'est-ce que tu vas faire si tu ___ ton train demain ?", "rates", "G", "maybe"],
-  ["ne pas marcher → Comment tu vas aller au travail si ta voiture ___ ?", "ne marche pas", "G", "maybe"],
-  ["appeler → Si ton professeur est absent, ___-moi", "appelle / appelle-moi", "G", "maybe"],
-  ["être → Si tu lui dis ça, il ___ très en colère", "va être / sera", "G", "maybe"],
+  ["Si tu es libre pour déjeuner, on peut aller chez Georges", "If you're free for lunch, we can go to Chez Georges", "E", "maybephrases"],
+  ["Qu'est-ce que tu vas faire si tu rates ton train ?", "What are you going to do if you miss your train?", "E", "maybephrases"],
+  ["Comment tu vas aller au travail si ta voiture ne marche pas ?", "How are you going to get to work if your car doesn't work?", "E", "maybephrases"],
+  ["Si ton professeur est absent, appelle-moi", "If your teacher is absent, call me", "E", "maybephrases"],
+  ["Si tu lui dis ça, il va être très en colère", "If you tell him that, he's going to be very angry", "E", "maybephrases"],
 
   // ── Si + passé composé (her ex. 4)
-  ["partir → S'il ___ à l'heure ce matin, il sera là dans 2 heures", "est parti", "G", "past"],
-  ["envoyer → S'ils ___ la lettre hier, tu vas la recevoir demain", "ont envoyé", "G", "past"],
-  ["ne pas comprendre → S'il ___ ça hier, il ne va pas comprendre le film", "n'a pas compris", "G", "past"],
-  ["ne rien dire → S'ils ___ hier, c'est mieux d'attendre ici", "n'ont rien dit", "G", "past"],
-  ["regarder → Si tu as déjà regardé la première partie, ___ la deuxième maintenant !", "regarde", "G", "past"],
+  ["S'il est parti à l'heure, il sera là dans 2 heures", "If he left on time, he'll be here in 2 hours", "E", "pastphrases"],
+  ["S'ils ont envoyé la lettre hier, tu vas la recevoir demain", "If they sent the letter yesterday, you're going to get it tomorrow", "E", "pastphrases"],
+  ["S'il n'a pas compris ça, il ne va pas comprendre le film", "If he didn't understand that, he's not going to understand the movie", "E", "pastphrases"],
+  ["S'ils n'ont rien dit, c'est mieux d'attendre ici", "If they didn't say anything, it's better to wait here", "E", "pastphrases"],
+  ["Si tu as déjà regardé la première partie, regarde la deuxième maintenant !", "If you've already watched the first part, watch the second one now!", "E", "pastphrases"],
 
   // ── The conditionnel passé
   ["aller (conditionnel passé) → je", "je serais allé / je serais allée", "G", "would"],
@@ -95,36 +166,33 @@ export const CARDS = [
   ["venir (conditionnel passé) → ils", "ils seraient venus", "G", "would"],
 
   // ── Si + imparfait (her lesson and ex. 6)
-  ["avoir → Si j'___ plus d'argent, je voyagerais plus", "avais / j'avais", "G", "imagined"],
-  ["pouvoir → Si tu ne fumais pas, tu ___ courir plus", "pourrais / aurais pu", "G", "imagined"],
-  ["savoir → S'il ___ nager, il pourrait surfer avec moi", "savait", "G", "imagined"],
-  ["vivre → S'ils n'étaient pas ensemble, ils ne ___ pas à la campagne maintenant", "vivraient", "G", "imagined"],
-  ["acheter → Si j'aimais l'électro, j'___ des billets pour le festival de l'été dernier", "aurais acheté / j'aurais acheté", "G", "imagined"],
+  ["Si j'avais plus d'argent, je voyagerais plus", "If I had more money, I would travel more", "E", "imaginedphrases"],
+  ["Si tu ne fumais pas, tu pourrais courir plus", "If you didn't smoke, you would be able to run more", "E", "imaginedphrases"],
+  ["S'il savait nager, il pourrait surfer avec moi", "If he knew how to swim, he could surf with me", "E", "imaginedphrases"],
+  ["S'ils n'étaient pas ensemble, ils ne vivraient pas à la campagne", "If they weren't together, they wouldn't live in the countryside", "E", "imaginedphrases"],
+  ["Si j'aimais l'électro, j'aurais acheté des billets pour le festival", "If I liked EDM, I would have bought tickets for the festival", "E", "imaginedphrases"],
 
   // ── Si + plus-que-parfait (her ex. 9)
-  ["savoir → Si j'___, je ne serais pas allé là-bas", "avais su / j'avais su", "G", "didnt"],
-  ["ne pas rentrer → Si elle ___ à la maison, j'aurais appelé la police", "n'était pas rentrée", "G", "didnt"],
-  ["dire → Si tu l'avais appelé hier, il te l'___", "aurait dit", "G", "didnt"],
-  ["arriver → Si j'avais pu partir à l'heure hier, je ___ à l'heure", "serais arrivé / serais arrivée", "G", "didnt"],
-  ["ne pas trouver → Si tu ne m'avais pas montré le chemin hier soir, je ___ ta maison", "n'aurais pas trouvé", "G", "didnt"],
-  ["pouvoir → Si je n'avais pas porté cette chemise hier, je ___ la mettre aujourd'hui", "pourrais", "G", "didnt"],
+  ["Si j'avais su, je ne serais pas allé là-bas", "If I had known, I wouldn't have gone there", "E", "didntphrases"],
+  ["Si elle n'était pas rentrée à la maison, j'aurais appelé la police", "If she hadn't come home, I would have called the police", "E", "didntphrases"],
+  ["Si tu l'avais appelé, il te l'aurait dit", "If you had called him, he would have told you", "E", "didntphrases"],
+  ["Si j'avais pu partir à l'heure, je serais arrivé à l'heure", "If I had been able to leave on time, I would have arrived on time", "E", "didntphrases"],
+  ["Si tu ne m'avais pas montré le chemin, je n'aurais pas trouvé ta maison", "If you hadn't shown me the way, I wouldn't have found your house", "E", "didntphrases"],
+  ["Si je n'avais pas porté cette chemise hier, je pourrais la mettre aujourd'hui", "If I hadn't worn that shirt yesterday, I could wear it today", "E", "didntphrases"],
 
-  // ── What is really true (her lesson, ex. 11)
-  ["Si tu as le temps → en réalité", "Il est possible que tu aies le temps / C'est possible que tu aies le temps / Tu as peut-être le temps / Peut-être que tu as le temps / Il se peut que tu aies le temps / Je ne sais pas si tu as le temps", "G", "reality"],
-  ["S'il est parti à l'heure → en réalité", "Il est possible qu'il soit parti à l'heure / C'est possible qu'il soit parti à l'heure / Il est peut-être parti à l'heure / Peut-être qu'il est parti à l'heure / Il se peut qu'il soit parti à l'heure / Je ne sais pas s'il est parti à l'heure", "G", "reality"],
-  ["Si j'étais français → en réalité", "Je ne suis pas français / Je ne suis pas française", "G", "reality"],
-  ["Si j'avais un four, je ferais une tarte → en réalité", "Je n'ai pas de four / Je n'ai pas de four, donc je ne fais pas de tarte / Je n'ai pas de four, alors je ne fais pas de tarte / Je n'ai pas de four, donc je ne peux pas faire de tarte", "G", "reality"],
-  ["Si j'avais su → en réalité", "Je n'ai pas su / Je ne savais pas / Je ne le savais pas / Je ne l'ai pas su", "G", "reality"],
-  ["Si j'étais parti à l'heure → en réalité", "Je ne suis pas parti à l'heure / Je ne suis pas partie à l'heure / Je suis parti en retard / Je suis partie en retard", "G", "reality"],
+  // ── What is really true: her si sentence, then what is true (her ex. 6, 8 and 11)
+  ["Si elle était américaine, elle pourrait travailler aux États-Unis, mais elle n'est pas américaine", "If she were American, she could work in the US, but she isn't", "E", "realityphrases"],
+  ["Si j'avais un four, je ferais une tarte, mais je n'ai pas de four", "If I had an oven, I would make a tart, but I don't have one", "E", "realityphrases"],
+  ["Si tu étais parti plus tôt, tu serais arrivé à l'heure, mais tu es parti en retard", "If you had left earlier, you would have arrived on time, but you left late", "E", "realityphrases"],
 
-  // ── Her sentences, both ways round (her lesson and ex. 12)
-  ["Si tu veux savoir, appelle-moi", "If you want to know, call me / If you want to find out, call me (tu)", "E", "sentences"],
-  ["Prends du pain si tu as très faim", "Take some bread if you're very hungry / Have some bread if you're very hungry / Take some bread if you're really hungry / Have some bread if you're really hungry (tu)", "E", "sentences"],
-  ["Si tu n'as pas entendu, je peux répéter", "If you didn't hear, I can repeat / If you didn't hear, I can repeat it / If you didn't hear me, I can repeat / If you didn't hear me, I can repeat it / If you didn't hear, I can say it again (tu)", "E", "sentences"],
-  ["Si j'avais le temps, je viendrais te voir", "If I had time, I would come to see you / If I had time, I'd come to see you / If I had time, I would come and see you / If I had time, I'd come and see you / If I had the time, I would come to see you / If I had the time, I'd come and see you / If I had time, I'd come see you / If I had time, I would come see you (tu)", "E", "sentences"],
-  ["Si j'avais eu le temps, je t'aurais appelé", "If I had had the time, I would have called you / If I'd had the time, I would have called you / If I had had time, I would have called you / If I'd had time, I would have called you / If I'd had time, I'd have called you / If I'd had the time, I'd have called you (tu, to a man)", "E", "sentences"],
-  ["Si tu avais été plus gentil avec lui, il aurait été plus gentil avec toi", "If you had been nicer to him, he would have been nicer to you / If you'd been nicer to him, he would have been nicer to you / If you'd been nicer to him, he'd have been nicer to you / If you had been kinder to him, he would have been kinder to you / If you'd been kinder to him, he'd have been kinder to you (tu, to a man)", "E", "sentences"],
-  ["Je parlerais couramment français si je l'avais appris quand j'étais petit", "I would be fluent in French if I had learned it when I was a kid / I'd be fluent in French if I had learned it when I was a kid / I would speak French fluently if I had learned it when I was little / I'd speak French fluently if I'd learned it as a child / I would be fluent in French if I had learnt it when I was a child / I would speak fluent French if I had learned it as a child (said by a man)", "E", "sentences"],
+  // ── Her sentences (her lesson and ex. 12)
+  ["Si tu veux savoir, appelle-moi", "If you want to know, call me", "E", "sentences", null, "If you want to know, call me / If you want to find out, call me (tu)"],
+  ["Prends du pain si tu as très faim", "Take some bread if you're very hungry", "E", "sentences", null, "Take some bread if you're very hungry / Have some bread if you're very hungry / Take some bread if you're really hungry / Have some bread if you're really hungry (tu)"],
+  ["Si tu n'as pas entendu, je peux répéter", "If you didn't hear, I can repeat it", "E", "sentences", null, "If you didn't hear, I can repeat / If you didn't hear, I can repeat it / If you didn't hear me, I can repeat / If you didn't hear me, I can repeat it / If you didn't hear, I can say it again (tu)"],
+  ["Si j'avais le temps, je viendrais te voir", "If I had time, I would come to see you", "E", "sentences", null, "If I had time, I would come to see you / If I had time, I'd come to see you / If I had time, I would come and see you / If I had time, I'd come and see you / If I had the time, I would come to see you / If I had the time, I'd come and see you / If I had time, I'd come see you / If I had time, I would come see you (tu)"],
+  ["Si j'avais eu le temps, je t'aurais appelé", "If I had had the time, I would have called you", "E", "sentences", null, "If I had had the time, I would have called you / If I'd had the time, I would have called you / If I had had time, I would have called you / If I'd had time, I would have called you / If I'd had time, I'd have called you / If I'd had the time, I'd have called you (tu, to a man)"],
+  ["Si tu avais été plus gentil avec lui, il aurait été plus gentil avec toi", "If you had been nicer to him, he would have been nicer to you", "E", "sentences", null, "If you had been nicer to him, he would have been nicer to you / If you'd been nicer to him, he would have been nicer to you / If you'd been nicer to him, he'd have been nicer to you / If you had been kinder to him, he would have been kinder to you / If you'd been kinder to him, he'd have been kinder to you (tu, to a man)"],
+  ["Je parlerais couramment français si je l'avais appris quand j'étais petit", "I would be fluent in French if I had learned it when I was a kid", "E", "sentences", null, "I would be fluent in French if I had learned it when I was a kid / I'd be fluent in French if I had learned it when I was a kid / I would speak French fluently if I had learned it when I was little / I'd speak French fluently if I'd learned it as a child / I would be fluent in French if I had learnt it when I was a child / I would speak fluent French if I had learned it as a child (said by a man)"],
 ];
 
 export const NOTES = [
@@ -225,22 +293,14 @@ export const LESSON = {
   source: "LFL METHOD by Laura Caufour",
   cards: CARDS,
   notes: NOTES,
+  alsoRight: ALSO_RIGHT,
   // The order a student meets NEW cards in (reviews are FSRS's), as the
   // notes tabs run: her four tenses after si in her order, with the
-  // conditionnel passé drills before the first gap that needs them, then
-  // what is really true, then her sentences.
-  teachingOrder: ["maybe", "past", "would", "imagined", "didnt", "reality", "sentences"],
-  // The line shown above a grammar card saying what to type (see
-  // src/lib/cardInstruction.js). The drills get theirs from their shape
-  // ("Past conditional, with je"). Every gap has the same line, so it never
-  // says which tense the gap needs.
-  instructions: {
-    maybe: "Fill the gap with the verb given, in the tense that fits",
-    past: "Fill the gap with the verb given, in the tense that fits",
-    imagined: "Fill the gap with the verb given, in the tense that fits",
-    didnt: "Fill the gap with the verb given, in the tense that fits",
-    reality: "Say in a full sentence what is really true, or what may be",
-  },
+  // conditionnel passé drills before the first sentence that needs them,
+  // then what is really true, then her sentences. The drills' line above
+  // the card comes from their shape ("Past conditional, with je"); no other
+  // card needs one.
+  teachingOrder: ["maybephrases", "pastphrases", "would", "imaginedphrases", "didntphrases", "realityphrases", "sentences"],
 };
 
 export default LESSON;

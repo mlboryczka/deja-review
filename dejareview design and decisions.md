@@ -2743,7 +2743,7 @@ in `index.js` is the catalogue. There are thirty-four lessons.
   L'impératif (108 cards), Le gérondif (41 cards), Le plus-que-parfait
   (49 cards), La voie passive (29 cards), Les pronoms relatifs (40 cards),
   Le subjonctif présent (52 cards), Le subjonctif passé (35 cards),
-  La condition (38 cards), Communication (48 cards), Les démonstratifs
+  La condition (35 cards), Communication (48 cards), Les démonstratifs
   (43 cards), La négation (43 cards), Le pronom EN (38 cards) and
   Les pronoms (34 cards).
 - One, Adjectif ou adverbe ? (81 cards), was written for the app.
@@ -3113,6 +3113,14 @@ per lesson.
   before il and ils (French Wiktionary, entry "si").
 - Communication is mostly phrase cards, as her sheet recommends ("créer un
   paquet de cartes ANKI avec toutes ces expressions").
+- **La condition was rebuilt on 2026-12-28** (owner: "Yes, replace the 27"),
+  the way Les pronoms was. 24 of her sentences, written out in full with her
+  English, replaced its 21 gap cards and 6 "what is really true" cards, and 3
+  of the latter were dropped as repeats of another card. The time words its
+  gaps carried are gone, because the English shows the tense. The "what is
+  really true" sentences end with what is true after mais, as in her ex. 8
+  example. Its 7 phrase cards stay with one English translation each, and
+  its 4 conditionnel passé drills stay.
 
 Les démonstratifs, La négation, Le pronom EN and Les pronoms are the last
 four of her topic lessons. They were built the same day in the other chat,

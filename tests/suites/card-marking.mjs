@@ -69,6 +69,36 @@ ck("celle for celles, and celles for celle (owner, 2026-12-26)",
   ck("Les démonstratifs: every listed answer is Right", !missed.length, missed.join(" | "));
   ck("  and another demonstrative is Wrong", !passed.length, passed.join(" | "));
 }
+{
+  // La condition (owner, 2026-12-28): every listed answer is Right both ways,
+  // and the wrong tense after si, or after it, is Wrong.
+  const { LESSON } = await import("../../src/data/lessons/condition.js");
+  const missed = [];
+  for (const [f, b, cat] of LESSON.cards) {
+    if (cat === "G") continue;
+    const { fr: alsoFr = [], en: alsoEn = [] } = LESSON.alsoRight[f] || {};
+    for (const t of [f, ...alsoFr]) if (says(fr(f, b), t, { alts: alsoFr }) !== "right") missed.push(t);
+    for (const t of [b, ...alsoEn]) if (says(en(b, f, "fr"), t, { alts: alsoEn }) !== "right") missed.push(t);
+  }
+  ck("La condition: every listed answer is Right", !missed.length, missed.join(" | "));
+  const WRONG = {
+    "Qu'est-ce que tu vas faire si tu rates ton train ?": ["Qu'est-ce que tu vas faire si tu rateras ton train ?", "Qu'est-ce que tu vas faire si tu raterais ton train ?"],
+    "Si ton professeur est absent, appelle-moi": ["Si ton professeur est absent, appelles-moi"],
+    "S'il est parti à l'heure, il sera là dans 2 heures": ["S'il a parti à l'heure, il sera là dans 2 heures", "S'il était parti à l'heure, il sera là dans 2 heures"],
+    "Si j'avais plus d'argent, je voyagerais plus": ["Si j'aurais plus d'argent, je voyagerais plus", "Si j'avais plus d'argent, je voyagerai plus"],
+    "Si j'avais su, je ne serais pas allé là-bas": ["Si j'aurais su, je ne serais pas allé là-bas", "Si j'avais su, je n'aurais pas allé là-bas"],
+    "Si j'avais pu partir à l'heure, je serais arrivé à l'heure": ["Si j'avais pu partir à l'heure, je serai arrivé à l'heure"],
+    "Si je n'avais pas porté cette chemise hier, je pourrais la mettre aujourd'hui": ["Si je n'avais pas porté cette chemise hier, j'aurais pu la mettre aujourd'hui", "Si je n'avais pas porté ce chemise hier, je pourrais la mettre aujourd'hui"],
+    "Si j'avais un four, je ferais une tarte, mais je n'ai pas de four": ["Si j'avais un four, je ferai une tarte, mais je n'ai pas de four"],
+  };
+  const passed = [];
+  for (const [f, typed] of Object.entries(WRONG)) {
+    const c = LESSON.cards.find((x) => x[0] === f);
+    const alts = LESSON.alsoRight[f]?.fr || [];
+    for (const t of typed) if (says(fr(f, c[1]), t, { alts }) !== "wrong") passed.push(t);
+  }
+  ck("  and the wrong tense after si, or after it, is Wrong", !passed.length, passed.join(" | "));
+}
 ck("a word left out: 'no sé manejar' without its no", why(es("no sé manejar"), "sé manejar", "missing_or_added") && why(en("I can't go"), "I can go", "missing_or_added"));
 ck("near none of the card's answers: Wrong at once", mark(es("atrasado", "late"), "tarde").rule === "meaning");
 

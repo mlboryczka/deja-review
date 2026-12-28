@@ -16414,46 +16414,6 @@
     ],
     "condition": [
       {
-        "key": "sl84yt",
-        "front": "être → Si tu ___ libre pour déjeuner, on peut aller chez Georges"
-      },
-      {
-        "key": "kpu1hi",
-        "front": "rater → Qu'est-ce que tu vas faire si tu ___ ton train demain ?"
-      },
-      {
-        "key": "1k0o77u",
-        "front": "ne pas marcher → Comment tu vas aller au travail si ta voiture ___ ?"
-      },
-      {
-        "key": "1965b33",
-        "front": "appeler → Si ton professeur est absent, ___-moi"
-      },
-      {
-        "key": "1t8lxki",
-        "front": "être → Si tu lui dis ça, il ___ très en colère"
-      },
-      {
-        "key": "mp17y6",
-        "front": "partir → S'il ___ à l'heure ce matin, il sera là dans 2 heures"
-      },
-      {
-        "key": "1y2aycc",
-        "front": "envoyer → S'ils ___ la lettre hier, tu vas la recevoir demain"
-      },
-      {
-        "key": "9uuxv4",
-        "front": "ne pas comprendre → S'il ___ ça hier, il ne va pas comprendre le film"
-      },
-      {
-        "key": "3f1qjo",
-        "front": "ne rien dire → S'ils ___ hier, c'est mieux d'attendre ici"
-      },
-      {
-        "key": "1ijy29q",
-        "front": "regarder → Si tu as déjà regardé la première partie, ___ la deuxième maintenant !"
-      },
-      {
         "key": "19y8e8d",
         "front": "aller (conditionnel passé) → je"
       },
@@ -16468,74 +16428,6 @@
       {
         "key": "17bunui",
         "front": "venir (conditionnel passé) → ils"
-      },
-      {
-        "key": "mc18iz",
-        "front": "avoir → Si j'___ plus d'argent, je voyagerais plus"
-      },
-      {
-        "key": "5a0u8m",
-        "front": "pouvoir → Si tu ne fumais pas, tu ___ courir plus"
-      },
-      {
-        "key": "1f261me",
-        "front": "savoir → S'il ___ nager, il pourrait surfer avec moi"
-      },
-      {
-        "key": "kwzonr",
-        "front": "vivre → S'ils n'étaient pas ensemble, ils ne ___ pas à la campagne maintenant"
-      },
-      {
-        "key": "1hvqkke",
-        "front": "acheter → Si j'aimais l'électro, j'___ des billets pour le festival de l'été dernier"
-      },
-      {
-        "key": "1adyni7",
-        "front": "savoir → Si j'___, je ne serais pas allé là-bas"
-      },
-      {
-        "key": "fuh951",
-        "front": "ne pas rentrer → Si elle ___ à la maison, j'aurais appelé la police"
-      },
-      {
-        "key": "15s9iok",
-        "front": "dire → Si tu l'avais appelé hier, il te l'___"
-      },
-      {
-        "key": "u1ux4y",
-        "front": "arriver → Si j'avais pu partir à l'heure hier, je ___ à l'heure"
-      },
-      {
-        "key": "najfz4",
-        "front": "ne pas trouver → Si tu ne m'avais pas montré le chemin hier soir, je ___ ta maison"
-      },
-      {
-        "key": "6bjyuh",
-        "front": "pouvoir → Si je n'avais pas porté cette chemise hier, je ___ la mettre aujourd'hui"
-      },
-      {
-        "key": "2xljzf",
-        "front": "Si tu as le temps → en réalité"
-      },
-      {
-        "key": "1umeutb",
-        "front": "S'il est parti à l'heure → en réalité"
-      },
-      {
-        "key": "1bwbi16",
-        "front": "Si j'étais français → en réalité"
-      },
-      {
-        "key": "pnzghh",
-        "front": "Si j'avais un four, je ferais une tarte → en réalité"
-      },
-      {
-        "key": "le6x6p",
-        "front": "Si j'avais su → en réalité"
-      },
-      {
-        "key": "19d4b2j",
-        "front": "Si j'étais parti à l'heure → en réalité"
       },
       {
         "key": "1wmo9zb",
@@ -16564,6 +16456,102 @@
       {
         "key": "1qovox4",
         "front": "Je parlerais couramment français si je l'avais appris quand j'étais petit"
+      },
+      {
+        "key": "17lphkp",
+        "front": "Si tu es libre pour déjeuner, on peut aller chez Georges"
+      },
+      {
+        "key": "1558fm2",
+        "front": "Qu'est-ce que tu vas faire si tu rates ton train ?"
+      },
+      {
+        "key": "1qjht6x",
+        "front": "Comment tu vas aller au travail si ta voiture ne marche pas ?"
+      },
+      {
+        "key": "1jscgve",
+        "front": "Si ton professeur est absent, appelle-moi"
+      },
+      {
+        "key": "bzhmey",
+        "front": "Si tu lui dis ça, il va être très en colère"
+      },
+      {
+        "key": "16pamiw",
+        "front": "S'il est parti à l'heure, il sera là dans 2 heures"
+      },
+      {
+        "key": "1nv8028",
+        "front": "S'ils ont envoyé la lettre hier, tu vas la recevoir demain"
+      },
+      {
+        "key": "1771a2y",
+        "front": "S'il n'a pas compris ça, il ne va pas comprendre le film"
+      },
+      {
+        "key": "1om2qpp",
+        "front": "S'ils n'ont rien dit, c'est mieux d'attendre ici"
+      },
+      {
+        "key": "1wlkeyl",
+        "front": "Si tu as déjà regardé la première partie, regarde la deuxième maintenant !"
+      },
+      {
+        "key": "1vxxl4f",
+        "front": "Si j'avais plus d'argent, je voyagerais plus"
+      },
+      {
+        "key": "l75afc",
+        "front": "Si tu ne fumais pas, tu pourrais courir plus"
+      },
+      {
+        "key": "16h7nvf",
+        "front": "S'il savait nager, il pourrait surfer avec moi"
+      },
+      {
+        "key": "ay4ydh",
+        "front": "S'ils n'étaient pas ensemble, ils ne vivraient pas à la campagne"
+      },
+      {
+        "key": "1y33y0r",
+        "front": "Si j'aimais l'électro, j'aurais acheté des billets pour le festival"
+      },
+      {
+        "key": "22vteg",
+        "front": "Si j'avais su, je ne serais pas allé là-bas"
+      },
+      {
+        "key": "x8f6fe",
+        "front": "Si elle n'était pas rentrée à la maison, j'aurais appelé la police"
+      },
+      {
+        "key": "qyonb4",
+        "front": "Si tu l'avais appelé, il te l'aurait dit"
+      },
+      {
+        "key": "8m5eas",
+        "front": "Si j'avais pu partir à l'heure, je serais arrivé à l'heure"
+      },
+      {
+        "key": "1xhpf8l",
+        "front": "Si tu ne m'avais pas montré le chemin, je n'aurais pas trouvé ta maison"
+      },
+      {
+        "key": "c7ulgb",
+        "front": "Si je n'avais pas porté cette chemise hier, je pourrais la mettre aujourd'hui"
+      },
+      {
+        "key": "tuaqzc",
+        "front": "Si elle était américaine, elle pourrait travailler aux États-Unis, mais elle n'est pas américaine"
+      },
+      {
+        "key": "1yg27ov",
+        "front": "Si j'avais un four, je ferais une tarte, mais je n'ai pas de four"
+      },
+      {
+        "key": "ca8iyt",
+        "front": "Si tu étais parti plus tôt, tu serais arrivé à l'heure, mais tu es parti en retard"
       }
     ],
     "communication": [
@@ -22758,6 +22746,116 @@
       {
         "key": "1i3mkg3",
         "front": "celui-là, celle-là, ceux-là ou celles-là → J'aime beaucoup ces chaussures, mais je préfère nettement ___"
+      }
+    ],
+    "condition": [
+      {
+        "key": "sl84yt",
+        "front": "être → Si tu ___ libre pour déjeuner, on peut aller chez Georges"
+      },
+      {
+        "key": "kpu1hi",
+        "front": "rater → Qu'est-ce que tu vas faire si tu ___ ton train demain ?"
+      },
+      {
+        "key": "1k0o77u",
+        "front": "ne pas marcher → Comment tu vas aller au travail si ta voiture ___ ?"
+      },
+      {
+        "key": "1965b33",
+        "front": "appeler → Si ton professeur est absent, ___-moi"
+      },
+      {
+        "key": "1t8lxki",
+        "front": "être → Si tu lui dis ça, il ___ très en colère"
+      },
+      {
+        "key": "mp17y6",
+        "front": "partir → S'il ___ à l'heure ce matin, il sera là dans 2 heures"
+      },
+      {
+        "key": "1y2aycc",
+        "front": "envoyer → S'ils ___ la lettre hier, tu vas la recevoir demain"
+      },
+      {
+        "key": "9uuxv4",
+        "front": "ne pas comprendre → S'il ___ ça hier, il ne va pas comprendre le film"
+      },
+      {
+        "key": "3f1qjo",
+        "front": "ne rien dire → S'ils ___ hier, c'est mieux d'attendre ici"
+      },
+      {
+        "key": "1ijy29q",
+        "front": "regarder → Si tu as déjà regardé la première partie, ___ la deuxième maintenant !"
+      },
+      {
+        "key": "mc18iz",
+        "front": "avoir → Si j'___ plus d'argent, je voyagerais plus"
+      },
+      {
+        "key": "5a0u8m",
+        "front": "pouvoir → Si tu ne fumais pas, tu ___ courir plus"
+      },
+      {
+        "key": "1f261me",
+        "front": "savoir → S'il ___ nager, il pourrait surfer avec moi"
+      },
+      {
+        "key": "kwzonr",
+        "front": "vivre → S'ils n'étaient pas ensemble, ils ne ___ pas à la campagne maintenant"
+      },
+      {
+        "key": "1hvqkke",
+        "front": "acheter → Si j'aimais l'électro, j'___ des billets pour le festival de l'été dernier"
+      },
+      {
+        "key": "1adyni7",
+        "front": "savoir → Si j'___, je ne serais pas allé là-bas"
+      },
+      {
+        "key": "fuh951",
+        "front": "ne pas rentrer → Si elle ___ à la maison, j'aurais appelé la police"
+      },
+      {
+        "key": "15s9iok",
+        "front": "dire → Si tu l'avais appelé hier, il te l'___"
+      },
+      {
+        "key": "u1ux4y",
+        "front": "arriver → Si j'avais pu partir à l'heure hier, je ___ à l'heure"
+      },
+      {
+        "key": "najfz4",
+        "front": "ne pas trouver → Si tu ne m'avais pas montré le chemin hier soir, je ___ ta maison"
+      },
+      {
+        "key": "6bjyuh",
+        "front": "pouvoir → Si je n'avais pas porté cette chemise hier, je ___ la mettre aujourd'hui"
+      },
+      {
+        "key": "2xljzf",
+        "front": "Si tu as le temps → en réalité"
+      },
+      {
+        "key": "1umeutb",
+        "front": "S'il est parti à l'heure → en réalité"
+      },
+      {
+        "key": "1bwbi16",
+        "front": "Si j'étais français → en réalité"
+      },
+      {
+        "key": "pnzghh",
+        "front": "Si j'avais un four, je ferais une tarte → en réalité"
+      },
+      {
+        "key": "le6x6p",
+        "front": "Si j'avais su → en réalité"
+      },
+      {
+        "key": "19d4b2j",
+        "front": "Si j'étais parti à l'heure → en réalité"
       }
     ]
   }
