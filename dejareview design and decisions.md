@@ -3111,6 +3111,14 @@ drafts are in `.claude/topic-lessons-draft/`.
   letter, the movie), because the participle's ending depends on it. Its 9
   sentence cards stay with one English translation each, and its 10 drills
   and 3 word cards stay, so it still has 49 cards.
+- **La voie passive was rebuilt on 2026-12-28** (owner: "Yes, replace the
+  18"), the same way. Its 13 passive gap cards and 5 "rewrite it with se
+  faire" cards became 18 of her full sentences, most with her own English
+  from ex. 1 and ex. 3, and none was dropped. The se faire sentences also
+  take the passive with être, which her lesson gives as the other way to say
+  it. Its 11 sentence cards stay with one English translation each and no
+  "(with on)" or "(with se faire)" hint, since the other form now counts. It
+  still has 29 cards, all of them sentences.
 
 Le subjonctif présent, Le subjonctif passé, La condition and Communication
 followed on 2026-11-15. The owner's Daily Review page said to build the

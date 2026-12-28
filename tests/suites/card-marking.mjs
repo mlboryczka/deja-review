@@ -174,6 +174,41 @@ ck("celle for celles, and celles for celle (owner, 2026-12-26)",
   }
   ck("  and the wrong auxiliary, ending, pronoun, tense or time word is Wrong", !passed.length, passed.join(" | "));
 }
+{
+  // La voie passive (owner, 2026-12-28): every listed answer is Right both
+  // ways, and the mistakes the lesson is about are Wrong.
+  const { LESSON } = await import("../../src/data/lessons/voiepassive.js");
+  const markP = (c, typed, alts) => {
+    const { lang, options } = cardOptions(c, { course: "fr", exactPronouns: LESSON.exactPronouns });
+    return keyCard({ typed, lang, correct: c.shownDir === "fr" ? c.b : c.f, options, alts }).verdict;
+  };
+  const missed = [];
+  for (const [f, b, cat] of LESSON.cards) {
+    if (cat !== "E") continue;
+    const { fr: alsoFr = [], en: alsoEn = [] } = LESSON.alsoRight[f] || {};
+    for (const t of [f, ...alsoFr]) if (markP(fr(f, b), t, alsoFr) !== "right") missed.push(t);
+    for (const t of [b, ...alsoEn]) if (markP(en(b, f, "fr"), t, alsoEn) !== "right") missed.push(t);
+  }
+  ck("La voie passive: every listed answer is Right", !missed.length, missed.join(" | "));
+  const WRONG = {
+    "Cette chanson a été écrite par Jean-Jacques Goldman": ["Cette chanson a été écrit par Jean-Jacques Goldman", "Cette chanson est écrite par Jean-Jacques Goldman"],
+    "Elle a été accusée de meurtre": ["Elle a été accusé de meurtre", "Elle a accusée de meurtre"],
+    "Il veut être choisi": ["Il veut choisir"],
+    "Si j'avais travaillé plus, j'aurais été sélectionné": ["Si j'aurais travaillé plus, j'aurais été sélectionné", "Si j'avais travaillé plus, j'aurais sélectionné"],
+    "Je me suis fait voler ma voiture": ["J'ai fait voler ma voiture", "Je me suis volé ma voiture"],
+    "Elle s'est fait virer": ["Elle a fait virer", "Elle s'est virée"],
+    "On m'a dit que c'était dangereux là-bas": ["J'ai été dit que c'était dangereux là-bas", "On lui a dit que c'était dangereux là-bas"],
+    "On leur a demandé de partir plus tôt": ["On les a demandé de partir plus tôt"],
+    "On t'a tiré dessus": ["On t'a tiré", "On t'a tiré dedans"],
+  };
+  const passed = [];
+  for (const [f, typed] of Object.entries(WRONG)) {
+    const c = LESSON.cards.find((x) => x[0] === f);
+    const alts = LESSON.alsoRight[f]?.fr || [];
+    for (const t of typed) if (markP(fr(f, c[1]), t, alts) !== "wrong") passed.push(t);
+  }
+  ck("  and the wrong ending, auxiliary, tense, pronoun or dessus is Wrong", !passed.length, passed.join(" | "));
+}
 ck("a word left out: 'no sé manejar' without its no", why(es("no sé manejar"), "sé manejar", "missing_or_added") && why(en("I can't go"), "I can go", "missing_or_added"));
 ck("near none of the card's answers: Wrong at once", mark(es("atrasado", "late"), "tarde").rule === "meaning");
 

@@ -15730,78 +15730,6 @@
     ],
     "voiepassive": [
       {
-        "key": "rbs57s",
-        "front": "livrer (présent) → Les colis ___ à l'heure"
-      },
-      {
-        "key": "ictc9x",
-        "front": "nettoyer (présent) → La chambre ___ tous les jours"
-      },
-      {
-        "key": "l8dxr2",
-        "front": "peindre (présent) → Les murs ___ chaque année"
-      },
-      {
-        "key": "h4qmns",
-        "front": "écrire (passé composé) → Cette chanson ___ par Jean-Jacques Goldman"
-      },
-      {
-        "key": "ltttwl",
-        "front": "vendre (passé composé) → La maison ___ par l'agent immobilier"
-      },
-      {
-        "key": "1zsz0f",
-        "front": "choisir (passé composé) → Ils ___ parmi 30 candidats"
-      },
-      {
-        "key": "1nvvip3",
-        "front": "tourner (passé composé) → Le film ___ en Alaska"
-      },
-      {
-        "key": "1k10w6s",
-        "front": "accuser (passé composé) → Elle ___ de meurtre"
-      },
-      {
-        "key": "uldc5h",
-        "front": "juger (passé composé) → Ils ___ par une cour internationale"
-      },
-      {
-        "key": "jhztam",
-        "front": "annoncer (futur) → Le gagnant ___ demain"
-      },
-      {
-        "key": "1lhqevj",
-        "front": "choisir (infinitif) → Il veut ___"
-      },
-      {
-        "key": "12q1kvn",
-        "front": "sélectionner (conditionnel passé) → Si j'avais travaillé plus, ___"
-      },
-      {
-        "key": "7lze6j",
-        "front": "habiller (imparfait) → Avant, les actrices ___ par Chanel"
-      },
-      {
-        "key": "13c4dcm",
-        "front": "J'ai été licencié → avec se faire"
-      },
-      {
-        "key": "8lqf5j",
-        "front": "Ma voiture a été volée → avec se faire"
-      },
-      {
-        "key": "qos8u5",
-        "front": "Elle a été virée → avec se faire"
-      },
-      {
-        "key": "1s9nsou",
-        "front": "Tu penses que tu vas être licencié ? → avec se faire"
-      },
-      {
-        "key": "14y4j2l",
-        "front": "Elle a été expulsée → avec se faire"
-      },
-      {
         "key": "1h4knoa",
         "front": "On m'a dit que c'était dangereux là-bas"
       },
@@ -15844,6 +15772,78 @@
       {
         "key": "1dgqxdr",
         "front": "Je me suis fait rentrer dedans"
+      },
+      {
+        "key": "1menunr",
+        "front": "Les colis sont toujours livrés à l'heure"
+      },
+      {
+        "key": "19gcsw3",
+        "front": "La chambre est nettoyée tous les jours"
+      },
+      {
+        "key": "1prbde1",
+        "front": "Les murs sont peints chaque année"
+      },
+      {
+        "key": "1ldrw3r",
+        "front": "Cette chanson a été écrite par Jean-Jacques Goldman"
+      },
+      {
+        "key": "1oa59g5",
+        "front": "La maison a été vendue par l'agent immobilier"
+      },
+      {
+        "key": "1mte1i5",
+        "front": "Ils ont été choisis parmi 30 candidats"
+      },
+      {
+        "key": "nt7wyu",
+        "front": "Le film a été tourné en Alaska"
+      },
+      {
+        "key": "9tl4c8",
+        "front": "Elle a été accusée de meurtre"
+      },
+      {
+        "key": "1ksijdz",
+        "front": "Ils ont été jugés par une cour internationale"
+      },
+      {
+        "key": "px0qet",
+        "front": "Le gagnant sera annoncé demain"
+      },
+      {
+        "key": "ql6fm",
+        "front": "Il veut être choisi"
+      },
+      {
+        "key": "1j7n74r",
+        "front": "Si j'avais travaillé plus, j'aurais été sélectionné"
+      },
+      {
+        "key": "168llw1",
+        "front": "Avant, les actrices étaient toujours habillées par Chanel"
+      },
+      {
+        "key": "o0ze70",
+        "front": "Je me suis fait licencier"
+      },
+      {
+        "key": "1nb1fua",
+        "front": "Je me suis fait voler ma voiture"
+      },
+      {
+        "key": "o7fc6x",
+        "front": "Elle s'est fait virer"
+      },
+      {
+        "key": "c9wo7b",
+        "front": "Tu penses que tu vas te faire licencier ?"
+      },
+      {
+        "key": "16xkajt",
+        "front": "Elle s'est fait expulser"
       }
     ],
     "pronomsrelatifs": [
@@ -23128,6 +23128,80 @@
       {
         "key": "1sgf1v2",
         "front": "faire du vélo → J'ai fait du vélo hier. Ça faisait 20 ans que ___"
+      }
+    ],
+    "voiepassive": [
+      {
+        "key": "rbs57s",
+        "front": "livrer (présent) → Les colis ___ à l'heure"
+      },
+      {
+        "key": "ictc9x",
+        "front": "nettoyer (présent) → La chambre ___ tous les jours"
+      },
+      {
+        "key": "l8dxr2",
+        "front": "peindre (présent) → Les murs ___ chaque année"
+      },
+      {
+        "key": "h4qmns",
+        "front": "écrire (passé composé) → Cette chanson ___ par Jean-Jacques Goldman"
+      },
+      {
+        "key": "ltttwl",
+        "front": "vendre (passé composé) → La maison ___ par l'agent immobilier"
+      },
+      {
+        "key": "1zsz0f",
+        "front": "choisir (passé composé) → Ils ___ parmi 30 candidats"
+      },
+      {
+        "key": "1nvvip3",
+        "front": "tourner (passé composé) → Le film ___ en Alaska"
+      },
+      {
+        "key": "1k10w6s",
+        "front": "accuser (passé composé) → Elle ___ de meurtre"
+      },
+      {
+        "key": "uldc5h",
+        "front": "juger (passé composé) → Ils ___ par une cour internationale"
+      },
+      {
+        "key": "jhztam",
+        "front": "annoncer (futur) → Le gagnant ___ demain"
+      },
+      {
+        "key": "1lhqevj",
+        "front": "choisir (infinitif) → Il veut ___"
+      },
+      {
+        "key": "12q1kvn",
+        "front": "sélectionner (conditionnel passé) → Si j'avais travaillé plus, ___"
+      },
+      {
+        "key": "7lze6j",
+        "front": "habiller (imparfait) → Avant, les actrices ___ par Chanel"
+      },
+      {
+        "key": "13c4dcm",
+        "front": "J'ai été licencié → avec se faire"
+      },
+      {
+        "key": "8lqf5j",
+        "front": "Ma voiture a été volée → avec se faire"
+      },
+      {
+        "key": "qos8u5",
+        "front": "Elle a été virée → avec se faire"
+      },
+      {
+        "key": "1s9nsou",
+        "front": "Tu penses que tu vas être licencié ? → avec se faire"
+      },
+      {
+        "key": "14y4j2l",
+        "front": "Elle a été expulsée → avec se faire"
       }
     ]
   }
