@@ -86,6 +86,8 @@ export function missingTool({ chromePath } = {}) {
 // Resolves to { status, why?, http, owner, caption, seconds, frames, sheets,
 // cut }: status is ok, no-video (a photo: one picture of the page), blocked,
 // unavailable or failed.
+// A post that is blocked, unavailable or failed also gives `kept`: a picture
+// of the page and its text, saved in `dir` as failed-page.jpg and .txt.
 export async function readPost(code, { dir, kind = "reel", chromePath, log = () => {} } = {}) {
   const { chromium } = await import("playwright-core");
   const executablePath = chromePath || process.env.CHROME_PATH || CHROME;
@@ -132,7 +134,20 @@ export async function readPost(code, { dir, kind = "reel", chromePath, log = () 
       http, url: page.url(), text: seen.text, hasVideo: seen.hasVideo, isPost: !!(seen.owner || seen.caption), wantsVideo: kind === "reel",
     });
     const base = { ...empty, ...answer, http, owner: seen.owner || null, caption: seen.caption || null };
-    if (answer.status !== "ok" && answer.status !== "no-video") return base;
+    if (answer.status !== "ok" && answer.status !== "no-video") {
+      // Keep what the page showed, so the cause can be seen without opening
+      // the post a second time. A help only: it never changes the answer.
+      const kept = [];
+      try {
+        const shot = path.join(dir, "failed-page.jpg");
+        await page.screenshot({ path: shot, type: "jpeg", quality: 70 });
+        kept.push(shot);
+        const note = path.join(dir, "failed-page.txt");
+        fs.writeFileSync(note, `${page.url()}\nhttp ${http}\n${answer.status}: ${answer.why || ""}\n\n${seen.text}\n`);
+        kept.push(note);
+      } catch { /* the page closed first */ }
+      return { ...base, kept };
+    }
 
     if (answer.status === "no-video") {
       const file = path.join(dir, "page.jpg");
