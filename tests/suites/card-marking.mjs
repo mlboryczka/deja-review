@@ -138,6 +138,42 @@ ck("celle for celles, and celles for celle (owner, 2026-12-26)",
   }
   ck("  and a pronoun out of order, a missing -s or another verb form is Wrong", !passed.length, passed.join(" | "));
 }
+{
+  // Le plus-que-parfait (owner, 2026-12-28): every listed answer is Right
+  // both ways, and the mistakes the lesson is about are Wrong.
+  const { LESSON } = await import("../../src/data/lessons/plusqueparfait.js");
+  const markP = (c, typed, alts) => {
+    const { lang, options } = cardOptions(c, { course: "fr", exactPronouns: LESSON.exactPronouns });
+    return keyCard({ typed, lang, correct: c.shownDir === "fr" ? c.b : c.f, options, alts }).verdict;
+  };
+  const missed = [];
+  for (const [f, b, cat] of LESSON.cards) {
+    if (cat !== "E") continue;
+    const { fr: alsoFr = [], en: alsoEn = [] } = LESSON.alsoRight[f] || {};
+    for (const t of [f, ...alsoFr]) if (markP(fr(f, b), t, alsoFr) !== "right") missed.push(t);
+    for (const t of [b, ...alsoEn]) if (markP(en(b, f, "fr"), t, alsoEn) !== "right") missed.push(t);
+  }
+  ck("Le plus-que-parfait: every listed answer is Right", !missed.length, missed.join(" | "));
+  const WRONG = {
+    "Elle était arrivée à l'heure": ["Elle avait arrivé à l'heure", "Elle est arrivée à l'heure"],
+    "Il avait pris le métro la veille": ["Il avait pris le métro hier"],
+    "Je les avais achetées au marché": ["Je les avais acheté au marché", "Je l'avais achetée au marché"],
+    "Je leur avais répondu": ["Je les avais répondu", "Je lui avais répondu"],
+    "Je n'en avais pas acheté au marché": ["Je n'avais pas acheté au marché"],
+    "J'ai pensé qu'il avait eu un problème": ["J'ai pensé qu'il avait un problème", "J'ai pensé qu'il a eu un problème"],
+    "Si j'avais pu venir, tu aurais été content": ["Si j'aurais pu venir, tu aurais été content", "Si j'avais pu venir, tu serais content"],
+    "S'il n'avait pas plu, on serait sortis": ["S'il n'avait pas plu, on aurait sortis"],
+    "Ça faisait longtemps que je ne l'avais pas vue": ["Ça faisait longtemps que je l'avais vue"],
+    "Ça faisait 20 ans que je n'avais pas fait de vélo": ["Ça faisait 20 ans que je n'avais pas fait du vélo"],
+  };
+  const passed = [];
+  for (const [f, typed] of Object.entries(WRONG)) {
+    const c = LESSON.cards.find((x) => x[0] === f);
+    const alts = LESSON.alsoRight[f]?.fr || [];
+    for (const t of typed) if (markP(fr(f, c[1]), t, alts) !== "wrong") passed.push(t);
+  }
+  ck("  and the wrong auxiliary, ending, pronoun, tense or time word is Wrong", !passed.length, passed.join(" | "));
+}
 ck("a word left out: 'no sé manejar' without its no", why(es("no sé manejar"), "sé manejar", "missing_or_added") && why(en("I can't go"), "I can go", "missing_or_added"));
 ck("near none of the card's answers: Wrong at once", mark(es("atrasado", "late"), "tarde").rule === "meaning");
 

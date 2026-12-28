@@ -5,6 +5,34 @@
 // lessons, in no stage (owner, 2026-11-13). She has no answer key for it:
 // every answer here was written for the app and checked.
 //
+// THE CARDS (rebuilt 2026-12-28, owner: "Yes, replace the 27"). The owner
+// rejected Les pronoms' drill cards on 2026-12-15, and the same shapes made
+// up 27 of this lesson's 37 grammar cards: rewrite a sentence in the
+// plus-que-parfait, answer her question yes or no in a full sentence, and
+// fill a gap with the verb given. Each became the full sentence, hers,
+// asked both ways, with one English translation on the card and the other
+// right answers in ALSO_RIGHT. None was dropped. No student had answered
+// any card of the lesson. Changed on the way:
+//   - The yes and no answers lose "Oui" and "Non": the card is the answer.
+//   - "(the flowers)", "(the letter)" and "(the movie)" on the English say
+//     what "them" and "it" stand for, since the ending of achetées, reçue
+//     and vu depends on it (as Les pronoms does with "(the apples)").
+//   - The four "Ça faisait" cards keep only her second sentence: the first
+//     ("J'ai déjeuné avec Liliane hier", "J'ai fait du vélo hier") only set
+//     the scene.
+// The 9 sentence cards stay, with one English translation shown and no
+// hint: "(said by a man)", "(ils)" and "(with avant de)" went, and partie
+// and elles count. The 10 verb-form drills and the 3 word cards stay.
+//
+// MARKING. `exactPronouns`: the pronouns must be the answer's, in its order,
+// as in Les pronoms, so "Je lui avais répondu" is Wrong for "I had answered
+// them". English doesn't say tu or vous, or on or nous, so both count. An
+// ending one letter off ("Ils l'avaient déjà vue") is left to Claude by the
+// key, like any slip the key can't settle. Section names end in "phrases"
+// so the lesson test counts the new cards as sentences.
+//
+// The earlier history of the lesson, below, describes the drill cards.
+//
 // Each entry is [front, back, category, section].
 //
 // Card shapes:
@@ -67,6 +95,47 @@
 //   - The two "Il m'a dit qu'il avait (eu) le temps" phrase cards are her
 //     ATTENTION box, as cards.
 
+// Other right answers, counted without being shown: the card shows one
+// translation each way (as in Les pronoms).
+export const ALSO_RIGHT = {
+  "J'avais mangé une soupe deux jours avant": {en: ["I had eaten soup two days earlier", "I'd eaten soup two days before", "I'd eaten soup two days earlier", "I had eaten a soup two days before", "I had eaten soup 2 days before", "I had had soup two days before"], fr: ["J'avais mangé une soupe deux jours plus tôt", "J'avais mangé une soupe deux jours auparavant", "J'avais mangé une soupe l'avant-veille", "J'avais mangé une soupe 2 jours avant", "J'avais mangé de la soupe deux jours avant", "J'avais mangé de la soupe deux jours plus tôt", "J'avais mangé de la soupe deux jours auparavant"]},
+  "Il avait pris le métro la veille": {en: ["He had taken the metro the day before", "He'd taken the subway the day before", "He had taken the subway the previous day"], fr: ["Il avait pris le métro le jour d'avant", "Il avait pris le métro le jour précédent"]},
+  "Elle était arrivée à l'heure": {en: ["She'd arrived on time", "She had gotten there on time"]},
+  "J'avais mal dormi toute la semaine précédente": {en: ["I'd slept badly the whole week before", "I had slept badly the whole previous week", "I had slept badly all the previous week", "I had slept poorly the whole week before", "I had slept badly the entire week before", "I hadn't slept well the whole week before"], fr: ["J'avais mal dormi toute la semaine d'avant", "J'avais mal dormi pendant toute la semaine précédente", "J'avais mal dormi pendant toute la semaine d'avant"]},
+  "On les avait vus au supermarché": {en: ["We'd seen them at the supermarket", "We had seen them at the grocery store"], fr: ["On les avait vues au supermarché", "Nous les avions vus au supermarché", "Nous les avions vues au supermarché"]},
+  "Il avait plu toute la journée": {en: ["It had rained the whole day", "It'd rained all day", "It had been raining all day", "It had rained all day long"]},
+  "Le bébé s'était réveillé deux heures avant": {en: ["The baby had woken up two hours earlier", "The baby had woken two hours before", "The baby had woken up 2 hours before", "The baby had woken up two hours beforehand"], fr: ["Le bébé s'était réveillé deux heures plus tôt", "Le bébé s'était réveillé deux heures auparavant", "Le bébé s'était réveillé 2 heures avant"]},
+  "Ils avaient fait construire leur maison l'année précédente": {en: ["They had had their house built the previous year", "They'd had their house built the year before"], fr: ["Ils avaient fait construire leur maison l'année d'avant", "Ils avaient fait construire leur maison un an auparavant", "Ils avaient fait construire leur maison un an plus tôt", "Ils avaient fait construire leur maison un an avant", "Elles avaient fait construire leur maison l'année précédente", "Elles avaient fait construire leur maison l'année d'avant"]},
+  "Je les avais achetées au marché": {en: ["I'd bought them at the market", "I had bought them at the farmers market"]},
+  "Je l'avais reçue le matin même": {en: ["I had gotten it that same morning", "I had received it that very morning", "I'd received it that same morning", "I had got it that same morning", "I had received it the same morning"], fr: ["Je l'avais reçue ce matin-là", "Je l'avais reçue le même matin"]},
+  "Ils l'avaient déjà vu": {en: ["They'd already seen it", "They had seen it already"], fr: ["Elles l'avaient déjà vu"]},
+  "Je leur avais répondu": {en: ["I had replied to them", "I'd answered them", "I'd replied to them", "I had written back to them", "I had answered them back"]},
+  "Je n'étais pas parti à l'heure": {en: ["I had not left on time"], fr: ["Je n'étais pas partie à l'heure"]},
+  "Nous n'avions pas tout bu": {en: ["We had not drunk everything", "We hadn't drunk it all", "We hadn't drunk all of it", "We hadn't had everything to drink"], fr: ["On n'avait pas tout bu"]},
+  "Je n'en avais pas acheté au marché": {en: ["I had not bought any at the market", "I hadn't bought any at the farmers market"]},
+  "Je ne m'étais pas endormi sur le canapé": {en: ["I had not fallen asleep on the couch", "I hadn't fallen asleep on the sofa"], fr: ["Je ne m'étais pas endormie sur le canapé", "Je ne m'étais pas endormi sur le sofa", "Je ne m'étais pas endormie sur le sofa"]},
+  "J'ai pensé qu'il avait eu un problème": {en: ["I thought that he had had a problem", "I thought he'd had a problem", "I thought that he'd had a problem", "I thought he had had an issue"], fr: ["Je pensais qu'il avait eu un problème", "J'ai pensé qu'il avait eu un souci", "Je pensais qu'il avait eu un souci"]},
+  "Il m'a expliqué qu'il n'avait pas pu faire l'exercice": {en: ["He explained to me that he had not been able to do the exercise", "He explained to me he hadn't been able to do the exercise", "He explained that he hadn't been able to do the exercise", "He explained to me that he had been unable to do the exercise"]},
+  "Je lui ai dit qu'on était partis la veille": {en: ["I told her we had left the day before", "I told him that we had left the day before", "I told her that we had left the day before", "I told him we'd left the day before", "I told her we'd left the day before", "I told him we had left the previous day"], fr: ["Je lui ai dit qu'on était parties la veille", "Je lui ai dit que nous étions partis la veille", "Je lui ai dit que nous étions parties la veille", "Je lui ai dit qu'on était partis le jour d'avant", "Je lui ai dit que nous étions partis le jour d'avant"]},
+  "Mes amis ne savaient pas que j'avais déménagé l'année précédente": {en: ["My friends didn't know that I had moved the year before", "My friends didn't know I'd moved the year before", "My friends didn't know I had moved the previous year", "My friends did not know I had moved the year before", "My friends didn't know that I'd moved the year before"], fr: ["Mes amis ne savaient pas que j'avais déménagé l'année d'avant", "Mes amis ne savaient pas que j'avais déménagé un an avant", "Mes amis ne savaient pas que j'avais déménagé un an plus tôt", "Mes amis ne savaient pas que j'avais déménagé un an auparavant", "Mes amies ne savaient pas que j'avais déménagé l'année précédente"]},
+  "Si j'avais pu venir, tu aurais été content": {en: ["If I could have come, you would have been happy", "If I had been able to come, you'd have been happy", "If I'd been able to come, you would have been happy", "If I'd been able to come, you'd have been happy", "If I had been able to come, you would have been pleased", "If I had been able to come, you would've been happy"], fr: ["Si j'avais pu venir, tu aurais été contente", "Si j'avais pu venir, vous auriez été content", "Si j'avais pu venir, vous auriez été contente", "Si j'avais pu venir, vous auriez été contents", "Si j'avais pu venir, vous auriez été contentes", "Si j'avais pu venir, tu aurais été heureux", "Si j'avais pu venir, tu aurais été heureuse"]},
+  "Si tu m'avais dit ça, je serais parti plus tôt": {en: ["If you'd told me that, I would have left earlier", "If you had told me that, I'd have left earlier", "If you'd told me that, I'd have left earlier", "If you had told me that, I would've left earlier", "If you had told me that, I would have left sooner"], fr: ["Si tu m'avais dit ça, je serais partie plus tôt", "Si tu m'avais dit cela, je serais parti plus tôt", "Si tu m'avais dit cela, je serais partie plus tôt", "Si vous m'aviez dit ça, je serais parti plus tôt", "Si vous m'aviez dit ça, je serais partie plus tôt"]},
+  "S'il n'avait pas plu, on serait sortis": {en: ["If it had not rained, we would have gone out", "If it hadn't rained, we'd have gone out", "If it hadn't rained, we would've gone out"], fr: ["S'il n'avait pas plu, on serait sorties", "S'il n'avait pas plu, nous serions sortis", "S'il n'avait pas plu, nous serions sorties"]},
+  "Ça faisait longtemps que je ne l'avais pas vue": {en: ["It had been a long time since I had seen her", "I hadn't seen her in a long time", "I hadn't seen her for a long time", "I had not seen her in a long time", "It had been ages since I'd seen her"], fr: ["Cela faisait longtemps que je ne l'avais pas vue", "Je ne l'avais pas vue depuis longtemps"]},
+  "Ça faisait longtemps qu'elle n'y était pas allée": {en: ["It had been a long time since she had been there", "It had been a long time since she'd gone there", "She hadn't been there in a long time", "She hadn't been there for a long time", "She had not been there in a long time"], fr: ["Cela faisait longtemps qu'elle n'y était pas allée", "Elle n'y était pas allée depuis longtemps"]},
+  "Ça faisait longtemps que je ne leur avais pas parlé": {en: ["It had been a long time since I had talked to them", "It had been a long time since I'd spoken to them", "It had been a long time since I had spoken to them", "I hadn't talked to them in a long time", "I hadn't spoken to them in a long time", "I hadn't talked to them for a long time"], fr: ["Cela faisait longtemps que je ne leur avais pas parlé", "Je ne leur avais pas parlé depuis longtemps"]},
+  "Ça faisait 20 ans que je n'avais pas fait de vélo": {en: ["It had been twenty years since I'd ridden a bike", "I hadn't ridden a bike in 20 years", "It had been 20 years since I had ridden a bike", "It had been 20 years since I'd been on a bike", "I hadn't ridden a bike in twenty years", "It had been 20 years since I'd ridden a bicycle"], fr: ["Ça faisait vingt ans que je n'avais pas fait de vélo", "Cela faisait 20 ans que je n'avais pas fait de vélo", "Cela faisait vingt ans que je n'avais pas fait de vélo", "Je n'avais pas fait de vélo depuis 20 ans", "Je n'avais pas fait de vélo depuis vingt ans"]},
+  "J'étais parti trois minutes avant": {en: ["I had left 3 minutes before", "I had left three minutes earlier", "I had left 3 minutes earlier", "I'd left three minutes before", "I'd left three minutes earlier"], fr: ["J'étais partie trois minutes avant", "J'étais parti trois minutes plus tôt", "J'étais partie trois minutes plus tôt", "J'étais parti 3 minutes avant", "J'étais partie 3 minutes avant", "J'étais parti trois minutes auparavant", "J'étais partie trois minutes auparavant"]},
+  "Je n'avais pas eu le temps": {en: ["I had not had the time", "I hadn't had time", "I had not had time"]},
+  "Il n'était pas encore arrivé quand je suis parti": {en: ["He had not arrived yet when I left", "He hadn't yet arrived when I left", "He had not yet arrived when I left", "He still hadn't arrived when I left"], fr: ["Il n'était pas encore arrivé quand je suis partie", "Il n'était pas encore arrivé lorsque je suis parti", "Il n'était pas encore arrivé lorsque je suis partie"]},
+  "Ils s'étaient vus avant": {en: ["They'd seen each other before"], fr: ["Elles s'étaient vues avant", "Ils s'étaient vus auparavant", "Elles s'étaient vues auparavant", "Ils s'étaient déjà vus", "Elles s'étaient déjà vues"]},
+  "Je n'avais jamais vu la neige avant d'aller à Chamonix": {en: ["I had never seen snow before going to Chamonix", "I'd never seen snow before I went to Chamonix", "I'd never seen snow before going to Chamonix"], fr: ["Je n'avais jamais vu de neige avant d'aller à Chamonix"]},
+  "Ils n'avaient pas beaucoup dormi la veille": {en: ["They hadn't slept a lot the night before", "They had not slept much the night before", "They had not slept a lot the night before", "They hadn't slept much the previous night", "They hadn't slept much the day before"], fr: ["Elles n'avaient pas beaucoup dormi la veille", "Ils n'avaient pas beaucoup dormi la nuit d'avant", "Ils n'avaient pas beaucoup dormi la nuit précédente", "Elles n'avaient pas beaucoup dormi la nuit d'avant", "Elles n'avaient pas beaucoup dormi la nuit précédente"]},
+  "Il m'a dit qu'il avait eu le temps": {en: ["He told me he had had the time", "He told me that he had had time"]},
+  "Il m'a dit qu'il avait le temps": {en: ["He told me he had the time", "He told me that he had time"]},
+  "J'en avais acheté au supermarché": {en: ["I had bought some at the grocery store", "I'd bought some at the supermarket"]},
+};
+
 export const CARDS = [
   // ── Her time words
   ["la veille", "the day before / the night before / the previous day", "V", "words"],
@@ -85,55 +154,53 @@ export const CARDS = [
   ["ouvrir (plus-que-parfait) → je", "j'avais ouvert", "G", "forms"],
   ["mourir (plus-que-parfait) → il", "il était mort", "G", "forms"],
 
-  // ── Into the plus-que-parfait, with the time words (her ex. 2)
-  ["J'ai mangé une soupe il y a deux jours → au plus-que-parfait", "J'avais mangé une soupe deux jours avant / J'avais mangé une soupe deux jours plus tôt / J'avais mangé une soupe deux jours auparavant / J'avais mangé une soupe l'avant-veille", "G", "topqp"],
-  ["Il a pris le métro hier → au plus-que-parfait", "Il avait pris le métro la veille", "G", "topqp"],
-  ["Elle est arrivée à l'heure → au plus-que-parfait", "Elle était arrivée à l'heure", "G", "topqp"],
-  ["J'ai mal dormi toute la semaine dernière → au plus-que-parfait", "J'avais mal dormi toute la semaine précédente / J'avais mal dormi toute la semaine d'avant", "G", "topqp"],
-  ["On les a vus au supermarché → au plus-que-parfait", "On les avait vus au supermarché", "G", "topqp"],
-  ["Il a plu toute la journée → au plus-que-parfait", "Il avait plu toute la journée", "G", "topqp"],
-  ["Le bébé s'est réveillé il y a deux heures → au plus-que-parfait", "Le bébé s'était réveillé deux heures avant / Le bébé s'était réveillé deux heures plus tôt / Le bébé s'était réveillé deux heures auparavant", "G", "topqp"],
-  ["Ils ont fait construire leur maison l'année dernière → au plus-que-parfait", "Ils avaient fait construire leur maison l'année précédente / Ils avaient fait construire leur maison l'année d'avant / Ils avaient fait construire leur maison un an auparavant / Ils avaient fait construire leur maison un an plus tôt", "G", "topqp"],
+  // ── The time words change in the past (her ex. 2)
+  ["J'avais mangé une soupe deux jours avant", "I had eaten soup two days before", "E", "beforephrases"],
+  ["Il avait pris le métro la veille", "He had taken the subway the day before", "E", "beforephrases"],
+  ["Elle était arrivée à l'heure", "She had arrived on time", "E", "beforephrases"],
+  ["J'avais mal dormi toute la semaine précédente", "I had slept badly the whole week before", "E", "beforephrases"],
+  ["On les avait vus au supermarché", "We had seen them at the supermarket", "E", "beforephrases"],
+  ["Il avait plu toute la journée", "It had rained all day", "E", "beforephrases"],
+  ["Le bébé s'était réveillé deux heures avant", "The baby had woken up two hours before", "E", "beforephrases"],
+  ["Ils avaient fait construire leur maison l'année précédente", "They had had their house built the year before", "E", "beforephrases"],
 
-  // ── Yes, with a pronoun (her ex. 4)
-  ["Tu avais acheté les fleurs au marché ? → Oui, …", "Oui, je les avais achetées au marché / Je les avais achetées au marché / Oui, je les avais achetées / Je les avais achetées", "G", "yes"],
-  ["Tu avais reçu la lettre le matin même ? → Oui, …", "Oui, je l'avais reçue le matin même / Je l'avais reçue le matin même / Oui, je l'avais reçue / Je l'avais reçue", "G", "yes"],
-  ["Tes amis avaient déjà vu le film ? → Oui, …", "Oui, ils l'avaient déjà vu / Ils l'avaient déjà vu / Oui, ils l'avaient vu / Ils l'avaient vu", "G", "yes"],
-  ["Tu avais répondu à tes parents ? → Oui, …", "Oui, je leur avais répondu / Je leur avais répondu", "G", "yes"],
-
-  // ── No (her ex. 5)
-  ["Tu étais parti à l'heure ? → Non, …", "Non, je n'étais pas parti à l'heure / Je n'étais pas parti à l'heure / Non, je n'étais pas parti / Je n'étais pas parti", "G", "no"],
-  ["Vous aviez tout bu ? → Non, …", "Non, nous n'avions pas tout bu / Nous n'avions pas tout bu / Non, on n'avait pas tout bu / On n'avait pas tout bu / Non, je n'avais pas tout bu / Je n'avais pas tout bu", "G", "no"],
-  ["Tu avais acheté des noix de cajou au marché ? → Non, …", "Non, je n'en avais pas acheté au marché / Je n'en avais pas acheté au marché / Non, je n'en avais pas acheté / Je n'en avais pas acheté", "G", "no"],
-  ["Tu t'étais endormi sur le canapé ? → Non, …", "Non, je ne m'étais pas endormi sur le canapé / Je ne m'étais pas endormi sur le canapé / Non, je ne m'étais pas endormi / Je ne m'étais pas endormi", "G", "no"],
+  // ── A pronoun before the verb, and the participle (her ex. 4 and 5)
+  ["Je les avais achetées au marché", "I had bought them at the market (the flowers)", "E", "pronounphrases"],
+  ["Je l'avais reçue le matin même", "I had received it that same morning (the letter)", "E", "pronounphrases"],
+  ["Ils l'avaient déjà vu", "They had already seen it (the movie)", "E", "pronounphrases"],
+  ["Je leur avais répondu", "I had answered them", "E", "pronounphrases"],
+  ["Je n'étais pas parti à l'heure", "I hadn't left on time", "E", "notphrases"],
+  ["Nous n'avions pas tout bu", "We hadn't drunk everything", "E", "notphrases"],
+  ["Je n'en avais pas acheté au marché", "I hadn't bought any at the market", "E", "notphrases"],
+  ["Je ne m'étais pas endormi sur le canapé", "I hadn't fallen asleep on the couch", "E", "notphrases"],
 
   // ── After a verb in the past (her lesson, 3A)
-  ["avoir → J'ai pensé qu'il ___ un problème", "avait eu", "G", "said"],
-  ["ne pas pouvoir → Il m'a expliqué qu'il ___ faire l'exercice", "n'avait pas pu", "G", "said"],
-  ["partir → Je lui ai dit qu'on ___ la veille", "était partis / était parties", "G", "said"],
-  ["déménager → Mes amis ne savaient pas que j'___ l'année précédente", "avais déménagé", "G", "said"],
+  ["J'ai pensé qu'il avait eu un problème", "I thought he had had a problem", "E", "saidphrases"],
+  ["Il m'a expliqué qu'il n'avait pas pu faire l'exercice", "He explained to me that he hadn't been able to do the exercise", "E", "saidphrases"],
+  ["Je lui ai dit qu'on était partis la veille", "I told him we had left the day before", "E", "saidphrases"],
+  ["Mes amis ne savaient pas que j'avais déménagé l'année précédente", "My friends didn't know I had moved the year before", "E", "saidphrases"],
 
   // ── After si (her lesson, 3B)
-  ["pouvoir → Si j'___ venir, tu aurais été content", "avais pu", "G", "if"],
-  ["dire → Si tu m'___ ça, je serais parti plus tôt", "avais dit", "G", "if"],
-  ["ne pas pleuvoir → S'il ___, on serait sortis", "n'avait pas plu", "G", "if"],
+  ["Si j'avais pu venir, tu aurais été content", "If I had been able to come, you would have been happy", "E", "ifphrases"],
+  ["Si tu m'avais dit ça, je serais parti plus tôt", "If you had told me that, I would have left earlier", "E", "ifphrases"],
+  ["S'il n'avait pas plu, on serait sortis", "If it hadn't rained, we would have gone out", "E", "ifphrases"],
 
   // ── Ça faisait longtemps que (her lesson, 3C)
-  ["la voir → J'ai déjeuné avec Liliane hier. Ça faisait longtemps que ___", "je ne l'avais pas vue", "G", "longtime"],
-  ["y aller → Morgane est allée à Brest le week-end dernier. Ça faisait longtemps qu'___", "elle n'y était pas allée", "G", "longtime"],
-  ["leur parler → J'ai eu mes parents au téléphone. Ça faisait longtemps que ___", "je ne leur avais pas parlé", "G", "longtime"],
-  ["faire du vélo → J'ai fait du vélo hier. Ça faisait 20 ans que ___", "je n'avais pas fait de vélo / je n'en avais pas fait", "G", "longtime"],
+  ["Ça faisait longtemps que je ne l'avais pas vue", "It had been a long time since I'd seen her", "E", "longtimephrases"],
+  ["Ça faisait longtemps qu'elle n'y était pas allée", "It had been a long time since she'd been there", "E", "longtimephrases"],
+  ["Ça faisait longtemps que je ne leur avais pas parlé", "It had been a long time since I'd talked to them", "E", "longtimephrases"],
+  ["Ça faisait 20 ans que je n'avais pas fait de vélo", "It had been 20 years since I'd ridden a bike", "E", "longtimephrases"],
 
   // ── Her sentences to translate (ex. 6 and 7), both ways round
-  ["J'étais parti trois minutes avant", "I had left three minutes before / I had left 3 minutes before / I had left three minutes earlier / I had left 3 minutes earlier / I'd left three minutes before / I'd left three minutes earlier (said by a man)", "E", "sentences"],
-  ["Je n'avais pas eu le temps", "I hadn't had the time / I had not had the time / I hadn't had time / I had not had time", "E", "sentences"],
-  ["Il n'était pas encore arrivé quand je suis parti", "He hadn't arrived yet when I left / He had not arrived yet when I left / He hadn't yet arrived when I left / He had not yet arrived when I left / He still hadn't arrived when I left (said by a man)", "E", "sentences"],
-  ["Ils s'étaient vus avant", "They had seen each other before / They'd seen each other before (ils)", "E", "sentences"],
-  ["Je n'avais jamais vu la neige avant d'aller à Chamonix", "I had never seen snow before I went to Chamonix / I had never seen snow before going to Chamonix / I'd never seen snow before I went to Chamonix / I'd never seen snow before going to Chamonix (with avant de)", "E", "sentences"],
-  ["Ils n'avaient pas beaucoup dormi la veille", "They hadn't slept a lot the night before / They hadn't slept much the night before / They had not slept much the night before / They had not slept a lot the night before / They hadn't slept much the previous night / They hadn't slept much the day before (ils)", "E", "sentences"],
-  ["Il m'a dit qu'il avait eu le temps", "He told me he had had time / He told me he had had the time / He told me that he had had time", "E", "sentences"],
-  ["Il m'a dit qu'il avait le temps", "He told me he had time / He told me he had the time / He told me that he had time", "E", "sentences"],
-  ["J'en avais acheté au supermarché", "I had bought some at the supermarket / I'd bought some at the supermarket", "E", "sentences"],
+  ["J'étais parti trois minutes avant", "I had left three minutes before", "E", "sentences", null, "I had left three minutes before / I had left 3 minutes before / I had left three minutes earlier / I had left 3 minutes earlier / I'd left three minutes before / I'd left three minutes earlier (said by a man)"],
+  ["Je n'avais pas eu le temps", "I hadn't had the time", "E", "sentences", null, "I hadn't had the time / I had not had the time / I hadn't had time / I had not had time"],
+  ["Il n'était pas encore arrivé quand je suis parti", "He hadn't arrived yet when I left", "E", "sentences", null, "He hadn't arrived yet when I left / He had not arrived yet when I left / He hadn't yet arrived when I left / He had not yet arrived when I left / He still hadn't arrived when I left (said by a man)"],
+  ["Ils s'étaient vus avant", "They had seen each other before", "E", "sentences", null, "They had seen each other before / They'd seen each other before (ils)"],
+  ["Je n'avais jamais vu la neige avant d'aller à Chamonix", "I had never seen snow before I went to Chamonix", "E", "sentences", null, "I had never seen snow before I went to Chamonix / I had never seen snow before going to Chamonix / I'd never seen snow before I went to Chamonix / I'd never seen snow before going to Chamonix (with avant de)"],
+  ["Ils n'avaient pas beaucoup dormi la veille", "They hadn't slept much the night before", "E", "sentences", null, "They hadn't slept a lot the night before / They hadn't slept much the night before / They had not slept much the night before / They had not slept a lot the night before / They hadn't slept much the previous night / They hadn't slept much the day before (ils)"],
+  ["Il m'a dit qu'il avait eu le temps", "He told me he had had time", "E", "sentences", null, "He told me he had had time / He told me he had had the time / He told me that he had had time"],
+  ["Il m'a dit qu'il avait le temps", "He told me he had time", "E", "sentences", null, "He told me he had time / He told me he had the time / He told me that he had time"],
+  ["J'en avais acheté au supermarché", "I had bought some at the supermarket", "E", "sentences", null, "I had bought some at the supermarket / I'd bought some at the supermarket"],
 ];
 
 export const NOTES = [
@@ -236,21 +303,17 @@ export const LESSON = {
   source: "LFL METHOD by Laura Caufour",
   cards: CARDS,
   notes: NOTES,
-  // The order a student meets NEW cards in (reviews are FSRS's), as the
-  // notes tabs run: the words and forms, then her exercises on them, then
-  // each of her three uses, then her sentences.
-  teachingOrder: ["words", "forms", "topqp", "yes", "no", "said", "if", "longtime", "sentences"],
-  // The line shown above a grammar card saying what to type (see
-  // src/lib/cardInstruction.js). The drills get theirs from their shape
-  // ("Pluperfect (plus-que-parfait), with je").
-  instructions: {
-    topqp: "Put this sentence in the plus-que-parfait, changing the time words to fit",
-    yes: "Answer yes in a full sentence, with a pronoun where you can",
-    no: "Answer no in a full sentence, with a pronoun where you can",
-    said: "Fill the gap with the verb given, in the plus-que-parfait",
-    if: "Fill the gap with the verb given, in the plus-que-parfait",
-    longtime: "Finish the sentence in the plus-que-parfait, in the negative, with the words given",
-  },
+  alsoRight: ALSO_RIGHT,
+  exactPronouns: true,
+  // The order a student meets NEW cards in (reviews are FSRS's), as her
+  // lesson runs: the words and forms, then the sentences for her exercises
+  // on them, then each of her three uses, then her sentences to translate.
+  // The drills' line above the card comes from their shape ("Pluperfect
+  // (plus-que-parfait), with je"); no other card needs one.
+  teachingOrder: [
+    "words", "forms", "beforephrases", "pronounphrases", "notphrases",
+    "saidphrases", "ifphrases", "longtimephrases", "sentences",
+  ],
 };
 
 export default LESSON;

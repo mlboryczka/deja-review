@@ -3103,6 +3103,15 @@ another 3, and let's see how much my usage allowance moves"). None of those
 three has her answer key, so their answers were written for the app. Their
 drafts are in `.claude/topic-lessons-draft/`.
 
+- **Le plus-que-parfait was rebuilt on 2026-12-28** (owner: "Yes, replace
+  the 27"), the way Les pronoms was. Her 27 sentences, written out in full
+  with one English translation, replaced its 8 rewrite cards, its 8 "answer
+  yes or no" cards and its 11 gap cards, and none was dropped. Three English
+  sentences say in brackets what "them" or "it" stands for (the flowers, the
+  letter, the movie), because the participle's ending depends on it. Its 9
+  sentence cards stay with one English translation each, and its 10 drills
+  and 3 word cards stay, so it still has 49 cards.
+
 Le subjonctif présent, Le subjonctif passé, La condition and Communication
 followed on 2026-11-15. The owner's Daily Review page said to build the
 other eight in two chats of four, on the test app only, without reviewing
