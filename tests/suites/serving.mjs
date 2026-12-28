@@ -216,7 +216,7 @@ console.log("\n  inside a lesson, new cards follow the lesson's teaching order")
   ck("sections never go backwards", outOfOrder === -1,
      outOfOrder === -1 ? "" : `${order[outOfOrder - 1].section} then ${order[outOfOrder].section}`);
   ck("each exercise follows its own rule, not every rule",
-     order.findIndex((c) => c.section === "ex1") < order.findIndex((c) => c.section === "ind2imp"));
+     order.findIndex((c) => c.section === "advicephrases") < order.findIndex((c) => c.section === "pronounphrases"));
   ck("within a section, the lesson's own card order is kept",
      order.filter((c) => c.section === "forms").map((c) => c.f).join("|") ===
        lessonCards.filter((c) => c.section === "forms").map((c) => c.f).join("|"));

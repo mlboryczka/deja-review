@@ -86,70 +86,6 @@
         "front": "savoir → vous"
       },
       {
-        "key": "1sk28ev",
-        "front": "Tu me regardes → à l'impératif"
-      },
-      {
-        "key": "1i9nnmy",
-        "front": "Tu me dis → à l'impératif"
-      },
-      {
-        "key": "1qbsz2",
-        "front": "Tu y réfléchis → à l'impératif"
-      },
-      {
-        "key": "o5fxu3",
-        "front": "Tu l'achètes → à l'impératif"
-      },
-      {
-        "key": "y1ss4",
-        "front": "Vous lui donnez → à l'impératif"
-      },
-      {
-        "key": "18tbfx3",
-        "front": "Tu en prends → à l'impératif"
-      },
-      {
-        "key": "19b08qo",
-        "front": "Vous nous attendez → à l'impératif"
-      },
-      {
-        "key": "h0kzmu",
-        "front": "Nous en parlons → à l'impératif"
-      },
-      {
-        "key": "1t8m6or",
-        "front": "Regarde-moi → au négatif"
-      },
-      {
-        "key": "1qyi9wh",
-        "front": "Dis-moi → au négatif"
-      },
-      {
-        "key": "zagl3m",
-        "front": "Réfléchis-y → au négatif"
-      },
-      {
-        "key": "17odxi2",
-        "front": "Achète-le → au négatif"
-      },
-      {
-        "key": "1owoql6",
-        "front": "Donne-lui → au négatif"
-      },
-      {
-        "key": "cn687v",
-        "front": "Prends-en → au négatif"
-      },
-      {
-        "key": "1b2u7pc",
-        "front": "Attendez-nous → au négatif"
-      },
-      {
-        "key": "1lxm3fy",
-        "front": "Parlons-en → au négatif"
-      },
-      {
         "key": "86n23a",
         "front": "se lever → tu"
       },
@@ -172,58 +108,6 @@
       {
         "key": "1krhxzu",
         "front": "se battre → tu"
-      },
-      {
-        "key": "1hilqaf",
-        "front": "Lève-toi → au négatif"
-      },
-      {
-        "key": "xhu1ib",
-        "front": "Amuse-toi → au négatif"
-      },
-      {
-        "key": "1641o9d",
-        "front": "Souvenons-nous → au négatif"
-      },
-      {
-        "key": "13p5aab",
-        "front": "Battez-vous → au négatif"
-      },
-      {
-        "key": "nog8vh",
-        "front": "Tu devrais aider ta sœur → à l'impératif"
-      },
-      {
-        "key": "12kk15i",
-        "front": "Tu devrais prendre une douche → à l'impératif"
-      },
-      {
-        "key": "9tsc90",
-        "front": "Tu devrais partir à l'heure → à l'impératif"
-      },
-      {
-        "key": "iglfxq",
-        "front": "Vous devriez tenir la porte → à l'impératif"
-      },
-      {
-        "key": "18olu8l",
-        "front": "Vous devriez sortir de la maison → à l'impératif"
-      },
-      {
-        "key": "1glf5no",
-        "front": "Aide ta sœur → au négatif"
-      },
-      {
-        "key": "10g8xjv",
-        "front": "Prends une douche → au négatif"
-      },
-      {
-        "key": "114oa1b",
-        "front": "Sois prudent → au négatif"
-      },
-      {
-        "key": "1febypc",
-        "front": "Allez à la banque → au négatif"
       },
       {
         "key": "1lkmuxk",
@@ -268,90 +152,6 @@
       {
         "key": "133atu7",
         "front": "Ne me mens pas."
-      },
-      {
-        "key": "grjprh",
-        "front": "Tu devrais te réveiller → à l'impératif"
-      },
-      {
-        "key": "fklqu2",
-        "front": "Tu devrais te souvenir → à l'impératif"
-      },
-      {
-        "key": "1vo0n44",
-        "front": "Tu devrais t'habiller → à l'impératif"
-      },
-      {
-        "key": "tvw36f",
-        "front": "Tu devrais t'asseoir → à l'impératif"
-      },
-      {
-        "key": "6nrkjb",
-        "front": "Vous devriez vous taire → à l'impératif"
-      },
-      {
-        "key": "912red",
-        "front": "Tu devrais l'acheter → à l'impératif"
-      },
-      {
-        "key": "1ga35wj",
-        "front": "Vous devriez lui dire → à l'impératif"
-      },
-      {
-        "key": "o13pv1",
-        "front": "Tu devrais en prendre plus → à l'impératif"
-      },
-      {
-        "key": "1yh5z97",
-        "front": "Tu devrais y réfléchir → à l'impératif"
-      },
-      {
-        "key": "lok0ny",
-        "front": "Vous devriez y aller → à l'impératif"
-      },
-      {
-        "key": "1w2t5n0",
-        "front": "Tu devrais leur envoyer un mail → à l'impératif"
-      },
-      {
-        "key": "1yk26q",
-        "front": "Vous devriez le lire → à l'impératif"
-      },
-      {
-        "key": "ezbi2d",
-        "front": "Tu devrais m'en dire plus → à l'impératif"
-      },
-      {
-        "key": "1mk8mfj",
-        "front": "Tu devrais y aller → à l'impératif"
-      },
-      {
-        "key": "10t9rk4",
-        "front": "Tu devrais en profiter → à l'impératif"
-      },
-      {
-        "key": "1xz45qm",
-        "front": "Tu devrais lui en offrir un → à l'impératif"
-      },
-      {
-        "key": "801v0v",
-        "front": "Tu devrais me le donner → à l'impératif"
-      },
-      {
-        "key": "1t92oyd",
-        "front": "Tu devrais te les couper plus courts → à l'impératif"
-      },
-      {
-        "key": "1rufvtf",
-        "front": "Tu devrais me le rappeler plus tard → à l'impératif"
-      },
-      {
-        "key": "716nw5",
-        "front": "Vous devriez vous en occuper maintenant → à l'impératif"
-      },
-      {
-        "key": "nyqkwk",
-        "front": "Vous devriez le lui dire → à l'impératif"
       },
       {
         "key": "12pkqrd",
@@ -422,16 +222,164 @@
         "front": "Donne-les-moi"
       },
       {
-        "key": "i8voth",
-        "front": "Tu devrais y retourner → à l'impératif"
+        "key": "mi01kq",
+        "front": "Aide ta sœur"
       },
       {
-        "key": "1iph4js",
-        "front": "Tu devrais en regarder un → à l'impératif"
+        "key": "r7575",
+        "front": "Prends une douche"
       },
       {
-        "key": "9fhnak",
-        "front": "Tu devrais y penser → à l'impératif"
+        "key": "by1c6f",
+        "front": "Pars à l'heure"
+      },
+      {
+        "key": "78pz1e",
+        "front": "Tenez la porte"
+      },
+      {
+        "key": "1mhgqbt",
+        "front": "Sortez de la maison"
+      },
+      {
+        "key": "ly1ll1",
+        "front": "Sois prudent"
+      },
+      {
+        "key": "1wsasyb",
+        "front": "N'aide pas ta sœur"
+      },
+      {
+        "key": "bc5w7d",
+        "front": "Ne prends pas de douche"
+      },
+      {
+        "key": "17mqzwf",
+        "front": "N'allez pas à la banque"
+      },
+      {
+        "key": "1nfwhox",
+        "front": "Regarde-moi"
+      },
+      {
+        "key": "rue5d4",
+        "front": "Réfléchis-y"
+      },
+      {
+        "key": "lrb4c0",
+        "front": "Achète-le"
+      },
+      {
+        "key": "130bct2",
+        "front": "Donnez-lui le stylo"
+      },
+      {
+        "key": "1vyqzbl",
+        "front": "Prends-en"
+      },
+      {
+        "key": "17z21zq",
+        "front": "Attendez-nous"
+      },
+      {
+        "key": "nup3yc",
+        "front": "Parlons-en"
+      },
+      {
+        "key": "1882gid",
+        "front": "Dites-lui"
+      },
+      {
+        "key": "bmxvh2",
+        "front": "Envoie-leur un mail"
+      },
+      {
+        "key": "jalv6y",
+        "front": "Lisez-le"
+      },
+      {
+        "key": "2k899w",
+        "front": "N'y réfléchis pas"
+      },
+      {
+        "key": "17oaik",
+        "front": "Ne l'achète pas"
+      },
+      {
+        "key": "dk8oyu",
+        "front": "Ne lui donne pas le stylo"
+      },
+      {
+        "key": "iorhi5",
+        "front": "N'en prends pas"
+      },
+      {
+        "key": "hiti1s",
+        "front": "Ne nous attendez pas"
+      },
+      {
+        "key": "nl4euo",
+        "front": "N'en parlons plus"
+      },
+      {
+        "key": "cldcjh",
+        "front": "Dis-m'en plus"
+      },
+      {
+        "key": "xktxch",
+        "front": "Offre-lui-en un"
+      },
+      {
+        "key": "1ey3rpl",
+        "front": "Donne-le-moi"
+      },
+      {
+        "key": "b2cp7r",
+        "front": "Occupez-vous-en maintenant"
+      },
+      {
+        "key": "3yqrhx",
+        "front": "Vas-y"
+      },
+      {
+        "key": "1e2xqs2",
+        "front": "Retournes-y"
+      },
+      {
+        "key": "739lh1",
+        "front": "Regardes-en un"
+      },
+      {
+        "key": "1f1d0m1",
+        "front": "Penses-y"
+      },
+      {
+        "key": "17qym1m",
+        "front": "Réveille-toi"
+      },
+      {
+        "key": "1utyz7z",
+        "front": "Habille-toi"
+      },
+      {
+        "key": "9xuzoq",
+        "front": "Assieds-toi"
+      },
+      {
+        "key": "1aig0kk",
+        "front": "Ne te lève pas"
+      },
+      {
+        "key": "1sx1u0x",
+        "front": "Ne t'habille pas comme ça"
+      },
+      {
+        "key": "7bcc8s",
+        "front": "Ne nous battons pas"
+      },
+      {
+        "key": "1nbxo37",
+        "front": "Ne vous battez pas"
       }
     ],
     "adverbes": [
@@ -22856,6 +22804,220 @@
       {
         "key": "19d4b2j",
         "front": "Si j'étais parti à l'heure → en réalité"
+      }
+    ],
+    "imperatif": [
+      {
+        "key": "1sk28ev",
+        "front": "Tu me regardes → à l'impératif"
+      },
+      {
+        "key": "1i9nnmy",
+        "front": "Tu me dis → à l'impératif"
+      },
+      {
+        "key": "1qbsz2",
+        "front": "Tu y réfléchis → à l'impératif"
+      },
+      {
+        "key": "o5fxu3",
+        "front": "Tu l'achètes → à l'impératif"
+      },
+      {
+        "key": "y1ss4",
+        "front": "Vous lui donnez → à l'impératif"
+      },
+      {
+        "key": "18tbfx3",
+        "front": "Tu en prends → à l'impératif"
+      },
+      {
+        "key": "19b08qo",
+        "front": "Vous nous attendez → à l'impératif"
+      },
+      {
+        "key": "h0kzmu",
+        "front": "Nous en parlons → à l'impératif"
+      },
+      {
+        "key": "1t8m6or",
+        "front": "Regarde-moi → au négatif"
+      },
+      {
+        "key": "1qyi9wh",
+        "front": "Dis-moi → au négatif"
+      },
+      {
+        "key": "zagl3m",
+        "front": "Réfléchis-y → au négatif"
+      },
+      {
+        "key": "17odxi2",
+        "front": "Achète-le → au négatif"
+      },
+      {
+        "key": "1owoql6",
+        "front": "Donne-lui → au négatif"
+      },
+      {
+        "key": "cn687v",
+        "front": "Prends-en → au négatif"
+      },
+      {
+        "key": "1b2u7pc",
+        "front": "Attendez-nous → au négatif"
+      },
+      {
+        "key": "1lxm3fy",
+        "front": "Parlons-en → au négatif"
+      },
+      {
+        "key": "1hilqaf",
+        "front": "Lève-toi → au négatif"
+      },
+      {
+        "key": "xhu1ib",
+        "front": "Amuse-toi → au négatif"
+      },
+      {
+        "key": "1641o9d",
+        "front": "Souvenons-nous → au négatif"
+      },
+      {
+        "key": "13p5aab",
+        "front": "Battez-vous → au négatif"
+      },
+      {
+        "key": "nog8vh",
+        "front": "Tu devrais aider ta sœur → à l'impératif"
+      },
+      {
+        "key": "12kk15i",
+        "front": "Tu devrais prendre une douche → à l'impératif"
+      },
+      {
+        "key": "9tsc90",
+        "front": "Tu devrais partir à l'heure → à l'impératif"
+      },
+      {
+        "key": "iglfxq",
+        "front": "Vous devriez tenir la porte → à l'impératif"
+      },
+      {
+        "key": "18olu8l",
+        "front": "Vous devriez sortir de la maison → à l'impératif"
+      },
+      {
+        "key": "1glf5no",
+        "front": "Aide ta sœur → au négatif"
+      },
+      {
+        "key": "10g8xjv",
+        "front": "Prends une douche → au négatif"
+      },
+      {
+        "key": "114oa1b",
+        "front": "Sois prudent → au négatif"
+      },
+      {
+        "key": "1febypc",
+        "front": "Allez à la banque → au négatif"
+      },
+      {
+        "key": "grjprh",
+        "front": "Tu devrais te réveiller → à l'impératif"
+      },
+      {
+        "key": "fklqu2",
+        "front": "Tu devrais te souvenir → à l'impératif"
+      },
+      {
+        "key": "1vo0n44",
+        "front": "Tu devrais t'habiller → à l'impératif"
+      },
+      {
+        "key": "tvw36f",
+        "front": "Tu devrais t'asseoir → à l'impératif"
+      },
+      {
+        "key": "6nrkjb",
+        "front": "Vous devriez vous taire → à l'impératif"
+      },
+      {
+        "key": "912red",
+        "front": "Tu devrais l'acheter → à l'impératif"
+      },
+      {
+        "key": "1ga35wj",
+        "front": "Vous devriez lui dire → à l'impératif"
+      },
+      {
+        "key": "o13pv1",
+        "front": "Tu devrais en prendre plus → à l'impératif"
+      },
+      {
+        "key": "1yh5z97",
+        "front": "Tu devrais y réfléchir → à l'impératif"
+      },
+      {
+        "key": "lok0ny",
+        "front": "Vous devriez y aller → à l'impératif"
+      },
+      {
+        "key": "1w2t5n0",
+        "front": "Tu devrais leur envoyer un mail → à l'impératif"
+      },
+      {
+        "key": "1yk26q",
+        "front": "Vous devriez le lire → à l'impératif"
+      },
+      {
+        "key": "ezbi2d",
+        "front": "Tu devrais m'en dire plus → à l'impératif"
+      },
+      {
+        "key": "1mk8mfj",
+        "front": "Tu devrais y aller → à l'impératif"
+      },
+      {
+        "key": "10t9rk4",
+        "front": "Tu devrais en profiter → à l'impératif"
+      },
+      {
+        "key": "1xz45qm",
+        "front": "Tu devrais lui en offrir un → à l'impératif"
+      },
+      {
+        "key": "801v0v",
+        "front": "Tu devrais me le donner → à l'impératif"
+      },
+      {
+        "key": "1t92oyd",
+        "front": "Tu devrais te les couper plus courts → à l'impératif"
+      },
+      {
+        "key": "1rufvtf",
+        "front": "Tu devrais me le rappeler plus tard → à l'impératif"
+      },
+      {
+        "key": "716nw5",
+        "front": "Vous devriez vous en occuper maintenant → à l'impératif"
+      },
+      {
+        "key": "nyqkwk",
+        "front": "Vous devriez le lui dire → à l'impératif"
+      },
+      {
+        "key": "i8voth",
+        "front": "Tu devrais y retourner → à l'impératif"
+      },
+      {
+        "key": "1iph4js",
+        "front": "Tu devrais en regarder un → à l'impératif"
+      },
+      {
+        "key": "9fhnak",
+        "front": "Tu devrais y penser → à l'impératif"
       }
     ]
   }

@@ -99,6 +99,45 @@ ck("celle for celles, and celles for celle (owner, 2026-12-26)",
   }
   ck("  and the wrong tense after si, or after it, is Wrong", !passed.length, passed.join(" | "));
 }
+{
+  // L'impératif (owner, 2026-12-28): every listed answer is Right both ways,
+  // with the pronouns exact and in order, and a pronoun out of order, a
+  // missing -s or another verb form is Wrong.
+  const { LESSON } = await import("../../src/data/lessons/imperatif.js");
+  const markP = (c, typed, alts) => {
+    const { lang, options } = cardOptions(c, { course: "fr", exactPronouns: LESSON.exactPronouns });
+    return keyCard({ typed, lang, correct: c.shownDir === "fr" ? c.b : c.f, options, alts }).verdict;
+  };
+  const missed = [];
+  for (const [f, b, cat] of LESSON.cards) {
+    if (cat === "G") continue;
+    const { fr: alsoFr = [], en: alsoEn = [] } = LESSON.alsoRight[f] || {};
+    for (const t of [f, ...alsoFr]) if (markP(fr(f, b), t, alsoFr) !== "right") missed.push(t);
+    for (const t of [b, ...alsoEn]) if (markP(en(b, f, "fr"), t, alsoEn) !== "right") missed.push(t);
+  }
+  ck("L'impératif: every listed answer is Right", !missed.length, missed.join(" | "));
+  const WRONG = {
+    "Donne-le-moi": ["Donne-moi-le", "Donne-le-lui"],
+    "Dis-m'en plus": ["Dis-moi-en plus", "Dis-en-moi plus"],
+    "Offre-lui-en un": ["Offre-en-lui un", "Offre-lui un"],
+    "Vas-y": ["Va-y"],
+    "Penses-y": ["Pense-y"],
+    "Regardes-en un": ["Regarde-en un"],
+    "Donnez-lui le stylo": ["Donnez-leur le stylo", "Donnez-le le stylo"],
+    "Ne lui donne pas le stylo": ["Ne leur donne pas le stylo"],
+    "Ne prends pas de douche": ["Ne prends pas une douche"],
+    "Prends une douche": ["Prend une douche"],
+    "Ne te lève pas": ["Ne te lèves pas"],
+    "Sois prudent": ["Soit prudent"],
+  };
+  const passed = [];
+  for (const [f, typed] of Object.entries(WRONG)) {
+    const c = LESSON.cards.find((x) => x[0] === f);
+    const alts = LESSON.alsoRight[f]?.fr || [];
+    for (const t of typed) if (markP(fr(f, c[1]), t, alts) !== "wrong") passed.push(t);
+  }
+  ck("  and a pronoun out of order, a missing -s or another verb form is Wrong", !passed.length, passed.join(" | "));
+}
 ck("a word left out: 'no sé manejar' without its no", why(es("no sé manejar"), "sé manejar", "missing_or_added") && why(en("I can't go"), "I can go", "missing_or_added"));
 ck("near none of the card's answers: Wrong at once", mark(es("atrasado", "late"), "tarde").rule === "meaning");
 

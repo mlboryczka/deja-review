@@ -2740,7 +2740,7 @@ the same for every student. Lessons are in `src/data/lessons/`, and `LESSONS`
 in `index.js` is the catalogue. There are thirty-four lessons.
 
 - Thirteen are topic lessons from Laura Caufour's LFL METHOD sheets:
-  L'impératif (108 cards), Le gérondif (41 cards), Le plus-que-parfait
+  L'impératif (95 cards), Le gérondif (41 cards), Le plus-que-parfait
   (49 cards), La voie passive (29 cards), Les pronoms relatifs (40 cards),
   Le subjonctif présent (52 cards), Le subjonctif passé (35 cards),
   La condition (35 cards), Communication (48 cards), Les démonstratifs
@@ -2985,6 +2985,14 @@ be narrowed to My cahier (owner, 2026-10-04; `src/lib/lessonChoice.js`).
   `cher → Une victoire ___ acquise` is answered *chèrement*.
 - Two answers deliberately differ from Laura's sheet: *Donnez-lui*, where the
   sheet has *Donne-lui*, and *Ne prends pas de douche*.
+- **L'impératif was rebuilt on 2026-12-28** (owner: "Yes, replace the 53"),
+  the way Les pronoms was. Its 53 cards that asked for a sentence rewritten
+  in the imperative or the negative ("Tu me regardes → à l'impératif")
+  became 40 full sentences asked both ways, most of them hers, and 13 were
+  dropped as repeats of another card. Its 28 phrase cards stay with one
+  English translation each, and its 27 verb-form drills stay. The lesson
+  marks pronouns exactly and in order (`exactPronouns`). Its sentence cards
+  have no arrow: they are two-way phrase cards.
 
 ### Adjectif ou adverbe ?
 
