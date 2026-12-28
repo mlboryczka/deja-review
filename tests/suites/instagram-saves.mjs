@@ -84,6 +84,17 @@ console.log("\n  reading the export");
      labels[1].caption === "Verlan 101" && labels[1].owner === null);
   ck("a link written in a caption is not a saved post", !labels.some((l) => l.code === "Dzzzzz99999"));
   ck("the newer list is read the same when it sits under a name of its own", parseExport({ saved_posts: LABELS }).length === 2);
+  // The shape of the export Instagram sent on 2026-12-28: the owner sits under
+  // "title", and a post can carry an empty Caption before the real one.
+  const sent = parseExport([{ timestamp: 1798432492, media: [], label_values: [
+    { label: "URL", value: "https://www.instagram.com/reel/Djjjjj12345/", href: "https://www.instagram.com/reel/Djjjjj12345/" },
+    { label: "Caption", value: "" }, { label: "Caption", value: "NOOB FRENCH vs PRO FRENCH" }, { label: "Title", value: "" },
+    { dict: [{ dict: [{ label: "Name", value: "learnfrench" }], title: "" }], title: "Hashtags" },
+    { dict: [{ dict: [{ label: "URL", value: "" }, { label: "Name", value: "Prof" }, { label: "Username", value: "prof.de.francais" }], title: "" }], title: "Owner" },
+    { dict: [], title: "Brand partner" },
+  ] }]);
+  ck("the list Instagram sends to Google Drive gives who posted each post, and its caption when an empty one comes first",
+     sent.length === 1 && sent[0].owner === "prof.de.francais" && sent[0].caption === "NOOB FRENCH vs PRO FRENCH");
   const cols = parseExport(COLLECTIONS);
   ck("saved_collections.json says which collection each post is in",
      cols.length === 2 && cols.find((c) => c.code === "Dddddd44444").collections[0] === "Français" &&

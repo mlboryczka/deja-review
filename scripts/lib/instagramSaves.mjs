@@ -79,7 +79,7 @@ const when = (stamp) => {
 //         string_map_data: { "Saved on": { href, timestamp } } } ] }
 //   saved_posts.json, the newer way, a list of
 //     { timestamp, label_values: [ { label: "URL", value, href },
-//         { label: "Owner", dict: [ { dict: [ { label: "Username", value } ] } ] },
+//         { title: "Owner", dict: [ { dict: [ { label: "Username", value } ] } ] },
 //         { label: "Caption", value } ] }
 //   saved_collections.json:
 //     { saved_saved_collections: [ { title: "Collection",
@@ -92,7 +92,12 @@ const when = (stamp) => {
 // some other way gives every post link found anywhere in it, with nothing
 // known about each but the link.
 
-const labelled = (values, name) => (Array.isArray(values) ? values : []).find((v) => v && v.label === name);
+// Instagram names a plain value with "label" and a nested one, such as the
+// post's owner, with "title". A post can carry the same name twice, the
+// first one empty.
+const allLabelled = (values, name) => (Array.isArray(values) ? values : []).filter((v) => v && (v.label === name || v.title === name));
+const labelled = (values, name) => allLabelled(values, name)[0];
+const firstText = (values, name) => allLabelled(values, name).map((v) => v.value).find((t) => typeof t === "string" && t.trim());
 
 function deepLabel(node, name, depth = 0) {
   if (!node || typeof node !== "object" || depth > 6) return null;
@@ -139,7 +144,7 @@ export function parseExport(data) {
       if (!post) continue;
       put({
         ...post, owner: deepLabel(labelled(e.label_values, "Owner"), "Username"),
-        caption: labelled(e.label_values, "Caption")?.value, savedAt: when(e.timestamp),
+        caption: firstText(e.label_values, "Caption"), savedAt: when(e.timestamp),
       });
     }
   }
