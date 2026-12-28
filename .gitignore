@@ -15,3 +15,7 @@ shot-*.png
 # Row backups written by maintenance scripts before they change data. They
 # hold other users' cards, so they never go in git.
 backups/
+
+# What the weekly Instagram reader remembers (scripts/instagram-saves.mjs):
+# the owner's saved posts and the pictures taken of them. Never in git.
+.claude/instagram-saves/

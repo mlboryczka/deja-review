@@ -161,16 +161,19 @@ function shuffleInPlace(arr, rng = Math.random) {
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-// A card the student added themselves, from the tutor chat ("tutor-chat") or
+// A card the student added themselves, from the tutor chat ("tutor-chat"),
 // with "Add to my cards" under a podcast passage ("podcast:<episode id>",
-// 2026-10-09). Neither came up in a class, so neither has class dates, and
+// 2026-10-09), or by approving a card proposed from an Instagram video they
+// saved ("instagram:<the post's code>", 2026-12-27, scripts/instagram-saves.mjs).
+// None came up in a class, so none has class dates, and
 // they are treated alike everywhere the app asks: dated by the day they were
 // added (classDaysOf below, and so Stats' areas), left alone by "Replace my
 // existing deck" (lib/replaceDeck.js), and given no uncertain class dates by
 // the Flashcards check's new-card order (lib/statusChecks.js). One test, so a
-// third way of adding a card can't be missed in one of those places.
+// fourth way of adding a card can't be missed in one of those places.
 export const addedByStudent = (card) =>
-  card?.source === "tutor-chat" || (typeof card?.source === "string" && card.source.startsWith("podcast:"));
+  card?.source === "tutor-chat" ||
+  (typeof card?.source === "string" && (card.source.startsWith("podcast:") || card.source.startsWith("instagram:")));
 
 // The classes a card came up in, as YYYY-MM-DD strings.
 //

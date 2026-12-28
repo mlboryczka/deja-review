@@ -182,6 +182,9 @@ console.log("\n  cards added from a podcast passage are dated the same way");
      addedByStudent(podcastYesterday) && addedByStudent(tutorYesterday) && !addedByStudent(newCard({ source: "cahier-upload" })) &&
      !addedByStudent(newCard({ source: "lesson:imperatif#k" })) && !addedByStudent(newCard({ source: "archived:podcast:x" })) &&
      !addedByStudent(null));
+  ck("a card approved from a saved Instagram video counts as added by the student too, and is dated by the day it was added",
+     addedByStudent(newCard({ source: "instagram:Dx1yZ_abc" })) && !addedByStudent(newCard({ source: "archived:instagram:Dx1yZ_abc" })) &&
+     classDaysOf(newCard({ source: "instagram:Dx1yZ_abc", dates: [], created_at: new Date(NOW - DAY).toISOString() }))[0] === localISODate(new Date(NOW - DAY)));
   ck("its class day is the local day it was added, the same as a tutor card's",
      classDaysOf(podcastYesterday)[0] === localISODate(new Date(NOW - DAY)) &&
      JSON.stringify(classDaysOf(podcastYesterday)) === JSON.stringify(classDaysOf(tutorYesterday)),
