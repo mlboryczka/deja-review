@@ -209,6 +209,46 @@ ck("celle for celles, and celles for celle (owner, 2026-12-26)",
   }
   ck("  and the wrong ending, auxiliary, tense, pronoun or dessus is Wrong", !passed.length, passed.join(" | "));
 }
+{
+  // Les pronoms relatifs (owner, 2026-12-29): every listed answer is Right
+  // both ways, and the wrong relative pronoun is Wrong, not left to Claude
+  // (qui, que, quoi and dont count as pronouns since that day).
+  const { LESSON } = await import("../../src/data/lessons/pronomsrelatifs.js");
+  const markP = (c, typed, alts) => {
+    const { lang, options } = cardOptions(c, { course: "fr", exactPronouns: LESSON.exactPronouns });
+    return keyCard({ typed, lang, correct: c.shownDir === "fr" ? c.b : c.f, options, alts }).verdict;
+  };
+  const missed = [];
+  for (const [f, b, cat] of LESSON.cards) {
+    if (cat !== "E") continue;
+    const { fr: alsoFr = [], en: alsoEn = [] } = LESSON.alsoRight[f] || {};
+    for (const t of [f, ...alsoFr]) if (markP(fr(f, b), t, alsoFr) !== "right") missed.push(t);
+    for (const t of [b, ...alsoEn]) if (markP(en(b, f, "fr"), t, alsoEn) !== "right") missed.push(t);
+  }
+  ck("Les pronoms relatifs: every listed answer is Right", !missed.length, missed.join(" | "));
+  const WRONG = {
+    "C'est l'homme que j'aime": ["C'est l'homme qui j'aime", "C'est l'homme j'aime"],
+    "C'est l'homme qui m'aime": ["C'est l'homme que m'aime", "C'est l'homme qu'm'aime"],
+    "Au cinéma, j'ai vu un film que j'ai adoré": ["Au cinéma, j'ai vu un film qui j'ai adoré"],
+    "Mon frère a pris l'argent qui était dans le tiroir": ["Mon frère a pris l'argent qu'était dans le tiroir"],
+    "C'est l'année où je suis né": ["C'est l'année que je suis né", "C'est l'année quand je suis né"],
+    "C'est la voiture dont j'ai besoin": ["C'est la voiture que j'ai besoin"],
+    "Le bateau dont je rêve est très cher": ["Le bateau que je rêve est très cher"],
+    "C'est le petit garçon dont la mère travaille pour L'Oréal": ["C'est le petit garçon qui la mère travaille pour L'Oréal"],
+    "Je ne comprends pas ce que tu veux dire": ["Je ne comprends pas ce qui tu veux dire", "Je ne comprends pas quoi tu veux dire"],
+    "Ce qui me manque le plus, c'est le fromage !": ["Ce que me manque le plus, c'est le fromage !"],
+    "C'est ce qui m'a fait peur": ["C'est ce que m'a fait peur"],
+    "Je suis tout le temps fatigué, je ne sais pas quoi faire": ["Je suis tout le temps fatigué, je ne sais pas ce que faire"],
+    "Je ne comprends pas ce dont il parle": ["Je ne comprends pas ce qu'il parle", "Je ne comprends pas ce que il parle"],
+  };
+  const passed = [];
+  for (const [f, typed] of Object.entries(WRONG)) {
+    const c = LESSON.cards.find((x) => x[0] === f);
+    const alts = LESSON.alsoRight[f]?.fr || [];
+    for (const t of typed) if (markP(fr(f, c[1]), t, alts) !== "wrong") passed.push(t);
+  }
+  ck("  and qui for que, ce que for ce qui, que for dont or où is Wrong", !passed.length, passed.join(" | "));
+}
 ck("a word left out: 'no sé manejar' without its no", why(es("no sé manejar"), "sé manejar", "missing_or_added") && why(en("I can't go"), "I can go", "missing_or_added"));
 ck("near none of the card's answers: Wrong at once", mark(es("atrasado", "late"), "tarde").rule === "meaning");
 

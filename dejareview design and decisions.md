@@ -3119,6 +3119,19 @@ drafts are in `.claude/topic-lessons-draft/`.
   it. Its 11 sentence cards stay with one English translation each and no
   "(with on)" or "(with se faire)" hint, since the other form now counts. It
   still has 29 cards, all of them sentences.
+- **Les pronoms relatifs was rebuilt on 2026-12-29** (owner: "Yes, replace
+  the 27"), the same way. Its 27 gap cards, each asking for qui, que, où,
+  dont, ce qui, ce que, quoi or ce dont, became 27 of her full sentences,
+  with her own English from ex. 3, 5 and 7 where she has one, and none was
+  dropped. Its 13 sentence cards stay with one English translation each and
+  no "(said by a man)" hint, since née and arrivée now count. It still has
+  40 cards, all of them sentences. The lesson sets `exactPronouns`, and since
+  that day qui, que (qu'), quoi and dont are among the pronouns that must
+  match (`src/lib/answerMatch.js`). Before, "C'est l'homme qui j'aime" for
+  "… que j'aime" went to Claude as a near miss, so a student with no Claude
+  account got Almost for the lesson's main mistake: 18 of 211 wrong answers
+  tried. The change also covers the 19 sentence cards with one of those
+  words in the other lessons that set `exactPronouns`.
 
 Le subjonctif présent, Le subjonctif passé, La condition and Communication
 followed on 2026-11-15. The owner's Daily Review page said to build the

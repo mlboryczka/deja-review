@@ -240,14 +240,16 @@ function isSlipOf(t, w, exactWords) {
 // `exactPronouns`, such as Les pronoms; owner, 2026-12-15) must be the
 // answer's, all of them and in its order. The typo tolerance passed "Je les
 // connais bien" for "Je la connais bien": 268 of 293 wrong-pronoun answers
-// tried. A slip in any other word is still close enough.
+// tried. A slip in any other word is still close enough. Since 2026-12-29
+// the relative pronouns qui, que (qu'), quoi and dont count too (Les pronoms
+// relatifs): "C'est l'homme qui j'aime" is Wrong for "que j'aime".
 const PRONOUNS = {
-  fr: new Set("je tu il elle on nous vous ils elles me te se le la l les lui leur y en ca cela moi toi eux".split(" ")),
+  fr: new Set("je tu il elle on nous vous ils elles me te se le la l les lui leur y en ca cela moi toi eux qui que quoi dont".split(" ")),
   en: new Set("i you he she it we they me him her us them".split(" ")),
 };
 // "J'en ai" and "je en ai" have the same pronouns; which of le and la an l'
 // stands for is the card's own question, so l' is kept apart from both.
-const ELIDED = { j: "je", m: "me", t: "te", s: "se" };
+const ELIDED = { j: "je", m: "me", t: "te", s: "se", qu: "que" };
 function pronounsOf(text, lang, answer = "") {
   const words = (x) => withoutAccents(keepPunctuated(x)).split(/[^a-z0-9']+/).filter(Boolean);
   // "jen parle" typed for "j'en parle": its apostrophe is forgiven, as ever.
