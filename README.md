@@ -118,7 +118,9 @@ was well remembered.
 ### 5. The most common words come first
 
 A student's new cards from older classes come with the most common words
-first. So a student learns first the words they are most likely to hear.
+first. So a student learns first the words they are most likely to hear. On the
+owner's test app, 30 of the 50 cards in a set are recent ones instead: from the
+last month's classes, or added in that month.
 
 ### 6. Typos are forgiven, and real mistakes are marked wrong
 

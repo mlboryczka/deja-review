@@ -47,7 +47,7 @@ import { buildHistories, replayHistory, fittingSequences, studyDayNumber } from 
 import { STARTING_WEIGHTS, targetOf, usableWeights, settingsKind, fitDue, FIRST_FIT, REFIT_ANSWERS, REFIT_DAYS } from "./fsrsSettings.js";
 import { sideOf, isTwoWay, directionsOf, otherDirection } from "./directions.js";
 import { askedOnce } from "./sharedEnglish.js";
-import { classDaysOf, addedByStudent, classNewPlaces } from "./sessionQueue.js";
+import { classDaysOf, addedByStudent } from "./sessionQueue.js";
 import { lessonIdOf } from "./lessonSource.js";
 import { classifyCard } from "./cardTypes.js";
 import { isArchived } from "./archive.js";
@@ -60,7 +60,8 @@ import { fsrs, forgetting_curve, get_fuzz_range, createEmptyCard } from "ts-fsrs
 export const CHECKS_START = "2026-09-27";
 
 const DAY = 86400000;
-const RECENT_DAYS = 14; // sessionQueue's "recent class"
+// What a set called recent before its places for recent cards (below).
+const RECENT_DAYS = 14;
 const EXAMPLES = 6;
 const MAX_INTERVAL = 3650;
 
@@ -613,7 +614,80 @@ function candidateItems(idx, deal, at, course = "fr") {
   return {
     items: shared.size ? items.filter((x) => x.dir !== "en" || !shared.has(x.card.row_id)) : items,
     lessonMode: lessonFilter !== "all",
+    // Their English side may have been due, which `items` doesn't say.
+    shared,
   };
+}
+
+// ── The places for recent cards (2026-12-30, the owner; test app first) ───
+// 30 of a set of 50 are kept for recent cards, at least 10 of them never
+// asked, in both languages (lib/sessionQueue.js recentPlaces). The rules are
+// written out again here, as the order's are. A set is held to them when any
+// of its cards is marked as in one of those places (`rec`), and every set is
+// from the first full day the test app keeps them; when this reaches the
+// students' app, move the day to the one it does.
+export const RECENT_PLACES_FROM = "2026-12-31";
+const PLACES_DAYS = 30;
+const PLACES_KEPT_SINCE = "2026-11-30";
+const placesOf = (size) => ({ recent: Math.round(size * 0.6), fresh: Math.round(size * 0.2) });
+const hasPlaces = (idx, ctx, d) =>
+  [...(d.items || []), ...(d.kept || [])].some((x) => x.rec) ||
+  dayNo(ms(d.dealt_at), idx.tzOf(d)) >= labelNo(ctx.rulesFrom.recentPlaces);
+
+// The size of the set a deal belongs to. The rest of a set dealt again
+// (`kept`) says nothing of the set's repeats, so its size is the smallest the
+// student can choose that holds what is on record, or the one it was dealt at.
+const SET_SIZES = [20, 30, 50, 100];
+function setSizeOf(idx, d) {
+  if (d.kind === "new" && d.slots > 0) return d.slots;
+  const n = (d.items || []).length + (d.kept || []).length;
+  const holds = SET_SIZES.find((x) => x >= n) ?? n;
+  const at = ms(d.dealt_at);
+  const first = idx.sets.filter((x) => x.kind === "new" && x.scope === d.scope && ms(x.dealt_at) <= at).pop();
+  return Math.max(holds, first?.slots ?? 0);
+}
+
+// What the app knew of a card's class dates when it dealt a set. A date after
+// the set's day it can't have (notes come after the class); one whose notes had
+// arrived it had; any other is uncertain, and nothing that hangs on it is
+// judged (2026-10-04: sets dealt before a class's notes arrived were faulted
+// for not putting that class first).
+const dateKnown = (idx, iso, at, tz) => labelNo(iso) > dayNo(at, tz) ? "no" : idx.classArrived.get(iso) <= at ? "yes" : "maybe";
+// A card whose class dates may have changed since the set was dealt (a repeat
+// put away into it, datesMoved) can't be placed as it stood then.
+const datesChanged = (idx, card, at) => (idx.datesMoved.get(card.row_id) || []).some((m) => m.at > at && card.dates.some((x) => m.dates.has(x)));
+
+// How a card stood when a set was dealt: `asked` either way round, and
+// `mastered`: every way round it is asked, its last answer put the next one at
+// least 21 days later. Null when the record doesn't say.
+function stoodAt(idx, card, at) {
+  const ways = directionsOf(card).map((dir) => ({ dir, s: stateAt(idx, card.row_id, dir, at) }));
+  if (ways.some(({ s }) => !s.known)) return null;
+  const gap = ({ dir, s }) => {
+    const side = sideOf(card, dir);
+    return s.last ? ms(s.last.due_after) - ms(s.last.answered_at) : ms(side.next_due_at) - ms(side.last_review);
+  };
+  return { asked: ways.some(({ s }) => !s.isNew), mastered: ways.every((w) => !w.s.isNew && gap(w) >= 21 * DAY) };
+}
+
+// Whether a card was one of the recent ones when a set was dealt: true, false,
+// or null when the record can't say. Mastered ones are among the older cards.
+function recentThen(idx, card, at, tz) {
+  if (lessonIdOf(card)) return false;
+  const today = dayNo(at, tz);
+  const days = classDaysOf(card, (t) => dayIso(dayNo(t.getTime(), tz)));
+  const own = addedByStudent(card);
+  const latest = (...kinds) => days.filter((x) => (own ? kinds.includes("yes") : kinds.includes(dateKnown(idx, x, at, tz)))).sort().pop() ?? "";
+  const stood = stoodAt(idx, card, at);
+  const recent = (day) => {
+    if (!day) return false;
+    if (day < PLACES_KEPT_SINCE && day < dayIso(today - PLACES_DAYS)) return false;
+    if (!stood) return null;
+    return !stood.mastered && (day >= dayIso(today - PLACES_DAYS) || stood.asked);
+  };
+  const sure = recent(latest("yes"));
+  if (sure === null || (!own && datesChanged(idx, card, at))) return null;
+  return sure === recent(latest("yes", "maybe")) ? sure : null;
 }
 
 function checkDueFirst(idx, ctx) {
@@ -632,12 +706,13 @@ function checkDueFirst(idx, ctx) {
     const today = dayNo(at, tz);
     const inSet = new Set([...(d.items || []), ...(d.kept || [])].map((x) => keyOf(x.c, x.d)));
     const cardsInSet = new Set([...(d.items || []), ...(d.kept || [])].map((x) => x.c));
-    // A place kept for a new card from a recent class comes before the due
-    // cards by design (sessionQueue's classNew, 2026-12-08): 20% of the set.
-    const dealtNew = (d.items || []).filter((x) => x.b === "new" && !x.cls);
+    const { items, lessonMode, shared } = candidateItems(idx, d, at, ctx.course);
+    const withPlaces = hasPlaces(idx, ctx, d) && !lessonMode;
+    // A new card in a place kept for recent ones comes before the due cards by
+    // design; so did one in the 10 places Spanish sets kept for new cards from
+    // recent classes from 2026-12-08 to 2026-12-30 (`cls`): 20% of the set.
+    const dealtNew = (d.items || []).filter((x) => x.b === "new" && !x.cls && !x.rec);
     const keptForClass = [...(d.items || []), ...(d.kept || [])].filter((x) => x.cls);
-    const dealtReviews = (d.items || []).filter((x) => x.b === "review");
-    const { items } = candidateItems(idx, d, at, ctx.course);
     const leftDue = [];
     for (const it of items) {
       if (inSet.has(keyOf(it.id, it.dir))) continue;
@@ -654,28 +729,66 @@ function checkDueFirst(idx, ctx) {
       badSets.add(d.id);
       bad.push(`The set dealt ${when(at, tz)} took ${plural(dealtNew.length, "new card")} while ${leftDue.length === 1 ? "1 due card was" : plural(leftDue.length, "due card") + " were"} left out: ${names}${leftDue.length > 3 ? "…" : ""}.`);
     }
-    const setSize = (d.items || []).length + (d.kept || []).length;
-    if (leftDue.length && keptForClass.length > classNewPlaces(setSize)) {
+    const setSize = setSizeOf(idx, d);
+    const classPlaces = Math.round(setSize * 0.2);
+    if (leftDue.length && keptForClass.length > classPlaces) {
       badSets.add(d.id);
-      bad.push(`The set dealt ${when(at, tz)} kept ${plural(keptForClass.length, "place")} for new cards from recent classes while due cards were left out, where a set of ${setSize} keeps ${classNewPlaces(setSize)}.`);
+      bad.push(`The set dealt ${when(at, tz)} kept ${plural(keptForClass.length, "place")} for new cards from recent classes while due cards were left out, where a set of ${setSize} keeps ${classPlaces}.`);
     }
-    if (dealtReviews.length) {
-      const missedOut = leftDue.filter((x) => x.missed);
+    // Within the older cards, and within the recent ones, the cards missed
+    // last time come first, then the most overdue.
+    const inOrder = (dealt, left) => {
+      if (!dealt.length) return;
+      const missedOut = left.filter((x) => x.missed);
       if (missedOut.length) {
         badSets.add(d.id);
         bad.push(`The set dealt ${when(at, tz)} left out ${plural(missedOut.length, "card")} missed last time, such as ${nameOf(idx, missedOut[0].id, missedOut[0].dir)}, while taking cards that weren't.`);
       }
       // Most overdue first: nothing left out that was due before a review
       // that was dealt.
-      const latestDealt = Math.max(...dealtReviews.map((x) => {
+      const latestDealt = Math.max(...dealt.map((x) => {
         const s = stateAt(idx, x.c, x.d, at);
         return s.known && Number.isFinite(s.due) ? s.due : -Infinity;
       }));
-      const older = leftDue.filter((x) => !x.missed && x.due < latestDealt - 1000);
+      const older = left.filter((x) => !x.missed && x.due < latestDealt - 1000);
       if (older.length) {
         badSets.add(d.id);
         bad.push(`The set dealt ${when(at, tz)} left out ${plural(older.length, "review")} more overdue than ones it took, such as ${nameOf(idx, older[0].id, older[0].dir)}.`);
       }
+    };
+    const dealtReviews = (d.items || []).filter((x) => x.b === "review");
+    if (!withPlaces) { inOrder(dealtReviews, leftDue); continue; }
+
+    for (const x of leftDue) x.recent = recentThen(idx, x.card, at, tz);
+    const leftRecent = leftDue.filter((x) => x.recent === true);
+    inOrder(dealtReviews.filter((x) => x.rec), leftRecent);
+    inOrder(dealtReviews.filter((x) => !x.rec), leftDue.filter((x) => x.recent === false));
+    // The places themselves: no more than the set's share, no more never-asked
+    // cards than theirs while a recent card due was left out, and none given to
+    // an older card while a recent one waited.
+    const places = placesOf(setSize);
+    const inPlaces = (d.items || []).filter((x) => x.rec);
+    const filled = (d.kept || []).filter((x) => x.rec);
+    const flag = (text) => { badSets.add(d.id); bad.push(`The set dealt ${when(at, tz)} ${text}`); };
+    if (inPlaces.length > Math.max(0, places.recent - filled.length)) {
+      flag(`gave ${plural(inPlaces.length + filled.length, "place")} to recent cards, where a set of ${setSize} keeps ${places.recent}.`);
+    }
+    const freshIn = inPlaces.filter((x) => x.b === "new").length;
+    if (leftRecent.length && freshIn > Math.max(0, places.fresh - filled.filter((x) => x.b === "new").length)) {
+      flag(`gave ${plural(freshIn, "place")} to recent cards never asked while ${plural(leftRecent.length, "recent card")} due ${leftRecent.length === 1 ? "was" : "were"} left out, such as ${nameOf(idx, leftRecent[0].id, leftRecent[0].dir)}.`);
+    }
+    if (d.kind !== "new") continue;
+    const dueIds = new Set(leftDue.map((x) => x.id));
+    const neverAsked = items.filter((it) => {
+      if (cardsInSet.has(it.id) || dueIds.has(it.id) || shared.has(it.id) || answeredOtherWayOn(idx, it.card, it.dir, at, tz)) return false;
+      const s = stateAt(idx, it.id, it.dir, at);
+      return s.known && s.isNew && recentThen(idx, it.card, at, tz) === true;
+    });
+    const waiting = [...leftRecent, ...neverAsked];
+    if (inPlaces.length < places.recent && waiting.length && (d.items || []).some((x) => !x.rec)) {
+      flag(`gave ${plural(inPlaces.length, "place")} to recent cards, where a set of ${setSize} keeps ${places.recent}, while ${plural(new Set(waiting.map((x) => x.id)).size, "recent card")} waited, such as ${nameOf(idx, waiting[0].id, waiting[0].dir)}.`);
+    } else if (freshIn < places.fresh && neverAsked.length && inPlaces.some((x) => x.b !== "new")) {
+      flag(`gave ${plural(freshIn, "place")} to recent cards never asked, where a set of ${setSize} keeps ${places.fresh}, while ${nameOf(idx, neverAsked[0].id, neverAsked[0].dir)} waited.`);
     }
   }
   if (!checked) return { ...out, status: "wait", summary: "No sets to check yet.", details: [] };
@@ -687,7 +800,12 @@ function checkDueFirst(idx, ctx) {
 // Where a new card comes in the agreed order (sessionQueue's orderNewCards),
 // as a sort key: lower comes first. Cards with equal keys are shuffled.
 // `has` says which of its class dates count: those the app knew of then.
-function newCardKey(card, { lessonMode, cutoff, lessonRank, dayOf }, has = () => true) {
+//
+// With places for recent cards (`places`), a recent card is one from the last
+// month, or from PLACES_KEPT_SINCE on and asked one way round already. The
+// other way of those comes first; then cards never asked, the ones from more
+// than one class first, newest class first.
+function newCardKey(card, { lessonMode, cutoff, lessonRank, dayOf, places, asked }, has = () => true) {
   const rank = lessonRank ? lessonRank(card) : null;
   const r = Number.isFinite(rank) ? rank : Infinity;
   if (lessonMode) return [r];
@@ -698,6 +816,9 @@ function newCardKey(card, { lessonMode, cutoff, lessonRank, dayOf }, has = () =>
   const days = classDaysOf(card, dayOf).filter((d) => addedByStudent(card) || has(d)).sort();
   if (!days.length) return [2];
   const latest = days[days.length - 1];
+  if (places && (latest >= cutoff || (asked(card) && latest >= PLACES_KEPT_SINCE))) {
+    return asked(card) ? [-1] : [0, new Set(days).size > 1 ? 0 : 1, -labelNo(latest)];
+  }
   if (latest >= cutoff) return [0, -labelNo(latest), -days.length];
   return [1, -days.length, labelNo(days[0])];
 }
@@ -724,22 +845,21 @@ function checkNewOrder(idx, ctx) {
     const at = ms(d.dealt_at);
     const tz = idx.tzOf(d);
     const today = dayNo(at, tz);
-    const { items, lessonMode } = candidateItems(idx, d, at, ctx.course);
-    const cutoff = dayIso(today - RECENT_DAYS);
+    const { items, lessonMode, shared } = candidateItems(idx, d, at, ctx.course);
+    const places = hasPlaces(idx, ctx, d) && !lessonMode;
+    const cutoff = dayIso(today - (places ? PLACES_DAYS : RECENT_DAYS));
     // A card the student added is dated by the set's own time zone, as the
     // student's app dates it, not the zone this script happens to run in.
     const dayOf = (t) => dayIso(dayNo(t.getTime(), tz));
-    const opts = { lessonMode, cutoff, lessonRank: ctx.lessonRank, dayOf };
-    // The class dates the app knew of when it dealt the set. A date after
-    // the set's day it can't have (notes come after the class); one whose
-    // notes had arrived it had; any other is uncertain, and an order that
-    // hangs on it isn't judged (2026-10-04: sets dealt before a class's
-    // notes arrived were faulted for not putting that class first).
-    const known = (iso) => labelNo(iso) > today ? "no" : idx.classArrived.get(iso) <= at ? "yes" : "maybe";
+    const stood = new Map();
+    const stoodThen = (card) => {
+      if (!stood.has(card.row_id)) stood.set(card.row_id, stoodAt(idx, card, at));
+      return stood.get(card.row_id);
+    };
+    const opts = { lessonMode, cutoff, lessonRank: ctx.lessonRank, dayOf, places, asked: (card) => !!stoodThen(card)?.asked };
+    const known = (iso) => dateKnown(idx, iso, at, tz);
     const sure = (iso) => known(iso) === "yes";
-    // A card whose class dates may have changed since the set was dealt (a
-    // repeat put away into it, datesMoved) can't be placed as it stood then.
-    const changed = (card) => (idx.datesMoved.get(card.row_id) || []).some((m) => m.at > at && card.dates.some((d) => m.dates.has(d)));
+    const changed = (card) => datesChanged(idx, card, at) || (places && !stoodThen(card));
     // A lesson card the lessons no longer have had its place in the lesson
     // when the set was dealt, but that place can't be read now (2026-10-25:
     // two of the owner's sets were faulted for giving Spanish Lesson 1 drills,
@@ -768,6 +888,9 @@ function checkNewOrder(idx, ctx) {
     // first between them isn't judged.
     const comesBefore = (w, x, has) => {
       const kw = newCardKey(w.card, opts, has), kx = newCardKey(x.card, opts, has);
+      // Recent cards from class and ones the student added take turns, two to
+      // one, so which comes first between them isn't judged.
+      if (places && kw[0] === 0 && kx[0] === 0 && addedByStudent(w.card) !== addedByStudent(x.card)) return false;
       if (kw[0] === 1 && kx[0] === 1) {
         if (w.said > 0 && x.said > 0) return w.said > x.said;
         if (w.said > 0 || x.said > 0) return false;
@@ -791,11 +914,11 @@ function checkNewOrder(idx, ctx) {
     // way a day; before then, one new way a set).
     const taken = new Set([...(d.items || []), ...(d.kept || [])].map((x) => x.c));
     const inSet = new Set([...(d.items || []), ...(d.kept || [])].map((x) => keyOf(x.c, x.d)));
-    // In a set that kept places for new cards from recent classes, a card
-    // with a way due that day gives no new way: it keeps its place among the
-    // due cards, in this set or a later one (sessionQueue's classNew).
-    const keepsPlaces = (d.items || []).some((x) => x.cls);
-    const dueThatDay = new Set();
+    // In a set that kept places for recent cards, or for new ones from recent
+    // classes (`cls`), a card with a way due that day gives no new way: it
+    // keeps its place among the due cards, in this set or a later one.
+    const keepsPlaces = places || (d.items || []).some((x) => x.cls);
+    const dueThatDay = new Set(places ? shared : []);
     if (keepsPlaces) {
       for (const it of items) {
         const s = stateAt(idx, it.id, it.dir, at);
@@ -1424,7 +1547,7 @@ export function runStatusChecks({
   // The days the app's newer rules began (2026-10-14): each is held only to
   // answers and sets from its day. Simulated students follow today's rules
   // from their first day, so their tests pass that day instead.
-  const rules = { repeatsCount: REPEATS_COUNT_FROM, oneWayADay: ONE_WAY_A_DAY_FROM, ...(rulesFrom || {}) };
+  const rules = { repeatsCount: REPEATS_COUNT_FROM, oneWayADay: ONE_WAY_A_DAY_FROM, recentPlaces: RECENT_PLACES_FROM, ...(rulesFrom || {}) };
   const ctx = {
     now, settings, settingsFrom, lessonRank, inWindow, dealsOn, timeZone, pairs, pairsTable, corrections, rulesFrom: rules, course,
     dealsWaiting: !dealsTable

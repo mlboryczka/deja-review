@@ -12,7 +12,7 @@
 //
 // Needs TZ set before any date is made (the runners set America/New_York).
 
-import { buildSession, placeRetry, applyAnswer, countsAnswer, leftDueCards, BLOCK_SIZE } from "../../src/lib/sessionQueue.js";
+import { buildSession, placeRetry, applyAnswer, countsAnswer, leftDueCards, recentPlaces, BLOCK_SIZE } from "../../src/lib/sessionQueue.js";
 import { RE_QUEUE_OFFSET, State, applySettings, settingsInUse } from "../../src/lib/spacedRepetition.js";
 import { sideOf, sideColumns, isTwoWay, otherDirection, directionsOf } from "../../src/lib/directions.js";
 import { localISODate, startOfLocalDay } from "../../src/lib/studyDay.js";
@@ -31,6 +31,9 @@ export const TIME_ZONE = "America/New_York";
 export const USER_ID = "00000000-0000-0000-0000-00000000beef";
 const DAY = 86400000;
 const HOUR = 3600000;
+
+// Every set is one of BLOCK_SIZE, and keeps the app's places for recent cards.
+const places = recentPlaces(BLOCK_SIZE);
 
 // ── Seeded randomness ──────────────────────────────────────────────────
 function mulberry32(a) {
@@ -78,6 +81,12 @@ function makeDeck({ start, cards: limit = Infinity } = {}) {
     return localISODate(d);
   };
   const created = new Date(start - 30 * DAY).toISOString();
+  // A card from a class since then was made that evening, so the record says
+  // when the class's notes arrived, as the owner's does (2026-12-30).
+  const madeOn = (ds) => {
+    const evening = ds.length ? new Date(`${[...ds].sort()[0]}T20:00:00`).toISOString() : "";
+    return evening > created ? evening : created;
+  };
   const seen = new Set();
   const cards = [];
   const own = cardIndex([]);
@@ -93,7 +102,7 @@ function makeDeck({ start, cards: limit = Infinity } = {}) {
       continue;
     }
     seen.add(id);
-    const card = { f, b, cat, dates: ds, freq: ds.length, id, row_id: rowId++, source: "cahier-upload", created_at: created, ...BLANK };
+    const card = { f, b, cat, dates: ds, freq: ds.length, id, row_id: rowId++, source: "cahier-upload", created_at: madeOn(ds), ...BLANK };
     cards.push(card);
     own.add({ front: f, back: b, card });
   }
@@ -359,7 +368,7 @@ export function simulate({
       const kept = new Set(tail.filter((c) => c._retry));
       const room = tail.length - kept.size;
       if (room <= 0) return block;
-      const dealt = buildSession(pool, { now, direction, target: room, lessonMode, lessonRank, rng: shuffle, inBlock: [...head, ...kept] });
+      const dealt = buildSession(pool, { now, direction, target: room, lessonMode, lessonRank, places, rng: shuffle, inBlock: [...head, ...kept] });
       deals.push(dealRow({
         id: uuid(), userId: USER_ID, kind: "rest", scope, direction, slots: room, dealt,
         kept: [...head, ...kept], at: now, timeZone: TIME_ZONE,
@@ -392,14 +401,14 @@ export function simulate({
       const scope = `all|${lesson || "all"}`;
       const pool = (cards) => (lesson ? cards.filter((c) => lessonIdOf(c) === lesson) : cards);
       if (b === 0 && oldCopy) {
-        const stale = buildSession(pool(copy), { now, direction, lessonMode: !!lesson, lessonRank, rng: shuffle });
+        const stale = buildSession(pool(copy), { now, direction, lessonMode: !!lesson, lessonRank, places, rng: shuffle });
         if (stale.queue.length) {
           deals.push(dealRow({ id: uuid(), userId: USER_ID, kind: "new", scope, direction, slots: BLOCK_SIZE, dealt: stale, at: now, timeZone: TIME_ZONE }));
           habits.oldCopy++;
           now += 12000;
         }
       }
-      const dealt = buildSession(pool(deck), { now, direction, lessonMode: !!lesson, lessonRank, rng: shuffle });
+      const dealt = buildSession(pool(deck), { now, direction, lessonMode: !!lesson, lessonRank, places, rng: shuffle });
       if (!dealt.queue.length) break;
       moreDue = dealt.dueRemaining > 0 || dealt.queue.some((x) => x._bucket !== "new");
       deals.push(dealRow({
@@ -419,7 +428,7 @@ export function simulate({
         }
         if (b === 0 && idx === detourAt && !lesson) {
           const away = LESSONS[Math.floor(mess() * LESSONS.length)].id;
-          const there = buildSession(deck.filter((c) => lessonIdOf(c) === away), { now, direction, lessonMode: true, lessonRank, rng: shuffle });
+          const there = buildSession(deck.filter((c) => lessonIdOf(c) === away), { now, direction, lessonMode: true, lessonRank, places, rng: shuffle });
           if (there.queue.length) {
             deals.push(dealRow({ id: uuid(), userId: USER_ID, kind: "new", scope: `all|${away}`, direction, slots: BLOCK_SIZE, dealt: there, at: now, timeZone: TIME_ZONE }));
             let other = there.queue;

@@ -252,7 +252,36 @@ The owner's decisions on the two ways round (2026-09-14):
 
 **What goes in a block, in order of priority:** first, cards missed last time
 and due today; then other cards due today, most overdue first; then new
-cards, only once the due cards run out.
+cards, only once the due cards run out. Inside a lesson, that is the whole
+order. On Cards, on the test app since 2026-12-30, it is the order of the older
+cards, after the places kept for recent ones.
+
+**Places kept for recent cards** (`recentPlaces` and `isRecentCard`; owner,
+2026-12-30, "Build with a month"; test app only). The owner kept getting the
+backlog instead of the corrections from recent classes and the phrases saved
+from social media. In French and Spanish alike, a block of 50 keeps 30 places
+for recent cards, at least 10 of them for cards never asked, and gives 20 to
+the older ones. The other sizes keep the same shares.
+
+- A card is recent when its latest class, or the day the student added it, was
+  in the last 30 days (`RECENT_DAYS`). Once asked, it stays recent until it is
+  Mastered (`isMastered` in `src/lib/mastered.js`), however old it gets. That
+  holds for cards whose latest class was on 2026-11-30 or after
+  (`RECENT_KEPT_SINCE`). The deck doesn't record when a card was first asked,
+  and without that date the older cards already started, which are the backlog,
+  would all count as recent.
+- The cards in these places are marked `_recent`. The mark is kept with the set
+  (`src/lib/studyPlace.js`) and logged with the deal as `rec`
+  (`src/lib/dealLog.js`). It replaced the mark of the 10 places Spanish blocks
+  kept from 2026-12-08 for new cards from recent classes, which these places
+  replaced.
+- A repeat after a miss pushes out an older card before a recent one
+  (`placeRetry`).
+- Stats didn't change: its row is still "Last two weeks of class"
+  (`RECENT_CLASS_DAYS`).
+
+The replay behind these numbers is in
+[docs/scheduling.md](docs/scheduling.md#places-kept-for-recent-cards).
 
 - Due today means due before the student's day ends (`endOfLocalDay`), so the
   day's work doesn't grow while they study. The day runs from 4am to 4am
@@ -261,7 +290,7 @@ cards, only once the due cards run out.
   counted answer a day and the kept set all follow this day.
 - There is no other limit on new cards: no daily number, forecast or time
   setting. A backlog is exactly when new cards should wait (owner,
-  2026-09-12).
+  2026-09-12). Since 2026-12-30 that holds for the older cards only.
 - There are no spot-checks: a card is dealt only when due. The two well-known
   cards that each block carried were dropped on 2026-09-26, because in a
   simulation they cost study time and taught nothing.
@@ -270,8 +299,11 @@ cards, only once the due cards run out.
 follow the lesson's `teachingOrder` of sections, then each card's place in the
 lesson (`lessonRank`). Everywhere else, the order is:
 
-1. Cards from classes in the last 14 days (*Last two weeks of class*), newest
-   class first.
+1. Recent cards (above). The other way round of a card already asked one way
+   comes first. Then come cards never asked: the ones from more than one class
+   first, then the newest class. One card the student added comes after every
+   two from class. On the students' app, this group is the cards from classes
+   in the last 14 days, newest class first.
 2. *Older classes*, most said first (owner, 2026-10-14). A card's `said` is
    how often its French is said, as a whole phrase, per million words of
    French film and TV subtitles (`scripts/count-phrases.mjs`,
@@ -4711,7 +4743,9 @@ Checks 4–9 test that the app follows its own rules:
 
 4. Nothing was asked, or dealt as due, before it was due.
 5. Due cards came before new ones: missed cards first, then the most
-   overdue.
+   overdue. From 2026-12-31 (`RECENT_PLACES_FROM`), each block on the test app
+   also kept its places for recent cards, and the two groups are judged apart.
+   Move that date when the places reach the students' app.
 6. New cards came in the agreed order (see *How a session is built*). The
    check writes the ordering rules out again itself instead of borrowing
    them from `orderNewCards`.

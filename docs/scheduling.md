@@ -179,6 +179,10 @@ Cards are studied in sets of 50 cards. The student can choose sets of 20, 30 or
 2. The other cards due today come next, the most overdue first.
 3. New cards come last, and only once the due cards have run out.
 
+This is the whole order on the students' app. On the test app, it is the order
+inside a lesson, and the order of the older cards in every other set
+([below](#places-kept-for-recent-cards)).
+
 A card is new one way round when the student has never answered it that way
 round (its FSRS state is New). A card also carries the dates of the classes
 where its word came up, and those dates don't count as answers.
@@ -186,34 +190,85 @@ where its word came up, and those dates don't count as answers.
 There is no daily limit on new cards. When reviews build up, new cards wait. No
 card is ever shown before it is due, however well the student knows it.
 
-Spanish sets have one exception to this order (the owner, 2026-12-08, on the
-test app only). Every Spanish set keeps a fifth of its places for cards the
-student has never answered from the last two weeks of classes. A set of 50
-cards keeps 10 places. Sets of 20, 30 and 100 cards keep 4, 6 and 20 places.
-The app fills these places first, with the newest class first, and the due
-cards fill the other places. When fewer such cards are left than the set keeps
-places for, due cards take the places not used. The exception has three limits:
+### Places kept for recent cards
 
-- A word with one way round due today keeps its place among the due cards, so
-  its other way round takes no kept place that day.
+On the owner's test app, most of a set goes to recent cards first (the owner,
+2026-12-30). A set of 50 cards keeps 30 places for recent cards, and at least
+10 of those 30 are for cards never asked. The other 20 places go to the older
+cards, in the order above. Sets of 20, 30 and 100 cards keep the same shares:
+
+| Cards in the set | Places kept for recent cards | Of those, places for cards never asked |
+|---|---|---|
+| 20 cards | 12 places | 4 places |
+| 30 cards | 18 places | 6 places |
+| 50 cards | 30 places | 10 places |
+| 100 cards | 60 places | 20 places |
+
+A card is recent when its latest class was in the last 30 days, or when the
+student added it in the last 30 days. A recent card that has been asked stays
+recent after the 30 days, until it is Mastered: until its last answer both ways
+round put the next one at least 21 days later. This holds for cards whose
+latest class was on 2026-11-30 or after, because the older cards already
+started are the backlog the places are there to get past.
+
+Recent cards due today take their places in the usual order: missed last time
+first, then the most overdue. When there are too few recent cards due, cards
+never asked take their places, and the other way round. When there are too few
+recent cards of either kind, older cards take the places left. Three limits
+hold:
+
+- A word with one way round due today is asked that way, so its other way
+  round takes no place that day.
 - A lesson studied on its own keeps no places, because its new cards follow
   the lesson's teaching order.
-- French sets keep no places.
+- A set dealt again partway through keeps no more than its share in all.
 
-The exception exists because a new card used to wait for every due card. On
-2026-12-08 the owner had 119 Spanish cards due, which is more than two sets of
-50 cards. Of the 49 Spanish cards from the owner's last 14 days of classes, 23
-had never been asked. With the exception, 10 due cards in each set of 50 wait
-for a later set.
+When the student misses a card, its repeat takes the place of a card not yet
+shown. An older card gives up its place before a recent one does.
+
+The places exist because recent cards used to wait for the backlog. On
+2026-12-30 the owner's next French set of 100 cards would have held 13 cards
+from the last month and 87 older ones. With the places, it holds 60 and 40.
+
+The numbers come from replaying the owner's own notebook through this code: 12
+weeks from six past dates, with 2 study days a week and sets of 50 cards. In
+the replay, 47 recent
+cards became Mastered, against 17 by the order before. The cost is that more
+answers are wrong the first time: 65% were right, against 72%. The older cards
+lost little: the student would still know about 170 of their answers at the
+end, against 178. A window of 14 days or of two months gave as many Mastered
+cards as a month. With a month, more of them had come up in more than one
+class.
+
+The places are not ready for the students' app. Simulated students who start
+with an empty deck remember fewer cards after six months with the places than
+without them: 115 cards against 179 for a weak student, 385 against 466 for a
+typical one, and 529 against 626 for a strong one. Cards never asked keep
+coming in while their reviews pile up.
+
+These places replaced the ones Spanish sets kept from 2026-12-08 to 2026-12-30
+for new cards from the last two weeks of classes (10 in a set of 50).
+
+### The order new cards come in
 
 New cards come in a fixed order. In a lesson, new cards follow the lesson's
-teaching order. Outside a lesson, new cards from the last two weeks of classes
-come first, newest class first. New cards from older classes come next. Lesson
-cards (cards from the app's own lessons) come after the student's own cards. A
-card the student added themselves came up in no class. Students add their own
+teaching order. Outside a lesson, recent cards come first, in this order:
+
+1. The other way round of a card already asked one way.
+2. Cards never asked. Cards that came up in more than one class come first,
+   then the newest class. A line that came up twice is more than twice as
+   likely to come up again as a line that came up once: on the owner's
+   notebook, 13% came up again within 60 days, against 5%. After every two
+   cards from class comes one card the student added, newest first.
+
+On the students' app, the first group is the cards from the last two weeks of
+classes, newest class first. New cards from older classes come next. Lesson
+cards (cards from the app's own lessons) come after the student's own cards.
+
+A card the student added themselves came up in no class. Students add their own
 cards from the tutor. Only the owner has podcasts so far, so only the owner also
-adds cards from podcast passages. An added card counts as if it came from a class on
-the day it was added, so a card added today is among the newest.
+adds cards from podcast passages. An added card counts as if it came from a
+class on the day it was added, so a card added today is among the newest.
 
 Among new cards from older classes, the words and phrases said most often in
 everyday French come first (the owner, 2026-10-14). For example, "avoir besoin
@@ -305,9 +360,9 @@ number in the `said_per_million` column. That column comes from
 database's tables). The script counts only the cards not counted yet. It still
 reads all of the subtitles, however few cards there are, and keeps half of the
 Mac's processors busy for a long time. The `--helpers` option changes how many
-processors it keeps busy. A new card stays in the group from the last two weeks
-of classes for two weeks, and that group is not ordered by the count. Counting
-new cards once a week is therefore enough to have every card counted before its
+processors it keeps busy. A new card stays recent for 30 days (two weeks on the
+students' app), and recent cards are not ordered by the count. Counting new
+cards once a week is therefore enough to have every card counted before its
 number is needed.
 
 ## How progress is counted

@@ -64,7 +64,17 @@ The reports give the fourteen checks these names:
 **Following the app's rules**
 
 4. *Nothing was asked before it was due.*
-5. *Due cards came before new ones, missed cards first.*
+5. *Due cards came before new ones, missed cards first.* Since 2026-12-30 the
+   test app keeps places in each set for
+   [recent cards](scheduling.md#places-kept-for-recent-cards). From 2026-12-31
+   this check holds every set to them. A set fails when it gives recent cards
+   more places than its share, or fewer while recent cards waited. It also
+   fails when cards never asked get more than their share while recent due
+   cards waited, or less than it while such cards waited. Within the recent
+   cards, and within the older ones, missed cards still come first, then the
+   most overdue. A card is judged only when the record says whether it was
+   recent when the set was dealt. For example, a card isn't judged when its
+   class's notes may have arrived after the set.
 6. *New cards came in the agreed order.* The check writes the ordering rules
    out again itself, instead of borrowing them from the code that deals the
    cards. So a mistake in the dealing code can't hide in its own check. From
@@ -79,7 +89,9 @@ The reports give the fourteen checks these names:
    app's lessons no longer have isn't judged against another lesson card,
    because its place in its lesson when the set was dealt can't be read now.
    A card from class notes must still come before it, as before any lesson
-   card.
+   card. In a set with places for recent cards, recent cards are judged by
+   their own order. A card from class and one the student added aren't judged
+   against each other there, because the two take turns.
 7. *A new word met one way at a time.* A word's French-to-English and
    English-to-French questions are never both new on the same day.
 8. *A word was asked one way a day.* This check was added on 2026-10-14.

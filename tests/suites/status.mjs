@@ -40,7 +40,7 @@ const check = (rec, extra = {}) => runStatusChecks({
   pairs: rec.pairs ?? standInVerdicts(rec.cards), corrections: rec.corrections ?? CORRECTIONS,
   timeZone: TIME_ZONE, lessonRank, now: endOf(rec),
   // The simulated student follows today's rules from its first day.
-  rulesFrom: { repeatsCount: CHECKS_START, oneWayADay: CHECKS_START }, ...extra,
+  rulesFrom: { repeatsCount: CHECKS_START, oneWayADay: CHECKS_START, recentPlaces: CHECKS_START }, ...extra,
 });
 const result = (report, id) => report.results.find((r) => r.id === id);
 const failsOnly = (report, id, label) => {
@@ -211,14 +211,17 @@ console.log("\n  following the app's rules");
   failsOnly(report, "not-early", "a set dealing as due a card that wasn't (the stale set) fails");
   // And one that left out a due card while taking new ones.
   const rec2 = clone(base);
-  const set2 = rec2.deals.find((d, i) => i > 8 && d.items.some((x) => x.b === "review") && d.items.some((x) => x.b === "new"));
+  const set2 = rec2.deals.find((d, i) => i > 8 && d.items.some((x) => x.b === "review") && d.items.some((x) => x.b === "new" && !x.rec));
   const dropped = set2.items.findIndex((x) => x.b === "review");
   set2.items.splice(dropped, 1);
   failsOnly(check(rec2), "due-first", "a set taking new cards while a due one is left out fails");
-  // Places kept for new cards from recent classes (2026-12-08): those new
-  // cards come before due cards by design, up to 20% of the set.
+  // The places Spanish sets kept for new cards from recent classes, 2026-12-08
+  // to 2026-12-30 (`cls`): those new cards come before due cards by design, up
+  // to 20% of the set. Judged by the rules of then, one set on its own.
   {
     const rec3 = clone(base);
+    for (const d of rec3.deals) for (const x of [...d.items, ...(d.kept || [])]) delete x.rec;
+    const then = { rulesFrom: { repeatsCount: CHECKS_START, oneWayADay: CHECKS_START, recentPlaces: "2999-01-01" } };
     const set3 = rec3.deals.find((d, i) => i > 8 && d.items.some((x) => x.b === "review") && d.items.filter((x) => x.b === "new").length >= 2 && d.items.filter((x) => x.b !== "new").length >= 9);
     // The due card left out is the least overdue of the set's reviews, as
     // the app leaves out when places are kept.
@@ -227,14 +230,16 @@ console.log("\n  following the app's rules");
     // Two new cards stay, in kept places; the set's other new cards wait.
     let marked = 0;
     set3.items = set3.items.filter((x) => x.b !== "new" || marked++ < 2).map((x) => (x.b === "new" ? { ...x, cls: true } : x));
+    // The first set on record starts the count, and isn't judged itself.
+    rec3.deals = [rec3.deals[0], set3];
     const size = set3.items.length + (set3.kept || []).length;
     ck("(the set's share covers the two places)", Math.round(size * 0.2) >= 2 && set3.items.filter((x) => x.cls).length === 2, `${size}`);
-    const kept = result(check(rec3), "due-first");
+    const kept = result(check(rec3, then), "due-first");
     ck("new cards in the places kept for recent classes, with a due card left out: passes", kept.status === "pass", `${kept.status}: ${kept.details[0] || kept.summary}`);
     const rec4 = clone(rec3);
     const set4 = rec4.deals.find((d) => d.id === set3.id);
     set4.items = set4.items.map((x) => ({ ...x, b: "new", cls: true }));
-    const tooMany = result(check(rec4), "due-first");
+    const tooMany = result(check(rec4, then), "due-first");
     ck("more places kept than the set's share: fails", tooMany.status === "fail" && tooMany.details.some((t) => /kept \d+ places for new cards from recent classes/.test(t)), tooMany.details[0] || tooMany.summary);
   }
   // The same stale set replaced before anything in it was answered, dealt
@@ -358,6 +363,50 @@ console.log("\n  following the app's rules");
     full.items.push({ ...lapse, c: -1 });
     failsOnly(check(rec), "due-first", "a full set leaving out a card missed last time fails");
   }
+  // The places for recent cards (2026-12-30): a set of 50 dealt with 30 of
+  // them, 10 never asked, while more recent and older cards waited.
+  const clean = simulate({ days: 30, seed: 11, cards: 500, student: "weak", study: 0.55 });
+  const count = (d, f) => d.items.filter(f).length;
+  const at = clean.deals.findIndex((d, i) => i > 3 && d.kind === "new" && d.scope === "all|all" && d.due_left > 0 && d.items.length === 50 &&
+    count(d, (x) => x.rec) === 30 && count(d, (x) => x.rec && x.b === "new") === 10 && count(d, (x) => x.rec && x.b === "review") >= 6);
+  ck("(a set with 30 recent cards, 10 never asked, and due cards left over)", at > -1);
+  if (at > -1) {
+    // `change` alters that set's items; the check should fail and say `says`.
+    const faulted = (label, says, change) => {
+      const rec = clone(clean);
+      rec.deals[at].items = change(rec.deals[at].items);
+      const r = result(check(rec), "due-first");
+      ck(label, r.status === "fail" && r.details.some((t) => says.test(t)), r.details.find((t) => says.test(t)) || `${r.status}: ${r.details[0] || r.summary}`);
+    };
+    const some = (items, n, f, to) => { let left = n; return items.map((x) => (f(x) && left-- > 0 ? to(x) : x)); };
+    const other = (x, i = 1) => ({ ...x, c: -1000 * i - x.c });
+    const isNew = (x) => x.rec && x.b === "new", isDue = (x) => x.rec && x.b === "review", older = (x) => !x.rec && x.b === "review";
+    faulted("a set giving recent cards more places than its share fails", /gave 32 places to recent cards, where a set of 50 keeps 30/,
+      (items) => some(items, 2, older, (x) => ({ ...x, rec: true })));
+    faulted("a set giving older cards the places of recent ones that waited fails", /gave 26 places to recent cards, where a set of 50 keeps 30, while \d+ recent cards? waited/,
+      (items) => some(items, 4, isDue, ({ rec, ...x }) => other(x)));
+    faulted("a set giving never-asked cards more than their places while recent due cards waited fails", /gave 13 places to recent cards never asked while \d+ recent cards? due/,
+      (items) => some(items, 3, isDue, (x) => ({ ...other(x), b: "new", due: null })));
+    faulted("a set giving never-asked cards fewer than their places while some waited fails", /gave 7 places to recent cards never asked, where a set of 50 keeps 10, while .+ waited/,
+      (items) => some(items, 3, isNew, (x) => ({ ...other(x), b: "review" })));
+    faulted("a set taking a new card outside the places while due cards waited fails", /took 1 new card while/,
+      (items) => some(items, 1, older, (x) => ({ ...other(x), b: "new", due: null })));
+  }
+}
+{
+  // The same student from the day the places began, a month on and messy: a
+  // recent card asked once keeps its place until it is Mastered, past the
+  // month, and that isn't faulted.
+  const rec = simulate({ days: 60, seed: 5, cards: 400, student: "typical", messy: 0.3, start: Date.parse("2026-12-30T00:00:00") });
+  const byId = new Map(rec.cards.map((c) => [c.id, c]));
+  const old = rec.deals.flatMap((d) => d.items.filter((x) => x.rec).map((x) => [d, byId.get(x.c)]))
+    .filter(([d, c]) => c.dates.length && c.dates.every((iso) => Date.parse(d.dealt_at) - Date.parse(`${iso}T12:00:00`) > 32 * DAY));
+  ck("(recent cards kept their places past the month)", old.length > 20, `${old.length}`);
+  const report = check(rec, { rulesFrom: { repeatsCount: "2026-12-30", oneWayADay: "2026-12-30" } });
+  for (const id of ["not-early", "due-first", "new-order", "one-way-a-day"]) {
+    const r = result(report, id);
+    ck(`from 2026-12-30: "${r.title}" passes`, r.status === "pass", `${r.status}: ${r.summary} ${r.details.slice(0, 2).join(" ")}`);
+  }
 }
 {
   // New cards out of order: outside a lesson, a lesson's card comes after
@@ -461,7 +510,7 @@ console.log("\n  following the app's rules");
     const rp = result(check(podcast), "new-order");
     ck("a set passing over a tutor card added that day fails", rt.status === "fail", `${rt.status}: ${rt.summary}`);
     ck("  and one passing over a card added from a podcast passage that day fails the same way",
-       rp.status === "fail" && /cortège/.test(rp.details[0] || "") && rp.summary === rt.summary && rp.details.length === rt.details.length,
+       rp.status === "fail" && /cortège|protest march/.test(rp.details.join(" ")) && rp.summary === rt.summary && rp.details.length === rt.details.length,
        `${rp.status}: ${rp.summary} ${rp.details[0] || ""}`);
   }
 }

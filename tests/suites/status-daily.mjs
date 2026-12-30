@@ -94,7 +94,7 @@ const { checkEveryone, loadStudent, saveReports, latestReports, checkAndKeep, ST
 
 console.log("\n  every student, each on their own record");
 // The simulated students follow today's rules from their first day.
-const reports = await checkEveryone(db, { now, rulesFrom: { repeatsCount: "2026-09-27", oneWayADay: "2026-09-27" } });
+const reports = await checkEveryone(db, { now, rulesFrom: { repeatsCount: "2026-09-27", oneWayADay: "2026-09-27", recentPlaces: "2026-09-27" } });
 const byEmail = Object.fromEntries(reports.map((r) => [r.user_email, r]));
 ck("the two students who have answered are checked; the one who hasn't is left out",
    reports.length === 2 && byEmail["typical@example.com"] && byEmail["faulty@example.com"] && !byEmail["new@example.com"],
@@ -174,7 +174,7 @@ console.log("\n  each language checked and kept on its own (2026-12-01)");
   const before = state.kept.length;
   const check = async (db2, { course }) => {
     if (course === "es") throw new Error("the Spanish decks couldn't be listed");
-    return checkEveryone(db2, { now, rulesFrom: { repeatsCount: "2026-09-27", oneWayADay: "2026-09-27" }, course });
+    return checkEveryone(db2, { now, rulesFrom: { repeatsCount: "2026-09-27", oneWayADay: "2026-09-27", recentPlaces: "2026-09-27" }, course });
   };
   const runs = await checkAndKeep(db, { check });
   const fr = runs.find((r) => r.course === "fr");

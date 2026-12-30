@@ -27,9 +27,11 @@
 //                   until those are done. That is the whole of the new-card
 //                   limit — no daily number, no forecast.
 //
-// One exception, Spanish only (the owner, 2026-12-08): a fifth of a set's
-// places are kept for never-asked cards from recent classes and are filled
-// before the due cards. See `opts.classNew` on buildSession.
+// That is the order inside a lesson. On Cards, both languages, most of a set
+// goes to RECENT cards first (the owner, 2026-12-30, "Build with a month"):
+// 30 of a set of 50 for cards from the last month's classes, or added in it,
+// at least 10 of the 30 never asked. The other 20 are filled in the order
+// above, from the older cards. See `recentPlaces` and `isRecentCard`.
 //
 // There are no spot-checks. Two well-known cards used to ride along in every
 // block, ignoring their due date, as insurance against FSRS being
@@ -44,6 +46,8 @@
 // This replaces the old rule of reserving new-card slots BEFORE due work.
 // That rule existed so a 1,300-card backlog wouldn't starve new material; the
 // owner's call is that a backlog is exactly when new material should wait.
+// Since 2026-12-30 that holds for the older cards only: a recent card no
+// longer waits for the backlog (above).
 //
 // ORDER within the block is then randomised. Priority decides *which* cards
 // make the block; presenting them in fixed runs (all lapses, then all new) is
@@ -77,39 +81,60 @@ import { State, scheduleAnswer } from "./spacedRepetition.js";
 import { endOfLocalDay, localISODate, localISODateDaysAgo, reviewedToday, startOfLocalDay } from "./studyDay.js";
 import { lessonIdOf } from "./lessonSource.js";
 import { sideOf, sideColumns, directionsOf, isTwoWay, otherDirection, itemKey } from "./directions.js";
+import { isSeen, isMastered } from "./mastered.js";
 
 // A block — the set of cards between checkpoints — is this many answers by
 // default; `target` is the student's own choice (20, 30, 50 or 100).
 export const BLOCK_SIZE = 50;
 
-// A class within this many days is "recent". Stats (progress.js) uses it too.
+// Stats' "Last two weeks of class" (progress.js). Not what a set calls recent:
+// that is RECENT_DAYS.
 export const RECENT_CLASS_DAYS = 14;
 
-// Places kept in every set for never-asked cards from recent classes, ahead
-// of the due cards (the owner, 2026-12-08: 10 of a set of 50; Spanish first,
-// test app only). A set of another size keeps the same share: 4 of 20, 6 of
-// 30, 20 of 100. The owner's own cards showed why: with 119 Spanish cards due
-// in a day, 23 of the 49 cards from the last 14 days of classes had never
-// been asked, because a new card waited for every due card.
-export const CLASS_NEW_SHARE = 0.2;
-export const classNewPlaces = (setSize) =>
-  Number.isFinite(setSize) && setSize > 0 ? Math.round(setSize * CLASS_NEW_SHARE) : 0;
+// What a set calls recent: a class in the last month (the owner, 2026-12-28:
+// "should recent perhaps mean a month?"). This file was replayed on the owner's
+// own notebook: 12 weeks from six past dates, 2 study days a week. With 14
+// days, a month or two months, 46 or 47 recent cards became Mastered (17 by the
+// rules before), but with a month 33 of them came up in more than one class,
+// against 29 with 14 days. A month also covers a break, or a spell on the other
+// language.
+export const RECENT_DAYS = 30;
 
-// A never-asked card that takes one of those places: it came up in a class
-// within `recentDays` (or the student added it then), and is in no lesson.
-export function fromRecentClass(card, { now = Date.now(), recentDays = RECENT_CLASS_DAYS } = {}) {
+// A recent card that has been asked keeps its places after the month is over,
+// until it is Mastered. This is where that starts: the oldest class a card
+// could come from and still be recent on 2026-12-30, the day the rule began.
+// Without it, every older card answered before then and not yet Mastered would
+// count as recent, which is the backlog the places are there to get past.
+export const RECENT_KEPT_SINCE = "2026-11-30";
+
+// The places of a set kept for recent cards, and how many of those are for
+// ones never asked: 30 and 10 of a set of 50, the same shares of another size.
+// In the replay, with 15 for never-asked cards 34 became Mastered, and with 10,
+// 47: more of the ones already started got their reviews. These places replaced
+// the Spanish sets' 10 for new class cards (2026-12-08).
+const RECENT_SHARE = 0.6;
+const RECENT_NEW_SHARE = 0.2;
+export const recentPlaces = (setSize) => {
+  const size = Number.isFinite(setSize) && setSize > 0 ? setSize : 0;
+  return { recent: Math.round(size * RECENT_SHARE), fresh: Math.round(size * RECENT_NEW_SHARE) };
+};
+
+// Whether a card is one of the recent ones: in no lesson, and its latest class
+// (or the day the student added it) is in the last `recentDays`; or it was, has
+// been asked since, and isn't Mastered yet.
+export function isRecentCard(card, { now = Date.now(), recentDays = RECENT_DAYS, since = localISODateDaysAgo(recentDays, new Date(now)) } = {}) {
   if (lessonIdOf(card)) return false;
-  const days = classDaysOf(card);
-  if (days.length === 0) return false;
-  const cutoff = localISODateDaysAgo(recentDays, new Date(now));
-  return days.some((d) => d >= cutoff);
+  let latest = "";
+  for (const d of classDaysOf(card)) if (d > latest) latest = d;
+  if (!latest) return false;
+  return latest >= since || (latest >= RECENT_KEPT_SINCE && isSeen(card) && !isMastered(card));
 }
 
 const DEFAULTS = Object.freeze({
   target: BLOCK_SIZE,
-  // A class within this many days is "recent": what the student is being
-  // taught right now, so its words come before the older pile.
-  recentDays: RECENT_CLASS_DAYS,
+  // What the student is being taught right now, so its words come before the
+  // older pile.
+  recentDays: RECENT_DAYS,
 });
 
 // These three read one direction's state: sideOf(card, dir), not the card.
@@ -179,8 +204,8 @@ export const addedByStudent = (card) =>
 //
 // Notes cards carry them in `dates`. A card the student added themselves
 // (addedByStudent: the tutor chat, a podcast passage) came up in no class, so
-// it is dated by the day it was added: it counts as recent for two weeks,
-// then joins the older pile as a word seen once.
+// it is dated by the day it was added: it counts as recent for a month, then
+// joins the older pile as a word seen once.
 export function classDaysOf(card, dayOf = localISODate) {
   if (addedByStudent(card) && card.created_at) {
     const t = new Date(card.created_at);
@@ -200,8 +225,12 @@ export const saidOf = (card) => (Number.isFinite(card?.said) && card.said > 0 ? 
 // Inside a lesson: the lesson's teaching order, via `lessonRank`.
 //
 // Otherwise, from their notes:
-//   1. Recent classes (the last `recentDays`), newest class first — this
-//      week's words are the most useful now, and will come up again in class.
+//   1. Recent cards (isRecentCard). First the other way round of the ones
+//      already asked one way, so that a card once started is finished. Then
+//      the ones never asked: lines from more than one class first, newest class
+//      first, because a line written twice is over twice as likely to come up
+//      again (13% against 5% within 60 days, on the owner's notebook). Two of
+//      those for each card the student added themselves, newest first.
 //   2. Earlier notes, most said first (2026-10-14, the owner): a card's
 //      `said` is how often its French is said, as a whole phrase, per million
 //      words of French film and TV subtitles (scripts/count-phrases.mjs,
@@ -231,8 +260,12 @@ export function orderNewCards(fresh, {
   };
   if (lessonMode) return pool.sort((a, b) => rankOf(a) - rankOf(b));
 
-  const cutoff = localISODateDaysAgo(recentDays, new Date(now));
-  const recent = [];
+  const since = localISODateDaysAgo(recentDays, new Date(now));
+  const started = [];
+  const fromClass = [];
+  const added = [];
+  const otherWays = [];
+  const met = new Set();
   const earlier = [];
   const undated = [];
   const lessons = [];
@@ -240,11 +273,26 @@ export function orderNewCards(fresh, {
     if (lessonIdOf(c)) { lessons.push(c); continue; }
     const days = classDaysOf(c);
     if (days.length === 0) { undated.push(c); continue; }
-    const sorted = [...days].sort();
-    const entry = { c, first: sorted[0], latest: sorted[sorted.length - 1], count: days.length };
-    (entry.latest >= cutoff ? recent : earlier).push(entry);
+    const sorted = [...new Set(days)].sort();
+    const entry = { c, first: sorted[0], latest: sorted[sorted.length - 1], count: sorted.length };
+    if (!isRecentCard(c, { now, since })) earlier.push(entry);
+    else if (isSeen(c)) started.push(entry);
+    // A set asks one way of a card, so each card is counted once below: its
+    // second way here, waiting for another day, comes after them all.
+    else if (met.has(c.row_id ?? c.id)) otherWays.push(entry);
+    else {
+      met.add(c.row_id ?? c.id);
+      (addedByStudent(c) ? added : fromClass).push(entry);
+    }
   }
-  recent.sort((a, b) => (a.latest < b.latest ? 1 : a.latest > b.latest ? -1 : b.count - a.count));
+  const newest = (a, b) => (a.latest < b.latest ? 1 : a.latest > b.latest ? -1 : 0);
+  fromClass.sort((a, b) => (b.count > 1) - (a.count > 1) || newest(a, b));
+  added.sort(newest);
+  const recent = [...started];
+  for (let i = 0, j = 0; i < fromClass.length || j < added.length; i += 2, j++) {
+    recent.push(...fromClass.slice(i, i + 2), ...added.slice(j, j + 1));
+  }
+  recent.push(...otherWays);
   earlier.sort((a, b) => b.count - a.count || (a.first < b.first ? -1 : a.first > b.first ? 1 : 0));
   const places = earlier.flatMap((e, i) => (saidOf(e.c) > 0 ? [i] : []));
   const mostSaid = places.map((i) => earlier[i]).sort((a, b) => saidOf(b.c) - saidOf(a.c));
@@ -264,13 +312,17 @@ export function orderNewCards(fresh, {
 // changes mid-block: the entries staying in it. None of them is dealt again,
 // and a card whose new item is among them gets no second new item.
 //
-// `opts.classNew` is how many of the WHOLE set's places are kept for
-// never-asked cards from recent classes (classNewPlaces of the set size; 0,
-// the default, keeps none). They are taken before the due cards, newest class
-// first, and are marked `_classNew`. A card with a way due today keeps its
-// place among the due cards instead: its review matters more than its other
-// way's first meeting. Entries in `inBlock` already marked count towards the
-// number, so re-dealing the rest of a set keeps no more than the set's share.
+// `opts.places` is recentPlaces of the WHOLE set's size: how many of its
+// places are kept for recent cards, and how many of those for never-asked ones
+// (none kept when it is left out). They are filled first: the never-asked ones
+// take their share, and recent cards due today take the others, missed last
+// time first and then most overdue. A place either can't fill goes to the
+// other. A recent card that is Mastered is reviewed among the older cards. The
+// cards in these places are marked `_recent`. The rest of the set is the older
+// cards due, then recent ones still due, then new cards. A card with a way due
+// today keeps its place among the due cards: its review matters more than its
+// other way's first meeting. Entries in `inBlock` already marked count towards
+// the places, so re-dealing the rest of a set keeps no more than its share.
 // Never inside a lesson, which has its own teaching order.
 export function buildSession(cards, opts = {}) {
   const { target, recentDays } = { ...DEFAULTS, ...opts };
@@ -315,13 +367,16 @@ export function buildSession(cards, opts = {}) {
 
   // Most overdue first, so the oldest reviews survive the cut.
   reviews.sort((a, b) => a.due - b.due);
+  const due = [
+    ...lapses.map(({ item }) => ({ ...item, _bucket: "lapse" })),
+    ...reviews.map(({ item }) => ({ ...item, _bucket: "review" })),
+  ];
+  // A card counts once towards today's work, whether this block takes it or a
+  // later one does.
+  const dueCards = new Set(due.map(cardKey));
+  let dueToday = 0;
+  for (const k of dueCards) if (!cardsTaken.has(k)) dueToday++;
 
-  // The places kept for new cards from recent classes, taken first.
-  const classTaken = [];
-  const classQuota = opts.lessonMode ? 0 : Math.min(
-    Math.max(0, target),
-    Math.max(0, (Number.isFinite(opts.classNew) ? opts.classNew : 0) - inBlock.filter((c) => c._classNew && !c._retry).length),
-  );
   let ordered = null;
   const newOrder = () => (ordered ??= orderNewCards(fresh, {
     now,
@@ -330,52 +385,53 @@ export function buildSession(cards, opts = {}) {
     recentDays,
     rng,
   }));
-  if (classQuota > 0) {
-    const dueCards = new Set([...lapses, ...reviews].map(({ item }) => cardKey(item)));
-    for (const item of newOrder()) {
-      if (classTaken.length >= classQuota) break;
-      // orderNewCards puts recent classes first: past them, none is left.
-      if (!fromRecentClass(item, { now, recentDays })) break;
-      if (cardsTaken.has(cardKey(item)) || dueCards.has(cardKey(item))) continue;
-      cardsTaken.add(cardKey(item));
-      classTaken.push({ ...item, _bucket: "new", _classNew: true });
-    }
-  }
-  const dueRoom = Math.max(0, target - classTaken.length);
 
-  const due = [
-    ...lapses.map(({ item }) => ({ ...item, _bucket: "lapse" })),
-    ...reviews.map(({ item }) => ({ ...item, _bucket: "review" })),
-  ];
-  // One way of a card a day: of two due, the first in this order. A card
-  // counts once towards today's work, whether this block takes it or a later
-  // one does.
-  const dueTaken = [];
-  const counted = new Set(cardsTaken);
-  let dueToday = 0;
-  for (const item of due) {
-    if (counted.has(cardKey(item))) continue;
-    counted.add(cardKey(item));
-    dueToday++;
-    if (dueTaken.length >= dueRoom) continue;
-    cardsTaken.add(cardKey(item));
-    dueTaken.push(item);
-  }
-
-  // New cards only in the room the due cards left — and never a card that
-  // already has a way in the block.
-  const newSlots = Math.max(0, dueRoom - dueTaken.length);
-  const newTaken = [];
-  if (newSlots > 0) {
-    for (const item of newOrder()) {
-      if (newTaken.length >= newSlots) break;
+  // One way of a card a day: of two that could be dealt, the first in the
+  // order below.
+  const room = Math.max(0, target);
+  const tagged = [];
+  const fill = (items, upTo, extra) => {
+    for (const item of items) {
+      if (tagged.length >= upTo) return;
       if (cardsTaken.has(cardKey(item))) continue;
       cardsTaken.add(cardKey(item));
-      newTaken.push({ ...item, _bucket: "new" });
+      tagged.push({ ...item, ...extra });
+    }
+  };
+
+  // The places kept for recent cards, less the ones this set already filled.
+  const places = opts.lessonMode ? null : opts.places;
+  let olderDue = due;
+  let recentDue = [];
+  if (places) {
+    const since = localISODateDaysAgo(recentDays, new Date(now));
+    const isRecent = (c) => isRecentCard(c, { now, since });
+    const filled = inBlock.filter((c) => c._recent && !c._retry);
+    const recentRoom = Math.min(room, Math.max(0, places.recent - filled.length));
+    olderDue = [];
+    for (const item of due) (isRecent(item) && !isMastered(item) ? recentDue : olderDue).push(item);
+    if (recentRoom > 0) {
+      const recentNew = [];
+      const seen = new Set([...cardsTaken, ...dueCards]);
+      for (const item of newOrder()) {
+        // orderNewCards puts recent cards first: past them, none is left.
+        if (recentNew.length >= recentRoom || !isRecent(item)) break;
+        if (seen.has(cardKey(item))) continue;
+        seen.add(cardKey(item));
+        recentNew.push({ ...item, _bucket: "new" });
+      }
+      const freshRoom = Math.min(recentNew.length, recentRoom, Math.max(0, places.fresh - filled.filter((c) => c._bucket === "new").length));
+      fill(recentDue, recentRoom - freshRoom, { _recent: true });
+      fill(recentNew, recentRoom, { _recent: true });
+      fill(recentDue, recentRoom, { _recent: true });
     }
   }
-
-  const tagged = [...classTaken, ...dueTaken, ...newTaken];
+  fill(olderDue, room);
+  fill(recentDue, room);
+  const dueTaken = tagged.filter((c) => c._bucket !== "new").length;
+  // New cards only in the room the due cards left — and never a card that
+  // already has a way in the block.
+  if (tagged.length < room) fill(newOrder(), room, { _bucket: "new" });
 
   // Interleave: selection above was by priority, presentation is mixed.
   shuffleInPlace(tagged, rng);
@@ -388,7 +444,7 @@ export function buildSession(cards, opts = {}) {
     // many new items could still be dealt. The lesson cards read the due count
     // (a target of 0 deals nothing); the study screen does not, and both are
     // copied into dealt_sets by lib/dealLog.js for the record.
-    dueRemaining: dueToday - dueTaken.length,
+    dueRemaining: dueToday - dueTaken,
     newAvailable: fresh.length,
   };
 }
@@ -466,7 +522,10 @@ export function countBuckets(entries) {
 // A block is `target` ANSWERS (50 by default), retries included. The missed card comes back `offset`
 // cards later, or at the end of the block if fewer are left, and it takes the
 // place of the last card in the block not yet shown — which is simply dealt
-// in the next block instead, since it is still unanswered. So the block never
+// in the next block instead, since it is still unanswered. An older card gives
+// up its place before one of the recent cards does (`_recent`, 2026-12-30):
+// over a quarter of the owner's answers are repeats, and taken from either kind
+// they left fewer than 30 recent cards asked. So the block never
 // grows and the checkpoint always comes after the block's own length.
 //
 // This replaces appending retries to the end. With blocks of 50, every miss
@@ -498,9 +557,13 @@ export function placeRetry(deck, idx, card, offset = 20, room = deck.length) {
     next.splice(Math.min(idx + 1 + offset, next.length), 0, { ...card, _retry: true, _bucket: bucket, _added: true, _displaced: undefined });
     return next;
   }
+  // The last card not yet shown, but one of the older cards before a recent
+  // one: the places kept for recent cards are for cards that get asked.
   let displace = -1;
   for (let j = deck.length - 1; j > idx; j--) {
-    if (!deck[j]._retry) { displace = j; break; }
+    if (deck[j]._retry) continue;
+    if (displace === -1) displace = j;
+    if (!deck[j]._recent) { displace = j; break; }
   }
   // Keep at least one other card between the miss and its retry: straight
   // back is massed practice, and proves nothing.

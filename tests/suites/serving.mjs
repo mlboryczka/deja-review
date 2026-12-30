@@ -9,7 +9,7 @@
 // wave through a UTC bug.
 process.env.TZ = "America/New_York";
 
-import { buildSession, practiceSession, orderNewCards, classNewPlaces, classDaysOf, addedByStudent, placeRetry, withdrawRetry, applyAnswer, countsAnswer } from "../../src/lib/sessionQueue.js";
+import { buildSession, practiceSession, orderNewCards, recentPlaces, isRecentCard, classDaysOf, addedByStudent, placeRetry, withdrawRetry, applyAnswer, countsAnswer } from "../../src/lib/sessionQueue.js";
 import { scheduleAnswer } from "../../src/lib/spacedRepetition.js";
 import { packSet, unpackEntries } from "../../src/lib/studyPlace.js";
 import { SIDE_FIELDS, sideOf, itemKey, withLocalAnswers } from "../../src/lib/directions.js";
@@ -134,10 +134,10 @@ const daysAgo = (n) => localISODateDaysAgo(n, new Date(NOW));
   const o2 = orderNewCards([yearOldButFrequent, taughtAgain], { now: NOW, rng: rng() }).map((c) => c.id);
   ck("an old word that came up again this week counts as recent",
      o2[0] === taughtAgain.id, o2.join(" "));
-  const edge = newCard({ dates: [daysAgo(14)] });
-  const past = newCard({ dates: [daysAgo(15)] });
+  const edge = newCard({ dates: [daysAgo(30)] });
+  const past = newCard({ dates: [daysAgo(31)] });
   const o3 = orderNewCards([past, edge, yearOldButFrequent], { now: NOW, rng: rng() }).map((c) => c.id);
-  ck("14 days ago is still recent, 15 is not",
+  ck("30 days ago is still recent, 31 is not (a month since 2026-12-30)",
      o3[0] === edge.id && o3.indexOf(yearOldButFrequent.id) < o3.indexOf(past.id), o3.join(" "));
 }
 
@@ -159,15 +159,15 @@ console.log("\n  then earlier notes: most classes first, older class on a tie");
 console.log("\n  tutor chat cards are dated by the day they were added");
 {
   const addedYesterday = newCard({ source: "tutor-chat", dates: [], created_at: new Date(NOW - DAY).toISOString() });
-  const addedLastMonth = newCard({ source: "tutor-chat", dates: [], created_at: new Date(NOW - 30 * DAY).toISOString() });
+  const addedLongAgo = newCard({ source: "tutor-chat", dates: [], created_at: new Date(NOW - 40 * DAY).toISOString() });
   ck("its class day is the local day it was added",
      classDaysOf(addedYesterday)[0] === localISODate(new Date(NOW - DAY)), JSON.stringify(classDaysOf(addedYesterday)));
   const twoClassesOld = newCard({ dates: ["2026-02-01", "2026-03-01"] });
   const oneClassOld = newCard({ dates: ["2026-01-01"] });
-  const order = orderNewCards([twoClassesOld, addedLastMonth, oneClassOld, addedYesterday], { now: NOW, rng: rng() }).map((c) => c.id);
+  const order = orderNewCards([twoClassesOld, addedLongAgo, oneClassOld, addedYesterday], { now: NOW, rng: rng() }).map((c) => c.id);
   ck("added yesterday: it is a recent card and comes first", order[0] === addedYesterday.id, order.join(" "));
-  ck("added a month ago: a word seen once, after the two-class word",
-     order.indexOf(twoClassesOld.id) < order.indexOf(addedLastMonth.id), order.join(" "));
+  ck("added 40 days ago: a word seen once, after the two-class word",
+     order.indexOf(twoClassesOld.id) < order.indexOf(addedLongAgo.id), order.join(" "));
 }
 
 // "Add to my cards" under a podcast passage (2026-10-09) makes a card with no
@@ -177,7 +177,7 @@ console.log("\n  cards added from a podcast passage are dated the same way");
   const source = "podcast:3f2a9c4e-0000-4000-8000-000000000001";
   const podcastYesterday = newCard({ source, dates: [], created_at: new Date(NOW - DAY).toISOString() });
   const tutorYesterday = newCard({ source: "tutor-chat", dates: [], created_at: new Date(NOW - DAY).toISOString() });
-  const podcastLastMonth = newCard({ source, dates: [], created_at: new Date(NOW - 30 * DAY).toISOString() });
+  const podcastLongAgo = newCard({ source, dates: [], created_at: new Date(NOW - 40 * DAY).toISOString() });
   ck("a podcast card counts as added by the student, as a tutor card does, and a notes card doesn't",
      addedByStudent(podcastYesterday) && addedByStudent(tutorYesterday) && !addedByStudent(newCard({ source: "cahier-upload" })) &&
      !addedByStudent(newCard({ source: "lesson:imperatif#k" })) && !addedByStudent(newCard({ source: "archived:podcast:x" })) &&
@@ -191,10 +191,10 @@ console.log("\n  cards added from a podcast passage are dated the same way");
      JSON.stringify(classDaysOf(podcastYesterday)));
   const twoClassesOld = newCard({ dates: ["2026-02-01", "2026-03-01"] });
   const undated = newCard({ dates: [] });
-  const order = orderNewCards([undated, twoClassesOld, podcastLastMonth, podcastYesterday], { now: NOW, rng: rng() }).map((c) => c.id);
+  const order = orderNewCards([undated, twoClassesOld, podcastLongAgo, podcastYesterday], { now: NOW, rng: rng() }).map((c) => c.id);
   ck("added yesterday: a recent card, first", order[0] === podcastYesterday.id, order.join(" "));
-  ck("added a month ago: a word seen once, after the two-class word and before a card with no date",
-     order.indexOf(twoClassesOld.id) < order.indexOf(podcastLastMonth.id) && order.indexOf(podcastLastMonth.id) < order.indexOf(undated.id),
+  ck("added 40 days ago: a word seen once, after the two-class word and before a card with no date",
+     order.indexOf(twoClassesOld.id) < order.indexOf(podcastLongAgo.id) && order.indexOf(podcastLongAgo.id) < order.indexOf(undated.id),
      order.join(" "));
 }
 
@@ -622,57 +622,138 @@ console.log("\n  going through a lesson again");
   ck("no answers given: the fetch as it is", withLocalAnswers(untouched, new Map()) === untouched);
 }
 
-// ── Places kept for new cards from recent classes (2026-12-08) ─────────────
-// The owner: 10 of a set of 50, Spanish first. With more due cards than a set
-// holds, a new card from this week's class never got a place.
-console.log("\n  places kept for new cards from recent classes");
+// ── Places kept for recent cards (2026-12-30) ──────────────────────────────
+// The owner: "i keep getting the backlog of cards", then "Build with a month".
+// 30 of a set of 50 for cards from the last month, at least 10 of them never
+// asked, in French and Spanish alike; the other 20 are the older cards.
+console.log("\n  places kept for recent cards");
 {
-  const recentDay = localISODateDaysAgo(3, new Date(NOW));
-  const oldDay = localISODateDaysAgo(40, new Date(NOW));
-  const due = many(80, () => reviewCard(-DAY));
-  const recent = many(30, () => newCard({ dates: [recentDay] }));
-  const older = many(30, () => newCard({ dates: [oldDay] }));
+  const recentDay = daysAgo(3), oldDay = daysAgo(40);
+  const places = recentPlaces(50);
+  const olderDue = many(80, () => reviewCard(-DAY));
+  const recentDue = many(40, () => reviewCard(-DAY, { dates: [recentDay] }));
+  const recentNew = many(30, () => newCard({ dates: [recentDay] }));
+  const olderNew = many(30, () => newCard({ dates: [oldDay] }));
   const lessonNew = many(5, () => newCard({ source: `lesson:${LESSON.id}`, dates: [recentDay] }));
-  const deck = [...due, ...recent, ...older, ...lessonNew];
-  const recentIds = ids(recent);
+  const deck = [...olderDue, ...recentDue, ...recentNew, ...olderNew, ...lessonNew];
+  const inPlaces = (q) => q.filter((c) => c._recent);
+  const tally = (q) => `${inPlaces(q).length} recent (${inPlaces(q).filter((c) => c._bucket === "new").length} new) of ${q.length}`;
+  const has = (list) => { const s = ids(list); return (c) => s.has(c.id); };
 
-  ck("the share of each set size", [20, 30, 50, 100].map(classNewPlaces).join() === "4,6,10,20" && classNewPlaces(0) === 0, [20, 30, 50, 100].map(classNewPlaces).join());
+  const shares = [20, 30, 50, 100].map((n) => Object.values(recentPlaces(n)).join("/")).join(" ");
+  ck("the share of each set size", shares === "12/4 18/6 30/10 60/20" && recentPlaces(0).recent === 0 && recentPlaces(undefined).fresh === 0, shares);
 
   const off = build(deck);
   ck("without the option, a full set of due cards takes no new card", off.queue.length === 50 && off.counts.new === 0, `${off.counts.new}`);
 
-  const on = build(deck, { classNew: classNewPlaces(50) });
-  const kept = on.queue.filter((c) => c._classNew);
-  ck("a set of 50 keeps 10 places, and stays 50", on.queue.length === 50 && kept.length === 10 && on.counts.new === 10, `${on.queue.length} / ${kept.length}`);
-  ck("every one is a never-asked card from a recent class", kept.every((c) => recentIds.has(c.id) && c._bucket === "new"));
-  ck("the other 40 are due cards, and the 40 left over are still counted", on.counts.review === 40 && on.dueRemaining === 40, `${on.counts.review} / ${on.dueRemaining}`);
-  ck("a set of 20 keeps 4", build(deck, { target: 20, classNew: classNewPlaces(20) }).queue.filter((c) => c._classNew).length === 4);
+  const on = build(deck, { places });
+  const kept = inPlaces(on.queue);
+  ck("a set of 50 holds 30 recent cards, 10 of them never asked", on.queue.length === 50 && kept.length === 30 && kept.filter((c) => c._bucket === "new").length === 10, tally(on.queue));
+  ck("the 10 are never-asked cards from recent classes, the 20 are recent ones due", kept.every((c) => (c._bucket === "new" ? has(recentNew)(c) : has(recentDue)(c))));
+  ck("the other 20 are older cards due", on.queue.filter((c) => !c._recent).every(has(olderDue)));
+  ck("and the due cards left over are still counted", on.dueRemaining === 80 + 40 - 40, `${on.dueRemaining}`);
+  for (const [size, recent, fresh] of [[20, 12, 4], [30, 18, 6], [100, 60, 20]]) {
+    const q = build(deck, { target: size, places: recentPlaces(size) }).queue;
+    ck(`a set of ${size}: ${recent} recent, ${fresh} of them never asked`, q.length === size && tally(q) === `${recent} recent (${fresh} new) of ${size}`, tally(q));
+  }
 
-  const few = build([...due, ...recent.slice(0, 3), ...older], { classNew: 10 });
-  ck("with 3 such cards, 3 places are kept and due cards fill the rest", few.queue.filter((c) => c._classNew).length === 3 && few.counts.review === 47, `${few.counts.review}`);
-  const none = build([...due, ...older, ...lessonNew], { classNew: 10 });
-  ck("older classes and lesson cards take no kept place", none.counts.new === 0 && none.counts.review === 50, `${none.counts.new}`);
+  const noneDue = build([...olderDue, ...recentNew, ...olderNew], { places });
+  ck("with no recent card due, never-asked ones fill all 30", tally(noneDue.queue) === "30 recent (30 new) of 50", tally(noneDue.queue));
+  const noneNew = build([...olderDue, ...recentDue, ...olderNew], { places });
+  ck("with none never asked, recent due cards fill all 30", tally(noneNew.queue) === "30 recent (0 new) of 50", tally(noneNew.queue));
+  const few = build([...olderDue, ...recentDue.slice(0, 3), ...recentNew.slice(0, 4), ...olderNew], { places });
+  ck("with 7 recent cards in all, the 7 are in and older due cards fill the rest", tally(few.queue) === "7 recent (4 new) of 50" && few.counts.review === 46, tally(few.queue));
+  const none = build([...olderDue, ...olderNew, ...lessonNew], { places });
+  ck("older classes and lesson cards take no such place", tally(none.queue) === "0 recent (0 new) of 50" && none.counts.review === 50, tally(none.queue));
+  const light = build([...olderDue.slice(0, 5), ...recentDue, ...recentNew.slice(0, 2)], { places });
+  ck("with few older cards, recent due cards take the room left, outside the places", light.queue.length === 47 && inPlaces(light.queue).length === 30, tally(light.queue));
 
-  const inLesson = build(deck, { classNew: 10, lessonMode: true, lessonRank: () => 1 });
-  ck("inside a lesson no place is kept", inLesson.queue.every((c) => !c._classNew) && inLesson.counts.new === 0);
+  const missed = many(12, () => reviewCard(-DAY / 2, { dates: [recentDay], last_answer_correct: false }));
+  const overdue = reviewCard(-30 * DAY, { dates: [recentDay] });
+  const olderMissed = many(6, () => reviewCard(-DAY / 2, { last_answer_correct: false }));
+  const ranked = build([...olderDue, ...recentDue, ...recentNew, ...missed, overdue, ...olderMissed], { places }).queue;
+  ck("recent cards missed last time come first, then the most overdue", [...missed, overdue].every((c) => ids(inPlaces(ranked)).has(c.id)));
+  ck("and among the older cards, the missed ones", olderMissed.every((c) => ids(ranked).has(c.id)));
+
+  const inLesson = build(deck, { places, lessonMode: true, lessonRank: () => 1 });
+  ck("inside a lesson no place is kept", inPlaces(inLesson.queue).length === 0 && inLesson.counts.new === 0);
 
   // A word with one way due and the other never asked keeps its due place.
-  const twoWay = { ...newCard({ dates: [recentDay] }), fsrs_state: 2, stability: 5, difficulty: 5, reps: 2,
-    next_due_at: new Date(NOW - DAY).toISOString(), last_review: new Date(NOW - 6 * DAY).toISOString(), last_answer_correct: true, en_fsrs_state: 0 };
-  const mixed = build([twoWay, ...many(60, () => reviewCard(-2 * DAY))], { classNew: 10 });
-  ck("a card with a way due today gives no kept place to its other way", mixed.queue.every((c) => !c._classNew));
+  const asked = { fsrs_state: 2, stability: 5, difficulty: 5, reps: 2, last_answer_correct: true, last_review: new Date(NOW - 6 * DAY).toISOString() };
+  const twoWay = { ...newCard({ dates: [recentDay], cat: "vocab" }), ...asked, next_due_at: new Date(NOW - DAY).toISOString(), en_fsrs_state: 0 };
+  const mixed = build([twoWay, ...olderDue], { places }).queue;
+  ck("a card with a way due today is dealt that way, not its never-asked one", tally(mixed) === "1 recent (0 new) of 50" && inPlaces(mixed)[0].shownDir !== "en", tally(mixed));
 
   // The rest of a set dealt again keeps no more than the set's share.
   const head = on.queue.slice(0, 20);
-  const already = head.filter((c) => c._classNew).length;
-  const rest = build(deck, { target: 30, classNew: 10, inBlock: head });
-  ck("re-dealing the rest keeps the set at 10 places in all", already + rest.queue.filter((c) => c._classNew).length === 10 && rest.queue.length === 30,
-     `${already} + ${rest.queue.filter((c) => c._classNew).length}`);
+  const rest = build(deck, { target: 30, places, inBlock: head });
+  ck("re-dealing the rest keeps the set at 30 recent and 10 never asked in all",
+     tally([...head, ...rest.queue]) === "30 recent (10 new) of 50", tally([...head, ...rest.queue]));
+  const retried = [...head, { ...head.find((c) => c._recent), _retry: true }];
+  const afterRetry = build(deck, { target: 29, places, inBlock: retried });
+  ck("a repeat of a missed card doesn't use up a place", inPlaces(head).length + inPlaces(afterRetry.queue).length === 30);
+
+  // A repeat takes the place of an older card before a recent one's.
+  const show = (kinds) => kinds.map((k, i) => ({ id: `${k}${i}`, _bucket: "review", ...(k === "r" ? { _recent: true } : {}) }));
+  const after = placeRetry(show(["r", "o", "o", "r", "r"]), 0, { id: "r0" }, 20).map((c) => (c._retry ? "again" : c.id)).join(" ");
+  ck("a missed card's repeat takes an older card's place before a recent card's", after === "r0 o1 r3 r4 again", after);
 
   // The mark survives a reload.
   const saved = packSet({ sig: "s", deck: on.queue, idx: 0, stats: {}, answers: [] });
   const back = unpackEntries(saved, deck);
-  ck("a reload keeps which cards hold a kept place", back.entries.filter((c) => c._classNew).length === 10, `${back.entries.filter((c) => c._classNew).length}`);
+  ck("a reload keeps which cards hold a place", back.entries.length === 50 && inPlaces(back.entries).length === 30, tally(back.entries));
+}
+
+console.log("\n  which cards are recent");
+{
+  // Later than the day the rule began: 2027-01-20 is 51 days after a class of
+  // 2026-11-30, the first whose cards can be kept until they are Mastered.
+  const LATER = new Date("2027-01-20T15:00:00Z").getTime();
+  const side = (gapDays, ago = 5) => ({
+    state: 2, last: new Date(LATER - ago * DAY).toISOString(), due: new Date(LATER + (gapDays - ago) * DAY).toISOString(),
+  });
+  const card = (dates, fr, en) => newCard({
+    cat: "vocab", dates,
+    ...(fr ? { fsrs_state: fr.state, stability: 5, difficulty: 5, reps: 2, last_review: fr.last, next_due_at: fr.due, last_answer_correct: true } : {}),
+    ...(en ? { en_fsrs_state: en.state, en_stability: 5, en_difficulty: 5, en_reps: 2, en_last_review: en.last, en_next_due_at: en.due, en_last_answer_correct: true } : { en_fsrs_state: 0 }),
+  });
+  const recent = (c) => isRecentCard(c, { now: LATER });
+  ck("a card from a class in the last month is recent, asked or not", recent(card(["2027-01-05"])) && recent(card(["2027-01-05"], side(4))));
+  ck("a card never asked stops being recent after a month", !recent(card(["2026-12-10"])));
+  ck("one asked within its month and not Mastered stays recent", recent(card(["2026-12-10"], side(4))) && recent(card(["2026-12-10"], side(40), side(6))));
+  ck("until it is Mastered both ways", !recent(card(["2026-12-10"], side(40), side(30))));
+  ck("a card whose last class was before 2026-11-30 isn't kept: that is the backlog", !recent(card(["2026-11-29"], side(4))) && recent(card(["2026-11-30"], side(4))));
+  ck("an old card that came up in a class this month is recent again", recent(card(["2025-03-01", "2027-01-05"], side(4))));
+  ck("a lesson's card never is", !recent({ ...card(["2027-01-05"]), source: `lesson:${LESSON.id}` }));
+  ck("a card the student added is, for a month", recent(newCard({ source: "instagram:Dx1", created_at: new Date(LATER - 20 * DAY).toISOString() })) &&
+     !recent(newCard({ source: "instagram:Dx1", created_at: new Date(LATER - 40 * DAY).toISOString() })));
+  const masteredDue = card(["2027-01-05"], side(30, 31), side(30, 31));
+  const learning = card(["2027-01-05"], side(4, 5), side(4, 5));
+  const q = buildSession([masteredDue, learning], { now: LATER, rng: rng(), places: recentPlaces(50) }).queue;
+  ck("a Mastered card due again is reviewed, among the older cards", q.length === 2 && q.find((c) => c.id === masteredDue.id)._recent === undefined && q.find((c) => c.id === learning.id)._recent === true);
+}
+
+console.log("\n  the order recent cards never asked come in");
+{
+  const order = (cards) => orderNewCards(cards, { now: NOW, rng: rng() }).map((c) => c.id);
+  const twice = newCard({ dates: ["2026-05-01", daysAgo(20)] });
+  const newest = newCard({ dates: [daysAgo(1)] });
+  const middle = newCard({ dates: [daysAgo(8)] });
+  ck("a line from more than one class comes before a newer line from one", order([middle, newest, twice]).join() === [twice, newest, middle].map((c) => c.id).join());
+  const askedOneWay = { ...newCard({ dates: [daysAgo(25)], cat: "vocab" }), fsrs_state: 2, stability: 5, reps: 1, last_answer_correct: true,
+    last_review: new Date(NOW - 5 * DAY).toISOString(), next_due_at: new Date(NOW + 9 * DAY).toISOString(), en_fsrs_state: 0 };
+  const q = build([askedOneWay, twice, newest, middle, ...many(60, () => reviewCard(-DAY))], { places: { recent: 1, fresh: 1 } }).queue;
+  ck("the other way round of a card already asked comes before all of them", q.filter((c) => c._recent).map((c) => `${c.id} ${c.shownDir}`).join() === `${askedOneWay.id} en`, q.filter((c) => c._recent).map((c) => c.id).join());
+  const added = Array.from({ length: 4 }, (_, i) => newCard({ source: "instagram:Dx1", created_at: new Date(NOW - (i + 1) * DAY).toISOString() }));
+  const lines = Array.from({ length: 5 }, (_, i) => newCard({ dates: [daysAgo(i + 1)] }));
+  const who = new Map([...added.map((c, i) => [c.id, `a${i}`]), ...lines.map((c, i) => [c.id, `c${i}`])]);
+  const mix = order([...added, ...lines]).map((id) => who.get(id)).join(" ");
+  ck("two class lines for each card the student added, newest first, until either runs out", mix === "c0 c1 a0 c2 c3 a1 c4 a2 a3", mix);
+  // Both ways round of every card are in the pool of a real set.
+  const both = many(12, () => newCard({ dates: [daysAgo(2)], cat: "vocab", en_fsrs_state: 0 }));
+  const phrases = many(12, () => newCard({ source: "instagram:Dx2", cat: "vocab", en_fsrs_state: 0, created_at: new Date(NOW - DAY).toISOString() }));
+  const set = build([...both, ...phrases, ...many(60, () => reviewCard(-DAY))], { places: { recent: 9, fresh: 9 } }).queue.filter((c) => c._recent);
+  ck("in a set too: 6 class lines and 3 added cards of 9", set.length === 9 && set.filter((c) => c.source === "cahier-upload").length === 6, `${set.filter((c) => c.source === "cahier-upload").length}`);
 }
 
 ck.done();

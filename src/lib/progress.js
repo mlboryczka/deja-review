@@ -33,24 +33,14 @@
 // Retrievability is derived, not stored: it changes continuously with
 // elapsed time, so compute it when a figure is shown, not on every answer.
 
-import { scheduler, State } from "./spacedRepetition.js";
-import { sideOf, isTwoWay, directionsOf } from "./directions.js";
+import { scheduler } from "./spacedRepetition.js";
+import { sideOf, directionsOf } from "./directions.js";
+import { isSeen, isSeenSide, isMastered } from "./mastered.js";
 import { classDaysOf, RECENT_CLASS_DAYS } from "./sessionQueue.js";
 import { lessonIdOf } from "./lessonSource.js";
 import { localISODateDaysAgo } from "./studyDay.js";
 
-
-const isSeenSide = (side) => (side.fsrs_state ?? State.New) !== State.New;
-export const isSeen = (card) =>
-  isSeenSide(sideOf(card, "fr")) || (isTwoWay(card) && isSeenSide(sideOf(card, "en")));
-
-// Whether the card is Mastered, as the owner's Users table counts it: every way
-// round it is asked, its last answer put the next one at least 21 days later.
-const MASTERED_DAYS = 21;
-const isMasteredSide = (side) =>
-  isSeenSide(side) && Date.parse(side.next_due_at ?? "") - Date.parse(side.last_review ?? "") >= MASTERED_DAYS * DAY_MS;
-export const isMastered = (card) =>
-  isMasteredSide(sideOf(card, "fr")) && (!isTwoWay(card) || isMasteredSide(sideOf(card, "en")));
+export { isSeen, isMastered };
 
 // The probability, 0 to 1, that the student would recall this now. Takes one
 // direction's state under the plain field names — sideOf(card, dir).
@@ -108,8 +98,9 @@ export function summarize(cards, now = Date.now()) {
 export const aboutRemembered = (summary) => Math.round(summary.remembered);
 
 // Which area a card's progress counts towards: its lesson, the student's
-// recent classes (the last two weeks, the same window new cards use), or
-// their earlier notes. Tutor chat cards are dated by the day they were added.
+// recent classes (the last two weeks; a set counts a month as recent, see
+// sessionQueue), or their earlier notes. Tutor chat cards are dated by the day
+// they were added.
 export function areaOf(card, now = Date.now()) {
   const lesson = lessonIdOf(card);
   if (lesson) return `lesson:${lesson}`;

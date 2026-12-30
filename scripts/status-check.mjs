@@ -23,7 +23,7 @@
 //   node scripts/status-check.mjs --tz Europe/Paris   time zone for answers saved without one
 //   node scripts/status-check.mjs --all               every detail, not the first six per check
 //   node scripts/status-check.mjs --rules-from 2026-09-27
-//                                                     hold the newer rules (2026-10-14) to answers from
+//                                                     hold the newer rules (2026-10-14, 2026-12-30) to answers from
 //                                                     that day: for the tests' simulated students
 //   node scripts/status-check.mjs --everyone          every student, and the tests of Claude's work
 //   node scripts/status-check.mjs --everyone --record the same, saving what's been raised (the flashcards check)
@@ -49,7 +49,7 @@ const argVal = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] :
 const ALL = args.includes("--all");
 // The day the app's newer rules are held from (lib/statusChecks.js), when not
 // their own: the tests' simulated students follow them from their first day.
-const RULES_FROM = argVal("--rules-from") ? { repeatsCount: argVal("--rules-from"), oneWayADay: argVal("--rules-from") } : null;
+const RULES_FROM = argVal("--rules-from") ? { repeatsCount: argVal("--rules-from"), oneWayADay: argVal("--rules-from"), recentPlaces: argVal("--rules-from") } : null;
 const TZ = argVal("--tz") || Intl.DateTimeFormat().resolvedOptions().timeZone;
 process.env.TZ = TZ;
 

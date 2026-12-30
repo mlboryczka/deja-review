@@ -25,8 +25,8 @@
 // Three rules, all the owner's (2026-09-24):
 //
 //   1. New classes become cards immediately. They enter the deck as new cards
-//      and the scheduler deals with them like any other: due work first, new
-//      cards in the room that is left, most recent class first.
+//      and the sets keep places for them, with the other cards of the last
+//      month's classes (2026-12-30, src/lib/sessionQueue.js recentPlaces).
 //   2. A line already read is never read again, and no card the student has
 //      is ever rewritten: those cards carry their own history. Since
 //      2026-10-06 (the plan the owner approved: "there should be NO duplicates
